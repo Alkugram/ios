@@ -1,0 +1,16 @@
+[Unit]
+Description=AlkuGram plugins bot
+After=network-online.target freedeepseek-api.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/alkugram-plugins-bot
+EnvironmentFile=/opt/alkugram-plugins-bot/.env
+ExecStart=/opt/alkugram-plugins-bot/.venv/bin/python bot.py
+Restart=always
+RestartSec=4
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

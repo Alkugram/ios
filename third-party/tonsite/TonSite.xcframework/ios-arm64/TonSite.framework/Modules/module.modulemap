@@ -1,0 +1,8 @@
+framework module "TonSite" {
+	header "ref.h"
+    header "Tonsite.objc.h"
+    header "Universe.objc.h"
+    header "TonSite.h"
+
+    export *
+}

@@ -1,0 +1,113 @@
+from base_plugin import BasePlugin
+from ui.settings import Divider, Header, Input, Selector, Switch
+
+__id__ = "aurora_flow"
+__name__ = "Переливы"
+__description__ = "Переливающийся фон музыкального плеера (и по желанию лёгкий перелив поверх интерфейса), анимация обложки и искры — пример alkugram_ui.set_flow и стиля плеера."
+__author__ = "AlkuGram"
+__version__ = "1.1"
+__min_version__ = "13.3"
+__icon__ = "Snowflake/1"
+__category__ = ["appearance", "music"]
+
+try:
+    import alkugram_ui
+except Exception:
+    alkugram_ui = None
+
+try:
+    import alkugram_player
+except Exception:
+    alkugram_player = None
+
+_PALETTES = [
+    ("Аврора", ["#7F00FF", "#E100FF", "#00D2FF", "#3A7BD5"]),
+    ("Закат", ["#FF512F", "#F09819", "#DD2476", "#FF7E5F"]),
+    ("Океан", ["#00C6FF", "#0072FF", "#00F5A0", "#1D2B64"]),
+    ("Неон", ["#FF2BD6", "#00FFF0", "#7B2FF7", "#F5F500"]),
+    ("Мята", ["#2ED3A0", "#A8FF78", "#0E3B33", "#78FFD6"]),
+    ("Свои цвета", None),
+]
+_STRENGTHS = [0.04, 0.07, 0.11, 0.16]
+_STRENGTH_NAMES = ["Еле заметно", "Слабо", "Средне", "Ярко"]
+_SPEEDS = [0.5, 1.0, 1.8, 3.0]
+_SPEED_NAMES = ["Медленно", "Обычно", "Быстро", "Очень быстро"]
+_COVER = ["none", "pulse", "spin", "float"]
+_COVER_NAMES = ["Нет", "Пульс", "Пластинка", "Парение"]
+
+
+class AuroraFlowPlugin(BasePlugin):
+    def on_plugin_load(self):
+        self._apply()
+
+    def on_plugin_unload(self):
+        # Not required: the app removes the gradient, the particles and the player style when the plugin goes away.
+        pass
+
+    def _int(self, key, default):
+        try:
+            return int(self.get_setting(key, default))
+        except Exception:
+            return default
+
+    def _pick(self, array, key, default):
+        index = self._int(key, default)
+        if index < 0 or index >= len(array):
+            index = default
+        return array[index]
+
+    def _colors(self):
+        name, colors = self._pick(_PALETTES, "palette", 0)
+        if colors is None:
+            raw = str(self.get_setting("custom", "#FF6FA8, #6FB7FF, #B98CFF"))
+            colors = [part.strip() for part in raw.split(",") if len(part.strip()) > 0]
+            if len(colors) == 0:
+                colors = _PALETTES[0][1]
+        return colors
+
+    def _apply(self, *_args):
+        colors = self._colors()
+        speed = self._pick(_SPEEDS, "speed", 1)
+        if alkugram_ui is not None:
+            if self.get_setting("app_flow", False):
+                alkugram_ui.set_flow(colors=colors, alpha=self._pick(_STRENGTHS, "strength", 0), speed=speed)
+            else:
+                alkugram_ui.clear_flow()
+            if self.get_setting("sparkles", False):
+                alkugram_ui.set_particles(kind="sparkles", count=30, speed=0.6, size=0.9, opacity=0.8, colors=colors, rise=True)
+            else:
+                alkugram_ui.clear_particles()
+        else:
+            self.log("alkugram_ui недоступен: нужна новая сборка AlkuGram")
+        if alkugram_player is not None:
+            if self.get_setting("player_flow", True):
+                alkugram_player.set_style(
+                    background="flow",
+                    gradient=colors,
+                    flow_speed=speed,
+                    background_alpha=0.9,
+                    accent=colors[0],
+                    text_color="#FFFFFF",
+                    button_style="outline",
+                    cover_animation=self._pick(_COVER, "cover", 2),
+                )
+            else:
+                alkugram_player.clear_style()
+
+    def create_settings(self):
+        return [
+            Header(text="Цвета"),
+            Selector(key="palette", text="Палитра", default=0, items=[p[0] for p in _PALETTES], on_change=self._apply),
+            Input(key="custom", text="Свои цвета через запятую", default="#FF6FA8, #6FB7FF, #B98CFF", on_change=self._apply),
+            Selector(key="speed", text="Скорость переливов", default=1, items=_SPEED_NAMES, on_change=self._apply),
+            Divider(),
+            Header(text="Весь интерфейс"),
+            Switch(key="app_flow", text="Переливы поверх интерфейса", default=False, on_change=self._apply),
+            Selector(key="strength", text="Яркость", default=0, items=_STRENGTH_NAMES, on_change=self._apply),
+            Switch(key="sparkles", text="Искры", default=False, on_change=self._apply),
+            Divider(),
+            Header(text="Музыкальный плеер"),
+            Switch(key="player_flow", text="Переливающийся фон плеера", default=True, on_change=self._apply),
+            Selector(key="cover", text="Анимация обложки", default=2, items=_COVER_NAMES, on_change=self._apply),
+            Divider(text="Анимация обложки идёт, только пока играет музыка. Выключите плагин — всё вернётся как было."),
+        ]

@@ -1,0 +1,112 @@
+from base_plugin import BasePlugin
+from ui.settings import Divider, Header, Input, Selector, Switch
+
+__id__ = "interface_lab"
+__name__ = "Interface Lab"
+__description__ = "Частицы, фильтр экрана и временные настройки интерфейса AlkuGram — пример модуля alkugram_ui."
+__author__ = "AlkuGram"
+__version__ = "1.0"
+__icon__ = "Snowflake/1"
+__category__ = ["appearance"]
+
+try:
+    import alkugram_ui
+except Exception:
+    alkugram_ui = None
+
+_KINDS = ["hearts", "stars", "confetti", "leaves", "petals", "bubbles", "sparkles", "snow", "emoji"]
+_KIND_NAMES = ["Сердечки", "Звёзды", "Конфетти", "Листья", "Лепестки", "Пузыри", "Искры", "Снег", "Эмодзи"]
+_COUNTS = [15, 35, 70, 120]
+_SPEEDS = [0.5, 1.0, 1.7]
+_SIZES = [0.7, 1.0, 1.5, 2.2]
+_AREAS = ["Везде", "Только в чатах", "Чаты и список чатов"]
+_TINTS = [None, "#FF6FA8", "#6FB7FF", "#FFC861", "#8CFF9E", "#B98CFF"]
+_TINT_NAMES = ["Нет", "Розовый", "Голубой", "Тёплый", "Мятный", "Фиолетовый"]
+_LEVELS = [0.0, 0.25, 0.5, 0.8]
+_LEVEL_NAMES = ["Нет", "Слабо", "Средне", "Сильно"]
+
+
+class InterfaceLabPlugin(BasePlugin):
+    def on_plugin_load(self):
+        self._apply()
+
+    def on_plugin_unload(self):
+        if alkugram_ui is not None:
+            alkugram_ui.clear_all()
+
+    def _int(self, key, default):
+        try:
+            return int(self.get_setting(key, default))
+        except Exception:
+            return default
+
+    def _pick(self, array, key, default):
+        index = self._int(key, default)
+        if index < 0 or index >= len(array):
+            index = default
+        return array[index]
+
+    def _apply(self, *_args):
+        if alkugram_ui is None:
+            self.log("alkugram_ui недоступен: нужна сборка AlkuGram 278+")
+            return
+        if self.get_setting("particles", True):
+            kind = self._pick(_KINDS, "kind", 0)
+            emoji = None
+            if kind == "emoji":
+                emoji = str(self.get_setting("emoji", "🎉✨🥳"))
+            alkugram_ui.set_particles(
+                kind=kind,
+                emoji=emoji,
+                count=self._pick(_COUNTS, "count", 1),
+                speed=self._pick(_SPEEDS, "speed", 1),
+                size=self._pick(_SIZES, "size", 1),
+                rise=bool(self.get_setting("rise", False)),
+                area=self._int("area", 0),
+            )
+        else:
+            alkugram_ui.clear_particles()
+
+        tint = self._pick(_TINTS, "tint", 0)
+        vignette = self._pick(_LEVELS, "vignette", 0)
+        grain = self._pick(_LEVELS, "grain", 0)
+        if tint is None and vignette == 0.0 and grain == 0.0:
+            alkugram_ui.clear_screen_filter()
+        else:
+            alkugram_ui.set_screen_filter(tint=tint, tint_alpha=0.12, vignette=vignette, grain=grain)
+
+        options = {}
+        if self.get_setting("hide_stories", False):
+            options["hide_stories"] = True
+        if self.get_setting("show_seconds", False):
+            options["show_seconds"] = True
+        if self.get_setting("hide_search", False):
+            options["hide_tab_bar_search"] = True
+        if len(options) > 0:
+            alkugram_ui.set_options(options)
+        else:
+            alkugram_ui.clear_options()
+
+    def create_settings(self):
+        return [
+            Header(text="Частицы"),
+            Switch(key="particles", text="Показывать частицы", default=True, on_change=self._apply),
+            Selector(key="kind", text="Вид", default=0, items=_KIND_NAMES, on_change=self._apply),
+            Input(key="emoji", text="Эмодзи (для вида «Эмодзи»)", default="🎉✨🥳", on_change=self._apply),
+            Selector(key="count", text="Количество", default=1, items=["Мало", "Средне", "Много", "Очень много"], on_change=self._apply),
+            Selector(key="speed", text="Скорость", default=1, items=["Медленно", "Обычно", "Быстро"], on_change=self._apply),
+            Selector(key="size", text="Размер", default=1, items=["Мелкие", "Обычные", "Крупные", "Огромные"], on_change=self._apply),
+            Switch(key="rise", text="Подниматься вверх", default=False, on_change=self._apply),
+            Selector(key="area", text="Где показывать", default=0, items=_AREAS, on_change=self._apply),
+            Divider(),
+            Header(text="Фильтр экрана"),
+            Selector(key="tint", text="Оттенок", default=0, items=_TINT_NAMES, on_change=self._apply),
+            Selector(key="vignette", text="Виньетка", default=0, items=_LEVEL_NAMES, on_change=self._apply),
+            Selector(key="grain", text="Зерно", default=0, items=_LEVEL_NAMES, on_change=self._apply),
+            Divider(),
+            Header(text="Интерфейс (пока плагин включён)"),
+            Switch(key="hide_stories", text="Скрыть истории", default=False, on_change=self._apply),
+            Switch(key="show_seconds", text="Секунды во времени сообщений", default=False, on_change=self._apply),
+            Switch(key="hide_search", text="Скрыть поиск в нижней панели", default=False, on_change=self._apply),
+            Divider(text="Выключите или удалите плагин — всё вернётся как было."),
+        ]

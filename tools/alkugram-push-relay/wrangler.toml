@@ -1,0 +1,15 @@
+name = "alkugram-push"
+main = "worker.js"
+compatibility_date = "2026-09-01"
+
+[vars]
+APNS_KEY_ID = ""
+APNS_TEAM_ID = ""
+APNS_TOPIC = "com.alkugram.ios"
+
+# Optional push log for debugging (GET /log?key=<LOG_KEY>):
+#   npx wrangler kv namespace create LOG   — then uncomment and paste the id
+#   npx wrangler secret put LOG_KEY
+# [[kv_namespaces]]
+# binding = "LOG"
+# id = "PASTE_KV_NAMESPACE_ID"

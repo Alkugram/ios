@@ -1,0 +1,270 @@
+import Foundation
+import Postbox
+import SwiftSignalKit
+import TelegramApi
+import TelegramCore
+import AccountContext
+
+/// AlkuGram: runs a plugin's Telegram API call on the signed-in account.
+/// The request is a JSON object whose `_` is the method, for example
+/// `{"_": "messages.sendMessage", "peer": 12345, "message": "hi"}`. A peer field may be a dialog id,
+/// `@username`, `"self"`, or a full input object. The result is JSON; longs that do not fit in 53 bits are strings.
+enum AlkuGramApi {
+    private static let lock = NSLock()
+    private static var calls: [String: Disposable] = [:]
+
+    static func store(_ key: String, _ disposable: Disposable) {
+        self.lock.lock()
+        let previous = self.calls.updateValue(disposable, forKey: key)
+        self.lock.unlock()
+        previous?.dispose()
+    }
+
+    static func cancel(_ key: String) {
+        self.lock.lock()
+        let disposable = self.calls.removeValue(forKey: key)
+        self.lock.unlock()
+        disposable?.dispose()
+    }
+
+    private static func finish(_ key: String) {
+        self.cancel(key)
+    }
+
+    static func invoke(context: AccountContext?, key: String, request: Any, completion: @escaping (Any?, [String: Any]?) -> Void) -> Disposable {
+        guard let context else {
+            DispatchQueue.global(qos: .userInitiated).async {
+                completion(nil, ["code": 400, "text": "NO_ACCOUNT"])
+            }
+            return EmptyDisposable
+        }
+        let slots = AlkuGramTL.peerSlots(request)
+        let signal: Signal<(Any?, [String: Any]?), NoError> = self.resolvedPeers(slots, context: context)
+        |> mapToSignal { outcome -> Signal<(Any?, [String: Any]?), NoError> in
+            switch outcome {
+            case let .failure(text):
+                return .single((nil, ["code": 400, "text": text]))
+            case let .success(resolved):
+                do {
+                    let prepared = try AlkuGramTL.applyingPeers(request, resolved: resolved)
+                    let built = try AlkuGramTL.invokeBuffer(prepared)
+                    return context.account.network.alkuGramRawRequest(name: built.name, body: built.buffer.makeData(), parse: { data -> AlkuGramBoxed? in
+                        guard let value = AlkuGramTL.readResult(Buffer(data: data), kind: built.result) else {
+                            return nil
+                        }
+                        return AlkuGramBoxed(value)
+                    })
+                    |> map { boxed -> (Any?, [String: Any]?) in
+                        return (boxed.value, nil)
+                    }
+                    |> `catch` { error -> Signal<(Any?, [String: Any]?), NoError> in
+                        return .single((nil, ["code": Int(error.errorCode), "text": error.errorDescription ?? ""]))
+                    }
+                } catch let error as AlkuGramTL.Failure {
+                    return .single((nil, ["code": 400, "text": error.text]))
+                } catch {
+                    return .single((nil, ["code": 400, "text": "BAD_REQUEST"]))
+                }
+            }
+        }
+        return signal.start(next: { result, error in
+            completion(result, error)
+            DispatchQueue.global(qos: .userInitiated).async {
+                self.finish(key)
+            }
+        })
+    }
+
+    private enum PeerOutcome {
+        case success([String: Any])
+        case failure(String)
+    }
+
+    private static func resolvedPeers(_ slots: [(kind: String, raw: Any)], context: AccountContext) -> Signal<PeerOutcome, NoError> {
+        var ids: [PeerId] = []
+        var names: [String] = []
+        for slot in slots {
+            if let text = slot.raw as? String {
+                let normalized = text.hasPrefix("@") ? String(text.dropFirst()) : text
+                if normalized.caseInsensitiveCompare("self") == .orderedSame || normalized == "me" {
+                    continue
+                }
+                if AlkuGramTL.integer(text) == nil, !normalized.isEmpty {
+                    names.append(normalized)
+                    continue
+                }
+            }
+            if let number = AlkuGramTL.integer(slot.raw), let peerId = AlkuGramPythonPlugins.peerId(dialogId: number) {
+                ids.append(peerId)
+            }
+        }
+        return context.account.postbox.transaction { transaction -> [PeerId: Peer] in
+            var peers: [PeerId: Peer] = [:]
+            for id in ids {
+                if let peer = transaction.getPeer(id) {
+                    peers[id] = peer
+                }
+            }
+            return peers
+        }
+        |> mapToSignal { peers -> Signal<PeerOutcome, NoError> in
+            return self.resolveNames(Array(Set(names)), context: context)
+            |> map { named -> PeerOutcome in
+                var resolved: [String: Any] = [:]
+                for slot in slots {
+                    let key = AlkuGramTL.peerKey(slot.kind, slot.raw)
+                    if resolved[key] != nil {
+                        continue
+                    }
+                    let wasName = slot.raw is String && AlkuGramTL.integer(slot.raw) == nil
+                    guard let object = self.peerObject(slot.kind, raw: slot.raw, peers: peers, names: named, accountPeerId: context.account.peerId) else {
+                        return .failure(wasName ? "USERNAME_NOT_FOUND" : "PEER_NOT_FOUND")
+                    }
+                    resolved[key] = object
+                }
+                return .success(resolved)
+            }
+        }
+    }
+
+    private static func resolveNames(_ names: [String], context: AccountContext) -> Signal<[String: Peer], NoError> {
+        var signal: Signal<[String: Peer], NoError> = .single([:])
+        for name in names {
+            signal = signal
+            |> mapToSignal { found -> Signal<[String: Peer], NoError> in
+                return context.engine.peers.resolvePeerByName(name: name, referrer: nil)
+                |> filter { result in
+                    if case .result = result {
+                        return true
+                    }
+                    return false
+                }
+                |> take(1)
+                |> map { result -> [String: Peer] in
+                    var found = found
+                    if case let .result(.some(peer)) = result {
+                        let raw = self.enginePeer(peer)
+                        found[name] = raw
+                        found["@" + name] = raw
+                    }
+                    return found
+                }
+            }
+        }
+        return signal
+    }
+
+    private static func enginePeer(_ peer: EnginePeer) -> Peer {
+        switch peer {
+        case let .user(user):
+            return user
+        case let .legacyGroup(group):
+            return group
+        case let .channel(channel):
+            return channel
+        case let .community(community):
+            return community
+        case let .secretChat(secretChat):
+            return secretChat
+        }
+    }
+
+    private static func peerObject(_ kind: String, raw: Any, peers: [PeerId: Peer], names: [String: Peer], accountPeerId: PeerId) -> [String: Any]? {
+        if let text = raw as? String {
+            let normalized = text.hasPrefix("@") ? String(text.dropFirst()) : text
+            if normalized.caseInsensitiveCompare("self") == .orderedSame || normalized == "me" {
+                return self.wrap(kind, peer: nil, selfPeer: true)
+            }
+            if let peer = names[text] ?? names[normalized] {
+                return self.wrap(kind, peer: peer, selfPeer: peer.id == accountPeerId)
+            }
+        }
+        if let number = AlkuGramTL.integer(raw), let peerId = AlkuGramPythonPlugins.peerId(dialogId: number) {
+            if peerId == accountPeerId {
+                return self.wrap(kind, peer: nil, selfPeer: true)
+            }
+            return self.wrap(kind, peer: peers[peerId], selfPeer: false)
+        }
+        return nil
+    }
+
+    private static func wrap(_ kind: String, peer: Peer?, selfPeer: Bool) -> [String: Any]? {
+        if selfPeer {
+            switch kind {
+            case "InputUser":
+                return ["_": "inputUserSelf"]
+            case "InputPeer":
+                return ["_": "inputPeerSelf"]
+            case "InputDialogPeer":
+                return ["_": "inputDialogPeer", "peer": ["_": "inputPeerSelf"]]
+            case "InputNotifyPeer":
+                return ["_": "inputNotifyPeer", "peer": ["_": "inputPeerSelf"]]
+            default:
+                break
+            }
+        }
+        guard let peer else {
+            return nil
+        }
+        switch kind {
+        case "InputPeer":
+            return self.inputPeer(peer)
+        case "InputUser":
+            return self.inputUser(peer)
+        case "InputChannel":
+            return self.inputChannel(peer)
+        case "InputDialogPeer":
+            guard let input = self.inputPeer(peer) else {
+                return nil
+            }
+            return ["_": "inputDialogPeer", "peer": input]
+        case "InputNotifyPeer":
+            guard let input = self.inputPeer(peer) else {
+                return nil
+            }
+            return ["_": "inputNotifyPeer", "peer": input]
+        default:
+            return nil
+        }
+    }
+
+    private static func inputPeer(_ peer: Peer) -> [String: Any]? {
+        if let user = peer as? TelegramUser, let hash = user.accessHash?.value {
+            return ["_": "inputPeerUser", "user_id": String(user.id.id._internalGetInt64Value()), "access_hash": String(hash)]
+        }
+        if peer is TelegramGroup {
+            return ["_": "inputPeerChat", "chat_id": String(peer.id.id._internalGetInt64Value())]
+        }
+        if let channel = peer as? TelegramChannel, let hash = channel.accessHash?.value {
+            return ["_": "inputPeerChannel", "channel_id": String(channel.id.id._internalGetInt64Value()), "access_hash": String(hash)]
+        }
+        if let community = peer as? TelegramCommunity, let hash = community.accessHash?.value {
+            return ["_": "inputPeerChannel", "channel_id": String(community.id.id._internalGetInt64Value()), "access_hash": String(hash)]
+        }
+        return nil
+    }
+
+    private static func inputUser(_ peer: Peer) -> [String: Any]? {
+        guard let user = peer as? TelegramUser, let hash = user.accessHash?.value else {
+            return nil
+        }
+        return ["_": "inputUser", "user_id": String(user.id.id._internalGetInt64Value()), "access_hash": String(hash)]
+    }
+
+    private static func inputChannel(_ peer: Peer) -> [String: Any]? {
+        if let channel = peer as? TelegramChannel, let hash = channel.accessHash?.value {
+            return ["_": "inputChannel", "channel_id": String(channel.id.id._internalGetInt64Value()), "access_hash": String(hash)]
+        }
+        if let community = peer as? TelegramCommunity, let hash = community.accessHash?.value {
+            return ["_": "inputChannel", "channel_id": String(community.id.id._internalGetInt64Value()), "access_hash": String(hash)]
+        }
+        return nil
+    }
+}
+
+private final class AlkuGramBoxed {
+    let value: Any
+    init(_ value: Any) {
+        self.value = value
+    }
+}

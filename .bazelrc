@@ -1,0 +1,39 @@
+build --action_env=ZERO_AR_DATE=1
+
+build --enable_platform_specific_config
+
+# Download dependencies directly if the remote downloader configured by --cacheHost fails.
+build --experimental_remote_downloader_local_fallback
+
+# Keeps $(TARGET_CPU) as "ios_sim_arm64" rather than "aarch64". Removing this does not
+# fail the build: the third-party genrules silently pick the wrong build directory.
+build --noincompatible_target_cpu_from_platform
+
+# macOS-specific settings (auto-applied on macOS via --enable_platform_specific_config)
+build:macos --features=debug_prefix_map_pwd_is_dot
+build:macos --features=swift.cacheable_swiftmodules
+build:macos --features=swift.debug_prefix_map
+build:macos --features=swift.enable_vfsoverlays
+
+# Xcode 27 + minimum iOS 15: keep new deprecation / capture diagnostics as warnings
+# despite per-target -Werror / -warnings-as-errors.
+build:macos --copt=-Wno-error=deprecated-declarations
+# Xcode 27 treats these as errors under -warnings-as-errors. -Wwarning is omitted
+# for targets that pass -suppress-warnings (see compile_config.bzl).
+build:macos --@build_bazel_rules_swift//swift:copt=-Wwarning
+build:macos --@build_bazel_rules_swift//swift:copt=DeprecatedDeclaration
+build:macos --@build_bazel_rules_swift//swift:copt=-Wwarning
+build:macos --@build_bazel_rules_swift//swift:copt=ImplicitStrongCapture
+build:dbg --features=swift.emit_swiftsourceinfo
+
+# Linux-specific settings (auto-applied on Linux via --enable_platform_specific_config)
+build:linux --action_env=CC
+build:linux --action_env=CXX
+
+build --strategy=Genrule=standalone
+build --spawn_strategy=standalone
+
+build:macos --strategy=SwiftCompile=worker
+
+common:macos --features=swift.use_global_module_cache
+common:macos --features=oso_prefix_is_pwd

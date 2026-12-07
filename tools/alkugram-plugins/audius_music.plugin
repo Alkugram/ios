@@ -1,0 +1,142 @@
+from base_plugin import BasePlugin
+from ui.settings import Divider, Header, Input, Selector, Switch, Text
+
+__id__ = "audius_music"
+__name__ = "Audius Music"
+__description__ = "Поиск и прослушивание музыки с Audius (открытый API, без входа) в плеере Telegram — пример модуля alkugram_player."
+__author__ = "AlkuGram"
+__version__ = "1.0"
+__min_version__ = "13.3"
+__icon__ = "Music/1"
+__category__ = ["music"]
+
+import requests
+
+try:
+    import alkugram_player
+except Exception:
+    alkugram_player = None
+
+_API = "https://api.audius.co/v1"
+_APP = "AlkuGram"
+_PAGE = 20
+_ART_SIZES = ["150x150", "480x480", "1000x1000"]
+
+
+class AudiusMusicPlugin(BasePlugin):
+    def on_plugin_load(self):
+        if alkugram_player is None:
+            self.log("alkugram_player недоступен: нужна новая сборка AlkuGram")
+            return
+        info = alkugram_player.info() or {}
+        if not info.get("providers", True):
+            # App Store build: third-party music services are off there.
+            self.log("Музыкальные сервисы недоступны в этой сборке")
+            return
+        alkugram_player.register_provider("audius", "Audius", self._search, icon="Music/1")
+        alkugram_player.add_button("audius_open", "Audius", self._open_page)
+        alkugram_player.on_event(self._on_event)
+
+    def on_plugin_unload(self):
+        # Not required: the app removes everything the plugin registered when it unloads.
+        pass
+
+    # --- Service ---
+
+    def _track(self, item):
+        user = item.get("user") or {}
+        artwork = item.get("artwork") or {}
+        size = _ART_SIZES[self._int("art", 1)]
+        return {
+            "id": str(item.get("id")),
+            "title": item.get("title") or "",
+            "performer": user.get("name") or "",
+            "duration": item.get("duration") or 0,
+            "artwork": artwork.get(size) or artwork.get("480x480"),
+            "url": _API + "/tracks/" + str(item.get("id")) + "/stream?app_name=" + _APP,
+            "mime_type": "audio/mpeg",
+            "permalink": "https://audius.co" + str(item.get("permalink") or ""),
+        }
+
+    def _search(self, query, page):
+        query = str(query or "").strip()
+        offset = int(page or 0) * _PAGE
+        params = {"app_name": _APP, "limit": str(_PAGE)}
+        if len(query) == 0:
+            if offset > 0:
+                return []
+            url = _API + "/tracks/trending"
+        else:
+            url = _API + "/tracks/search"
+            params["query"] = query
+            params["offset"] = str(offset)
+        response = requests.get(url, params=params, timeout=15)
+        response.raise_for_status()
+        tracks = []
+        for item in response.json().get("data") or []:
+            # Tracks that are not streamable answer 404 on /stream.
+            if item.get("is_streamable", True) is False:
+                continue
+            tracks.append(self._track(item))
+        return tracks
+
+    # --- Player ---
+
+    def _on_event(self, event, data):
+        if event != "track" or not self.get_setting("log_tracks", False):
+            return
+        track = (data or {}).get("track") or {}
+        self.log("Сейчас играет: " + str(track.get("performer", "")) + " — " + str(track.get("title", "")))
+
+    def _open_page(self, track):
+        # The player button: open the playing Audius track's page, or the service's search.
+        if track is not None and track.get("provider") == "audius" and track.get("permalink"):
+            alkugram_player.open_url(track["permalink"])
+        else:
+            alkugram_player.open_search("audius")
+
+    # --- Settings ---
+
+    def _int(self, key, default):
+        try:
+            return int(self.get_setting(key, default))
+        except Exception:
+            return default
+
+    def _open_search(self, *_args):
+        alkugram_player.open_search("audius", self.get_setting("default_query", ""))
+
+    def _play_trending(self, *_args):
+        tracks = self._search("", 0)
+        if len(tracks) > 0:
+            alkugram_player.play_tracks(tracks, start=0, provider="audius")
+
+    def _send_current(self, *_args):
+        now = alkugram_player.current()
+        if now is None or now["track"].get("provider") != "audius":
+            self.log("Сейчас не играет трек Audius")
+            return
+        alkugram_player.send_track(now["track"], provider="audius", on_result=self._sent)
+
+    def _sent(self, result):
+        if "error" in result:
+            self.log("Не отправлено: " + str(result["error"]))
+        else:
+            self.log("Отправлено в чат " + str(result.get("chat_id")))
+
+    def create_settings(self):
+        if alkugram_player is None:
+            return [Divider(text="Нужна новая сборка AlkuGram с модулем alkugram_player.")]
+        return [
+            Header(text="Audius"),
+            Text(text="Открыть поиск", icon="msg_search", accent=True, on_click=self._open_search),
+            Text(text="Слушать тренды", icon="msg_media", on_click=self._play_trending),
+            Text(text="Отправить текущий трек в чат", icon="msg_forward", on_click=self._send_current),
+            Text(text="Открыть audius.co", icon="msg_language", on_click=lambda *_a: alkugram_player.open_url("https://audius.co")),
+            Divider(),
+            Header(text="Настройки"),
+            Input(key="default_query", text="Запрос при открытии поиска", default=""),
+            Selector(key="art", text="Обложки", default=1, items=["Маленькие", "Средние", "Большие"]),
+            Switch(key="log_tracks", text="Писать смену трека в лог", default=False),
+            Divider(text="Треки играют прямо с серверов Audius. Отправка в чат скачивает файл и отправляет его как аудио."),
+        ]

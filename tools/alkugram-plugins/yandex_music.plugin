@@ -1,0 +1,283 @@
+from base_plugin import BasePlugin
+from ui.settings import Divider, Header, Input, Selector, Switch, Text
+
+__id__ = "yandex_music"
+__name__ = "Яндекс Музыка"
+__description__ = "Своя Яндекс Музыка в плеере Telegram: вход в свой аккаунт, поиск, «Мне нравится», «Моя волна», отправка трека в чат. Неофициальный API, для личного пользования."
+__author__ = "AlkuGram"
+__version__ = "1.1"
+__min_version__ = "13.3"
+__icon__ = "Music/1"
+__category__ = ["music"]
+
+import hashlib
+import json
+import requests
+
+try:
+    import alkugram_player
+except Exception:
+    alkugram_player = None
+
+_API = "https://api.music.yandex.net"
+# The Yandex Music app's public OAuth client: the token it gives works with api.music.yandex.net.
+_CLIENT_ID = "23cabbbdc6cd418abb4b39c32c41195d"
+_LOGIN_URL = "https://oauth.yandex.ru/authorize?response_type=token&client_id=" + _CLIENT_ID
+_CALLBACK = "https://music.yandex."
+_SIGN_SALT = "XGRlBW9FXlekgbPrRHuSiA"
+_COVER_SIZES = ["200x200", "400x400", "1000x1000"]
+
+
+def _between(text, start, end):
+    i = text.find(start)
+    if i < 0:
+        return ""
+    i += len(start)
+    j = text.find(end, i)
+    if j < 0:
+        return ""
+    return text[i:j]
+
+
+class YandexMusicPlugin(BasePlugin):
+    def on_plugin_load(self):
+        if alkugram_player is None:
+            self.log("alkugram_player недоступен: нужна новая сборка AlkuGram")
+            return
+        if not (alkugram_player.info() or {}).get("providers", True):
+            self.log("Музыкальные сервисы недоступны в этой сборке")
+            return
+        alkugram_player.register_provider("yandex", "Яндекс Музыка", self._search, resolve=self._resolve, icon="Music/1")
+        alkugram_player.add_button("yandex_like", "♡ Яндекс", self._like_current)
+
+    # --- Account ---
+
+    def _token(self):
+        token = str(self.get_setting("token", "") or "").strip()
+        if len(token) == 0:
+            token = str(self.get_setting("manual_token", "") or "").strip()
+        return token
+
+    def _headers(self):
+        headers = {"X-Yandex-Music-Client": "YandexMusicAndroid/24023621", "Accept-Language": "ru"}
+        token = self._token()
+        if len(token) > 0:
+            headers["Authorization"] = "OAuth " + token
+        return headers
+
+    def _get(self, path, params=None):
+        response = requests.get(_API + path, params=params, headers=self._headers(), timeout=15)
+        if response.status_code == 401 or response.status_code == 403:
+            raise Exception("Яндекс не принял вход: войдите заново в настройках плагина")
+        response.raise_for_status()
+        return response.json().get("result")
+
+    def _login(self, *_args):
+        alkugram_player.open_auth(_LOGIN_URL, _CALLBACK, self._logged_in)
+
+    def _logged_in(self, result):
+        url = str((result or {}).get("url") or "")
+        token = _between(url + "&", "access_token=", "&")
+        if len(token) == 0:
+            if (result or {}).get("error") != "cancelled":
+                self.log("Вход не удался: " + str((result or {}).get("error") or url))
+            return
+        self.set_setting("token", token)
+        self._load_account()
+        self.log("Вход в Яндекс Музыку выполнен: " + str(self.get_setting("account_name", "")))
+
+    def _load_account(self):
+        try:
+            account = (self._get("/account/status") or {}).get("account") or {}
+            self.set_setting("account_uid", str(account.get("uid") or ""))
+            name = account.get("displayName") or account.get("login") or account.get("fullName") or ""
+            self.set_setting("account_name", str(name))
+        except Exception as e:
+            self.log("Аккаунт не загрузился: " + str(e))
+
+    def _logout(self, *_args):
+        self.set_setting("token", "")
+        self.set_setting("manual_token", "")
+        self.set_setting("account_uid", "")
+        self.set_setting("account_name", "")
+        self.log("Вы вышли из Яндекс Музыки")
+
+    def _uid(self):
+        uid = str(self.get_setting("account_uid", "") or "")
+        if len(uid) == 0 and len(self._token()) > 0:
+            self._load_account()
+            uid = str(self.get_setting("account_uid", "") or "")
+        return uid
+
+    # --- Tracks ---
+
+    def _track(self, item):
+        if not item or item.get("available") is False:
+            return None
+        artists = ", ".join([str(a.get("name") or "") for a in (item.get("artists") or [])])
+        title = str(item.get("title") or "")
+        if item.get("version"):
+            title = title + " (" + str(item.get("version")) + ")"
+        cover = item.get("coverUri") or ((item.get("albums") or [{}])[0]).get("coverUri")
+        artwork = None
+        if cover:
+            size = _COVER_SIZES[self._int("cover", 1)]
+            artwork = "https://" + str(cover).replace("%%", size)
+        albums = item.get("albums") or []
+        album_id = str(albums[0].get("id")) if len(albums) > 0 else ""
+        track_id = str(item.get("id"))
+        return {
+            "id": track_id,
+            "title": title,
+            "performer": artists,
+            "duration": int((item.get("durationMs") or 0) / 1000),
+            "artwork": artwork,
+            "mime_type": "audio/mpeg",
+            "album_id": album_id,
+            "permalink": "https://music.yandex.ru/album/" + album_id + "/track/" + track_id if album_id else "https://music.yandex.ru/track/" + track_id,
+        }
+
+    def _tracks(self, items):
+        result = []
+        for item in items or []:
+            track = self._track(item)
+            if track is not None:
+                result.append(track)
+        return result
+
+    def _search(self, query, page):
+        query = str(query or "").strip()
+        if len(query) == 0:
+            # The start page: the user's own "Мне нравится".
+            if int(page or 0) > 0:
+                return []
+            return self._liked(50)
+        data = self._get("/search", {"text": query, "type": "track", "page": str(int(page or 0)), "nocorrect": "false"}) or {}
+        return self._tracks(((data.get("tracks") or {}).get("results")) or [])
+
+    def _liked(self, limit):
+        uid = self._uid()
+        if len(uid) == 0:
+            return []
+        library = (self._get("/users/" + uid + "/likes/tracks") or {}).get("library") or {}
+        ids = [str(t.get("id")) for t in (library.get("tracks") or [])][:limit]
+        if len(ids) == 0:
+            return []
+        response = requests.post(_API + "/tracks", data={"track-ids": ",".join(ids), "with-positions": "false"}, headers=self._headers(), timeout=15)
+        response.raise_for_status()
+        return self._tracks(response.json().get("result"))
+
+    def _wave(self):
+        data = self._get("/rotor/station/user:onyourwave/tracks", {"settings2": "true"}) or {}
+        return self._tracks([entry.get("track") for entry in (data.get("sequence") or [])])
+
+    def _resolve(self, track):
+        # A direct mp3 link: download-info lists the files, its XML gives host/path/ts/s, and the link is signed
+        # with md5(salt + path[1:] + s). Links expire, so this runs right before a track plays or is sent.
+        infos = self._get("/tracks/" + str(track["id"]) + "/download-info") or []
+        best = None
+        for info in infos:
+            if info.get("codec") != "mp3":
+                continue
+            if best is None or int(info.get("bitrateInKbps") or 0) > int(best.get("bitrateInKbps") or 0):
+                best = info
+        if best is None:
+            raise Exception("У трека нет mp3")
+        if best.get("preview"):
+            self.log("Без входа Яндекс отдаёт только 30 секунд трека")
+        xml = requests.get(best["downloadInfoUrl"], headers=self._headers(), timeout=15).text
+        host = _between(xml, "<host>", "</host>")
+        path = _between(xml, "<path>", "</path>")
+        ts = _between(xml, "<ts>", "</ts>")
+        s = _between(xml, "<s>", "</s>")
+        if len(host) == 0 or len(path) == 0:
+            raise Exception("Яндекс не дал ссылку на файл")
+        sign = hashlib.md5(_SIGN_SALT + path[1:] + s).hexdigest()
+        resolved = {}
+        for key in track:
+            resolved[key] = track[key]
+        resolved["url"] = "https://" + host + "/get-mp3/" + sign + "/" + ts + path
+        resolved["mime_type"] = "audio/mpeg"
+        return resolved
+
+    # --- Player ---
+
+    def _like_current(self, track):
+        if track is None or track.get("provider") != "yandex":
+            alkugram_player.open_search("yandex")
+            return
+        uid = self._uid()
+        if len(uid) == 0:
+            self.log("Войдите в Яндекс Музыку, чтобы ставить лайки")
+            return
+        try:
+            requests.post(_API + "/users/" + uid + "/likes/tracks/add-multiple", data={"track-ids": str(track["id"])}, headers=self._headers(), timeout=15).raise_for_status()
+            self.log("Добавлено в «Мне нравится»: " + str(track.get("title")))
+        except Exception as e:
+            self.log("Лайк не поставлен: " + str(e))
+
+    # --- Settings ---
+
+    def _int(self, key, default):
+        try:
+            return int(self.get_setting(key, default))
+        except Exception:
+            return default
+
+    def _play(self, tracks):
+        if len(tracks) > 0:
+            alkugram_player.play_tracks(tracks, start=0, provider="yandex")
+        else:
+            self.log("Пусто: войдите в аккаунт в настройках плагина")
+
+    def _play_liked(self, *_args):
+        self._play(self._liked(200))
+
+    def _play_wave(self, *_args):
+        self._play(self._wave())
+
+    def _add_tab(self, *_args):
+        # The tab opens on «Мне нравится» (the start page: search with an empty query).
+        if hasattr(alkugram_player, "add_tab"):
+            alkugram_player.add_tab("yandex")
+        else:
+            self.log("Вкладки на панели появятся в новой сборке AlkuGram")
+
+    def _send_current(self, *_args):
+        now = alkugram_player.current()
+        if now is None or now["track"].get("provider") != "yandex":
+            self.log("Сейчас не играет трек Яндекс Музыки")
+            return
+        alkugram_player.send_track(now["track"], provider="yandex")
+
+    def create_settings(self):
+        if alkugram_player is None:
+            return [Divider(text="Нужна новая сборка AlkuGram с модулем alkugram_player.")]
+        logged_in = len(self._token()) > 0
+        name = str(self.get_setting("account_name", "") or "")
+        account = []
+        if logged_in:
+            account = [
+                Text(text="Аккаунт: " + (name if len(name) > 0 else "вход выполнен"), icon="msg_contacts"),
+                Text(text="Выйти", icon="msg_leave", red=True, on_click=self._logout),
+            ]
+        else:
+            account = [
+                Text(text="Войти в Яндекс", icon="msg_contacts", accent=True, on_click=self._login),
+                Divider(text="Вход на странице Яндекса: пароль вводится там, плагин получает только токен."),
+            ]
+        return [Header(text="Аккаунт")] + account + [
+            Divider(),
+            Header(text="Слушать"),
+            Text(text="Открыть поиск", icon="msg_search", accent=True, on_click=lambda *_a: alkugram_player.open_search("yandex")),
+            Text(text="Моя волна", icon="msg_media", on_click=self._play_wave),
+            Text(text="Мне нравится", icon="msg_fave", on_click=self._play_liked),
+            Text(text="Отправить текущий трек в чат", icon="msg_forward", on_click=self._send_current),
+            Text(text="Вкладка на нижней панели", icon="msg_addfolder", on_click=self._add_tab),
+            Divider(text="Вкладку можно убрать или передвинуть в Настройках → Нижняя панель."),
+            Divider(),
+            Header(text="Настройки"),
+            Selector(key="cover", text="Обложки", default=1, items=["Маленькие", "Средние", "Большие"]),
+            Input(key="manual_token", text="Токен вручную (если вход не открывается)", default=""),
+            Divider(text="Неофициальный API Яндекс Музыки, для личного пользования. Полные треки — только с подпиской Плюс; без неё Яндекс отдаёт 30 секунд."),
+        ]

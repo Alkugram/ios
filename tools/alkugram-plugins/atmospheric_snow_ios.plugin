@@ -1,0 +1,211 @@
+from base_plugin import BasePlugin
+from ui.settings import Divider, Header, Selector, Switch, Text
+
+__id__ = "atmospheric_snow"
+__name__ = "NewYear Interface"
+__description__ = "Новогодний снег, гирлянды и морозная обводка для панели, кнопок, вкладок и профиля."
+__author__ = "@coshize"
+__version__ = "1.0.1-ios"
+__icon__ = "Snowflake/1"
+__category__ = ["appearance"]
+
+# iOS-версия плагина NewYear Interface для AlkuGram.
+# На Android плагин рисует снег и украшения сам, перехватывая отрисовку View. На iOS Python не может рисовать
+# поверх UIKit 60 раз в секунду, поэтому рисует приложение (модуль alkugram_ui), а плагин включает оформление
+# и передаёт ему свои настройки. Ключи и значения настроек — как в оригинале.
+
+try:
+    import alkugram_ui
+except Exception:
+    alkugram_ui = None
+
+# (ключ плагина, ключ для alkugram_ui, значение по умолчанию)
+_KEYS = (
+    ("snow_enabled", "snow_enabled", True),
+    ("snow_area", "snow_area", 0),
+    ("navbar_festive_enabled", "navbar_enabled", True),
+    ("glass_pills_enabled", "glass_pills_enabled", True),
+    ("profile_festive_enabled", "profile_enabled", True),
+    ("navbar_style", "decor_style", 0),
+    ("navbar_garland_palette", "garland_palette", 0),
+    ("navbar_active_glow", "active_glow", True),
+    ("snow_density", "density", 1),
+    ("snow_speed", "speed", 1),
+    ("snow_wind", "wind", 1),
+    ("snow_style", "snow_style", 2),
+    ("snow_size", "snow_size", 0),
+    ("snow_opacity", "snow_opacity", 4),
+    ("snow_color", "snow_color", 0),
+)
+
+
+class AtmosphericSnowPlugin(BasePlugin):
+    def on_plugin_load(self):
+        self._apply()
+
+    def on_plugin_unload(self):
+        if alkugram_ui is not None:
+            alkugram_ui.clear_festive()
+
+    def _apply(self, *_args):
+        if alkugram_ui is None:
+            self.log("alkugram_ui недоступен: нужна сборка AlkuGram с NewYear Interface")
+            return
+        values = {}
+        for key, native_key, default in _KEYS:
+            value = self.get_setting(key, default)
+            if isinstance(default, bool):
+                value = bool(value)
+            else:
+                try:
+                    value = int(value)
+                except Exception:
+                    value = default
+            values[native_key] = value
+        alkugram_ui.set_festive(values)
+
+    def create_settings(self):
+        items = [
+            Header(text="Основные настройки"),
+            Switch(
+                key="snow_enabled",
+                text="Включить снег",
+                subtext="Отображает падающий снег поверх интерфейса",
+                default=True,
+                on_change=self._apply,
+            ),
+            Selector(
+                key="snow_area",
+                text="Где показывать",
+                items=["Везде", "Только в чатах", "Список чатов и чаты"],
+                default=0,
+                on_change=self._apply,
+            ),
+            Divider(),
+            Header(text="Новогоднее оформление интерфейса"),
+            Switch(
+                key="navbar_festive_enabled",
+                text="Нижняя панель",
+                subtext="Сугробы, гирлянда и морозное свечение на главной панели",
+                default=True,
+                on_change=self._apply,
+            ),
+            Switch(
+                key="glass_pills_enabled",
+                text="Кнопки, папки, ввод и шапка",
+                subtext="Кнопки (←, поиск, меню), поле сообщения, папки и вкладки",
+                default=True,
+                on_change=self._apply,
+            ),
+            Switch(
+                key="profile_festive_enabled",
+                text="Профиль: кнопки и аватар",
+                subtext="Обводка аватара и больших кнопок профиля",
+                default=True,
+                on_change=self._apply,
+            ),
+            Selector(
+                key="navbar_style",
+                text="Новогодний стиль кнопок и панели",
+                items=[
+                    "Снежная шапка + гирлянда",
+                    "Морозная (лёд и сосульки)",
+                    "Тёплая гирлянда",
+                    "Северное сияние и искры",
+                ],
+                default=0,
+                on_change=self._apply,
+            ),
+            Selector(
+                key="navbar_garland_palette",
+                text="Цвета гирлянды",
+                items=["Новогоднее ассорти", "Тёплое золото", "Ледяной неон"],
+                default=0,
+                on_change=self._apply,
+            ),
+            Switch(
+                key="navbar_active_glow",
+                text="Морозные искры",
+                subtext="Мерцающие искры на кнопках",
+                default=True,
+                on_change=self._apply,
+            ),
+            Divider(),
+            Header(text="Атмосфера и физика снега"),
+            Selector(
+                key="snow_density",
+                text="Плотность снегопада",
+                items=["Лёгкий", "Средний", "Сильный"],
+                default=1,
+                on_change=self._apply,
+            ),
+            Selector(
+                key="snow_speed",
+                text="Скорость падения",
+                items=["Медленно", "Обычно", "Быстро"],
+                default=1,
+                on_change=self._apply,
+            ),
+            Selector(
+                key="snow_wind",
+                text="Ветер",
+                items=["Штиль", "Лёгкий бриз", "Метель"],
+                default=1,
+                on_change=self._apply,
+            ),
+            Divider(),
+            Header(text="Внешний вид снега"),
+            Selector(
+                key="snow_style",
+                text="Стиль снежинок",
+                items=["Боке (мягкое свечение)", "Снежинки", "Смешанный"],
+                default=2,
+                on_change=self._apply,
+            ),
+            Selector(
+                key="snow_size",
+                text="Размер частиц и снежинок",
+                items=[
+                    "Очень мелкий (45%)",
+                    "Мелкий (70%)",
+                    "Обычный (100%)",
+                    "Крупный (135%)",
+                    "Очень крупный (175%)",
+                ],
+                default=0,
+                on_change=self._apply,
+            ),
+            Selector(
+                key="snow_opacity",
+                text="Прозрачность снега",
+                items=[
+                    "Едва заметный (25%)",
+                    "Полупрозрачный (50%)",
+                    "Мягкий (75%)",
+                    "Обычный (100%)",
+                    "Яркий (135%)",
+                ],
+                default=4,
+                on_change=self._apply,
+            ),
+            Selector(
+                key="snow_color",
+                text="Цвет снега",
+                items=[
+                    "Авто (по теме)",
+                    "Белый",
+                    "Ледяной голубой",
+                    "Тёплый новогодний",
+                ],
+                default=0,
+                on_change=self._apply,
+            ),
+            Divider(),
+            Text(
+                text=f"NewYear Interface v{__version__}",
+                subtext="Новогоднее оформление интерфейса · порт для AlkuGram iOS",
+            ),
+        ]
+        if alkugram_ui is None:
+            items.append(Text(text="Ошибка", subtext="Эта версия AlkuGram не умеет рисовать новогоднее оформление"))
+        return items

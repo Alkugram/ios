@@ -1,0 +1,54 @@
+from base_plugin import BasePlugin
+from ui.settings import Divider, Header, Selector, Switch
+
+__id__ = "background_activity"
+__name__ = "Фоновая активность"
+__description__ = "Не даёт AlkuGram засыпать после сворачивания: тихий звук держит приложение в фоне, пока работает вечная активность, «всегда в сети» или отправляются файлы."
+__author__ = "AlkuGram"
+__version__ = "1.0"
+__icon__ = "Snowflake/1"
+__category__ = ["utilities"]
+
+try:
+    import alkugram_ui
+except Exception:
+    alkugram_ui = None
+
+_LIMITS = [0, 15, 60, 180]
+_LIMIT_NAMES = ["Без ограничения", "15 минут", "1 час", "3 часа"]
+
+
+class BackgroundActivityPlugin(BasePlugin):
+    def on_plugin_load(self):
+        self._apply()
+
+    def on_plugin_unload(self):
+        if alkugram_ui is not None:
+            alkugram_ui.keep_alive(False)
+
+    def _limit(self):
+        try:
+            index = int(self.get_setting("limit", 0))
+        except Exception:
+            index = 0
+        if index < 0 or index >= len(_LIMITS):
+            index = 0
+        return _LIMITS[index]
+
+    def _apply(self, *_args):
+        if alkugram_ui is None or not hasattr(alkugram_ui, "keep_alive"):
+            self.log("keep_alive недоступен: нужна более новая сборка AlkuGram")
+            return
+        if self.get_setting("enabled", True):
+            alkugram_ui.keep_alive(True, always=bool(self.get_setting("always", False)), limit_minutes=self._limit())
+        else:
+            alkugram_ui.keep_alive(False)
+
+    def create_settings(self):
+        return [
+            Header(text="Работа в фоне"),
+            Switch(key="enabled", text="Не засыпать в фоне", default=True, on_change=self._apply),
+            Switch(key="always", text="Всегда, даже без дела", default=False, on_change=self._apply),
+            Selector(key="limit", text="Ограничение после сворачивания", default=0, items=_LIMIT_NAMES, on_change=self._apply),
+            Divider(text="Пока включено, AlkuGram после сворачивания проигрывает тишину и не засыпает: вечная активность, «всегда в сети» и отправка файлов продолжают работать. Музыка других приложений не прерывается. Расходует немного батареи. «Всегда» держит приложение в фоне постоянно. Выключите или удалите плагин, и всё вернётся как было."),
+        ]

@@ -1,0 +1,18 @@
+{
+  "ru": {
+    "name": "AlkuGram Messenger",
+    "subtitle": "Мессенджер с настройками",
+    "promotionalText": "Ваши чаты, каналы и группы — с режимом невидимки, историей правок, переводом и гибкой настройкой интерфейса.",
+    "keywords": "мессенджер,чат,каналы,группы,звонки,стикеры,переводчик,невидимка,приватность,сообщения,клиент",
+    "description": "AlkuGram — неофициальный клиент, основанный на открытом исходном коде Telegram. Он работает с вашим существующим аккаунтом: все чаты, каналы, группы, звонки и истории на месте, а сверху — дополнительные функции и настройки.\n\nПРИВАТНОСТЬ\n• Режим невидимки: читайте сообщения и смотрите истории, не отправляя отметки о прочтении и просмотре.\n• Вопрос перед просмотром историй: смотреть открыто или незаметно.\n\nСООБЩЕНИЯ\n• Пометка удалённых и изменённых сообщений, история правок.\n• Перевод сообщений с выбором переводчика.\n• Длинные тексты: отправка частями или файлом.\n• Удобные действия с кнопками, пересылкой и ответами.\n\nПРОФИЛИ И ГРУППЫ\n• ID пользователя с дата-центром и примерной датой регистрации.\n• Список администраторов группы и их права в один тап.\n• Ответы на ваши истории в отдельной вкладке.\n\nИНТЕРФЕЙС\n• Настраиваемая нижняя панель вкладок.\n• Секунды во времени сообщений, счётчики непрочитанных на аватарах.\n• Скрытие историй и аватаров в группах.\n\nAlkuGram не связан с Telegram FZ-LLC и не одобрен ею. Для входа нужен аккаунт Telegram. Исходный код клиента распространяется по лицензии GNU GPL v2.",
+    "whatsNew": "Первый выпуск AlkuGram в App Store."
+  },
+  "en-US": {
+    "name": "AlkuGram Messenger",
+    "subtitle": "Fast messenger, your way",
+    "promotionalText": "Your chats, channels and groups — with ghost mode, edit history, translation and a customizable interface.",
+    "keywords": "messenger,chat,channels,groups,calls,stickers,translate,ghost,privacy,messages,client",
+    "description": "AlkuGram is an unofficial client built on the open-source code of Telegram. It works with your existing account: all your chats, channels, groups, calls and stories are there, with extra features and settings on top.\n\nPRIVACY\n• Ghost mode: read messages and watch stories without sending read and view receipts.\n• Ask before stories: choose to watch openly or privately.\n\nMESSAGES\n• Marks for deleted and edited messages, edit history.\n• Message translation with a choice of translator.\n• Long texts: send in parts or as a file.\n• Handy actions for buttons, forwards and replies.\n\nPROFILES AND GROUPS\n• User ID with data center and estimated registration date.\n• A group's administrators and their rights in one tap.\n• Replies to your stories in a separate tab.\n\nINTERFACE\n• Customizable bottom tab bar.\n• Seconds in message times, unread counters on avatars.\n• Hide stories and avatars in groups.\n\nAlkuGram is not affiliated with or endorsed by Telegram FZ-LLC. A Telegram account is required to sign in. The client's source code is distributed under the GNU GPL v2 license.",
+    "whatsNew": "The first AlkuGram release on the App Store."
+  }
+}

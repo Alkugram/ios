@@ -1,0 +1,15 @@
+# alkugram.lol — the same AlkuGram site as 7222.ton, without the TON banner.
+# Build first (python3 build.py), then: npx wrangler deploy
+name = "alkugram-site"
+compatibility_date = "2026-11-01"
+
+# Worker routes in front of the zone's existing proxied DNS records (orange cloud), so no DNS change is
+# needed. Only these two hostnames: push.alkugram.lol (push relay) is not matched.
+routes = [
+  { pattern = "alkugram.lol/*", zone_name = "alkugram.lol" },
+  { pattern = "www.alkugram.lol/*", zone_name = "alkugram.lol" },
+]
+
+[assets]
+directory = "dist/web"
+not_found_handling = "single-page-application"
