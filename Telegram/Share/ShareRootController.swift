@@ -117,9 +117,21 @@ class ShareRootController: UIViewController {
                 guard let self else {
                     return
                 }
-                let isRussian = Locale.preferredLanguages.first?.hasPrefix("ru") == true
-                let alert = UIAlertController(title: isRussian ? "Ссылка Telegram" : "Telegram Link", message: url.absoluteString, preferredStyle: .alert)
-                alert.addAction(UIAlertAction(title: isRussian ? "Открыть в AlkuGram" : "Open in AlkuGram", style: .default, handler: { [weak self] _ in
+                let language = (Locale.preferredLanguages.first ?? "en").lowercased()
+                func shareText(_ ru: String, _ en: String, _ zh: String, _ ar: String) -> String {
+                    if language.hasPrefix("zh") {
+                        return zh
+                    }
+                    if language.hasPrefix("ar") {
+                        return ar
+                    }
+                    if language.hasPrefix("ru") {
+                        return ru
+                    }
+                    return en
+                }
+                let alert = UIAlertController(title: shareText("Ссылка Telegram", "Telegram Link", "Telegram 链接", "رابط Telegram"), message: url.absoluteString, preferredStyle: .alert)
+                alert.addAction(UIAlertAction(title: shareText("Открыть в AlkuGram", "Open in AlkuGram", "在 AlkuGram 中打开", "فتح في AlkuGram"), style: .default, handler: { [weak self] _ in
                     guard let self else {
                         return
                     }
@@ -132,7 +144,7 @@ class ShareRootController: UIViewController {
                     }
                     self.extensionContext?.completeRequest(returningItems: nil, completionHandler: nil)
                 }))
-                alert.addAction(UIAlertAction(title: isRussian ? "Отправить в чат" : "Send to a Chat", style: .cancel, handler: nil))
+                alert.addAction(UIAlertAction(title: shareText("Отправить в чат", "Send to a Chat", "发送到聊天", "إرسال إلى دردشة"), style: .cancel, handler: nil))
                 self.present(alert, animated: true)
             }
         })
@@ -174,7 +186,15 @@ class ShareRootController: UIViewController {
 /// AlkuGram: true in AlkuGram's share extension, false in a Telegram build.
 private let alkuGramIsAlkuGramBundle: Bool = {
     let identifier = Bundle.main.bundleIdentifier ?? ""
-    return identifier.hasPrefix("com.alkugram.ios.") || identifier.hasPrefix("com.alkury.alkugram.")
+    if identifier.hasPrefix("com.alkugram.ios.") || identifier.hasPrefix("com.alkury.alkugram.") {
+        return true
+    }
+    // A build re-signed under another bundle id: the containing app still declares the alkugram:// scheme.
+    let appUrl = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
+    guard let urlTypes = Bundle(url: appUrl)?.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]] else {
+        return false
+    }
+    return urlTypes.contains(where: { (($0["CFBundleURLSchemes"] as? [String]) ?? []).contains(where: { $0.lowercased() == "alkugram" }) })
 }()
 
 /// AlkuGram: tg:// is declared by Telegram too, so the extension opens AlkuGram through its own scheme.

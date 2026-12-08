@@ -272,20 +272,79 @@ public enum AlkuGramTabBar {
     }
 }
 
-private let alkuGramUseEnglish = Atomic<Bool>(value: Locale.preferredLanguages.first?.hasPrefix("en") ?? false)
+/// AlkuGram UI language for strings that are not in Telegram's own localization.
+/// Russian stays the default; English, Simplified Chinese and Arabic switch with Settings ▸ Language.
+public enum AlkuGramUILanguage: String {
+    case ru
+    case en
+    case zh
+    case ar
+}
 
-/// AlkuGram: called when the app language changes. English UI for English, Russian otherwise.
+public func alkuGramUILanguage(for code: String) -> AlkuGramUILanguage {
+    let value = code.lowercased()
+    if value.hasPrefix("zh") {
+        return .zh
+    }
+    if value.hasPrefix("ar") {
+        return .ar
+    }
+    if value.hasPrefix("en") {
+        return .en
+    }
+    return .ru
+}
+
+private let alkuGramUILanguageStorage = Atomic<AlkuGramUILanguage>(value: alkuGramUILanguage(for: Locale.preferredLanguages.first ?? "ru"))
+
+/// AlkuGram: called when the app language changes.
 public func alkuGramSetLanguageCode(_ code: String) {
-    let _ = alkuGramUseEnglish.swap(code.lowercased().hasPrefix("en"))
+    let _ = alkuGramUILanguageStorage.swap(alkuGramUILanguage(for: code))
+}
+
+public var alkuGramLanguage: AlkuGramUILanguage {
+    return alkuGramUILanguageStorage.with { $0 }
 }
 
 public var alkuGramIsEnglish: Bool {
-    return alkuGramUseEnglish.with { $0 }
+    return alkuGramLanguage == .en
 }
 
-/// AlkuGram: picks the Russian or English variant of an AlkuGram-specific string.
+public var alkuGramLocaleIdentifier: String {
+    switch alkuGramLanguage {
+    case .en:
+        return "en_US"
+    case .zh:
+        return "zh_Hans"
+    case .ar:
+        return "ar"
+    case .ru:
+        return "ru_RU"
+    }
+}
+
+/// AlkuGram: Russian, English, Simplified Chinese, Arabic.
+public func alkuL(_ ru: String, _ en: String, _ zh: String, _ ar: String) -> String {
+    switch alkuGramLanguage {
+    case .en:
+        return en
+    case .zh:
+        return zh
+    case .ar:
+        return ar
+    case .ru:
+        return ru
+    }
+}
+
+/// Two-string fallback. Prefer the four-language `alkuL`. Chinese and Arabic use the English text.
 public func alkuL(_ ru: String, _ en: String) -> String {
-    return alkuGramIsEnglish ? en : ru
+    switch alkuGramLanguage {
+    case .en, .zh, .ar:
+        return en
+    case .ru:
+        return ru
+    }
 }
 
 /// AlkuGram: what a camera resolution setting means in pixels.

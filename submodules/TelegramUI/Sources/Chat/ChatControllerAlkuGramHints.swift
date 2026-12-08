@@ -106,7 +106,7 @@ extension ChatControllerImpl {
                 in: controller,
                 sourceRect: rect,
                 arrow: .top,
-                text: alkuL("**Вечная активность:** «печатает…», «записывает голосовое» и «всегда в сети» для этого чата", "**Endless activity:** “typing…”, “recording voice” and “always online” for this chat")
+                text: alkuL("**Вечная активность:** «печатает…», «записывает голосовое» и «всегда в сети» для этого чата", "**Endless activity:** “typing…”, “recording voice” and “always online” for this chat", "**持续活动：** 本聊天的「正在输入…」「正在录制语音」和「始终在线」", "**النشاط الدائم:** «يكتب…» و«يسجّل صوتًا» و«متصل دائمًا» لهذه المحادثة")
             )
         })
     }
@@ -141,7 +141,7 @@ extension ChatControllerImpl {
                 in: controller,
                 sourceRect: messageRect,
                 arrow: arrow,
-                text: alkuL("**Тройной тап** ставит сразу три реакции. Выбрать их: Настройки ▸ Стикеры и эмодзи ▸ Быстрая реакция", "**Triple-tap** sets three reactions at once. Choose them in Settings ▸ Stickers and Emoji ▸ Quick Reaction"),
+                text: alkuL("**Тройной тап** ставит сразу три реакции. Выбрать их: Настройки ▸ Стикеры и эмодзи ▸ Быстрая реакция", "**Triple-tap** sets three reactions at once. Choose them in Settings ▸ Stickers and Emoji ▸ Quick Reaction", "**三击**可一次设置三种反应。选择位置：设置 ▸ 贴纸与表情 ▸ 快速反应", "**النقر الثلاثي** يضع ثلاث تفاعلات دفعة واحدة. اخترها في الإعدادات ▸ الملصقات والرموز ▸ التفاعل السريع"),
                 ignoringCooldown: true,
                 duration: 7.0
             )
@@ -166,7 +166,7 @@ extension ChatControllerImpl {
                     in: controller,
                     sourceRect: controller.chatDisplayNode.view.convert(buttonFrame, to: nil),
                     arrow: .bottom,
-                    text: alkuL("Зажмите **«Отправить»** — отправить несколько раз подряд или с интервалом", "Press and hold **Send** to send several times in a row or with an interval")
+                    text: alkuL("Зажмите **«Отправить»** — отправить несколько раз подряд или с интервалом", "Press and hold **Send** to send several times in a row or with an interval", "长按**发送**可连续多次发送或按间隔发送", "اضغط مطولًا على **إرسال** للإرسال عدة مرات متتالية أو بفاصل زمني")
                 )
             })
         }
@@ -186,7 +186,7 @@ extension ChatControllerImpl {
                     in: controller,
                     sourceRect: rect,
                     arrow: .bottom,
-                    text: alkuL("Смахните любое сообщение для ответа — пересылка уйдёт **ответом** на него", "Swipe any message to reply — the forward will be sent **as a reply** to it")
+                    text: alkuL("Смахните любое сообщение для ответа — пересылка уйдёт **ответом** на него", "Swipe any message to reply — the forward will be sent **as a reply** to it", "滑动任意消息以回复——转发将**作为回复**发送给它", "اسحب أي رسالة للرد — سيُرسل إعادة التوجيه **كرد** عليها")
                 )
             })
         }
@@ -239,7 +239,7 @@ extension ChatControllerImpl {
                 in: self,
                 sourceRect: botButtonRect,
                 arrow: botButtonRect.midY > visibleRect.midY ? .bottom : .top,
-                text: alkuL("Зажмите кнопку бота — увидите, **что она отправляет**, и сможете скопировать", "Press and hold a bot button to see **what it sends** and copy it")
+                text: alkuL("Зажмите кнопку бота — увидите, **что она отправляет**, и сможете скопировать", "Press and hold a bot button to see **what it sends** and copy it", "长按机器人按钮可查看**它发送的内容**并复制", "اضغط مطولًا على زر البوت لرؤية **ما يرسله** ونسخه")
             )
         } else if let editHistoryRect {
             AlkuGramHints.shared.present(
@@ -248,7 +248,7 @@ extension ChatControllerImpl {
                 in: self,
                 sourceRect: editHistoryRect,
                 arrow: editHistoryRect.midY > visibleRect.midY ? .bottom : .top,
-                text: alkuL("**История правок:** нажмите, чтобы увидеть, что было в сообщении до изменения", "**Edit history:** tap to see what the message said before it was edited")
+                text: alkuL("**История правок:** нажмите, чтобы увидеть, что было в сообщении до изменения", "**Edit history:** tap to see what the message said before it was edited", "**编辑历史：**点按查看消息编辑前的内容", "**سجل التعديلات:** اضغط لمعرفة ما كانت الرسالة تقوله قبل التعديل")
             )
         }
     }

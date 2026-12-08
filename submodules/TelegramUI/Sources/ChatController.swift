@@ -10520,7 +10520,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                 text = self.presentationData.strings.Conversation_HoldForVideoOnly
             }
             // AlkuGram: round videos support the ultra-wide 0.5x lens.
-            alkuGramZoomLine = alkuL("Теперь доступен зум 0.5x", "0.5x zoom is now available")
+            alkuGramZoomLine = alkuL("Теперь доступен зум 0.5x", "0.5x zoom is now available", "现已支持 0.5x 变焦", "تكبير 0.5x متاح الآن")
         }
 
         var tooltipContent: TooltipControllerContent = .text(text)
@@ -11798,7 +11798,7 @@ extension ChatControllerImpl {
         icon.center = CGPoint(x: cover.bounds.midX, y: cover.bounds.midY)
         cover.contentView.addSubview(icon)
         let button = UIButton(type: .system)
-        button.setTitle(alkuL("Разблокировать", "Unlock"), for: .normal)
+        button.setTitle(alkuL("Разблокировать", "Unlock", "解锁", "فتح القفل"), for: .normal)
         button.frame = CGRect(x: 0.0, y: 0.0, width: 220.0, height: 44.0)
         button.autoresizingMask = [.flexibleLeftMargin, .flexibleRightMargin, .flexibleTopMargin, .flexibleBottomMargin]
         button.center = CGPoint(x: cover.bounds.midX, y: cover.bounds.midY + 50.0)
@@ -11835,7 +11835,7 @@ extension ChatControllerImpl {
             return
         }
         alkuGramChatAuthInProgress = true
-        alkuGramAuthenticate(reason: alkuL("Открыть защищённый чат", "Open a locked chat"), completion: { [weak self] success in
+        alkuGramAuthenticate(reason: alkuL("Открыть защищённый чат", "Open a locked chat", "打开受保护的聊天", "فتح دردشة مقفولة"), completion: { [weak self] success in
             alkuGramChatAuthInProgress = false
             guard let self, success else {
                 return

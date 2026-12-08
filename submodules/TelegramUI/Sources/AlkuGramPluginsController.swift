@@ -79,7 +79,7 @@ private enum PluginsEntry: ItemListNodeEntry {
         let arguments = arguments as! PluginsArguments
         switch self {
         case .installedHeader:
-            return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("УСТАНОВЛЕННЫЕ", "INSTALLED"), sectionId: self.section)
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("УСТАНОВЛЕННЫЕ", "INSTALLED", "已安装", "مُثبَّت"), sectionId: self.section)
         case let .plugin(_, info):
             var text = info.description
             if let error = info.lastError {
@@ -93,31 +93,31 @@ private enum PluginsEntry: ItemListNodeEntry {
                 arguments.open(info)
             })
         case .empty:
-            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Плагинов пока нет.", "No plugins yet.")), sectionId: self.section)
+            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Плагинов пока нет.", "No plugins yet.", "暂无插件。", "لا توجد إضافات بعد.")), sectionId: self.section)
         case .installedFooter:
-            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Нажмите на плагин, чтобы открыть его настройки, удалить или скопировать код. Установить .js или .plugin: «Из файла» ниже (Файлы, iCloud) или из чата: зажмите сообщение с файлом → «Установить плагин».", "Tap a plugin to open its settings, delete it or copy its code. Install a .js or .plugin file with “From File” below (Files, iCloud) or from a chat: touch and hold a message with the file → “Install Plugin”.")), sectionId: self.section)
+            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Нажмите на плагин, чтобы открыть его настройки, удалить или скопировать код. Установить .js или .plugin: «Из файла» ниже (Файлы, iCloud) или из чата: зажмите сообщение с файлом → «Установить плагин».", "Tap a plugin to open its settings, delete it or copy its code. Install a .js or .plugin file with “From File” below (Files, iCloud) or from a chat: touch and hold a message with the file → “Install Plugin”.", "点按插件可打开其设置、删除或复制代码。安装 .js 或 .plugin：下方「从文件」（文件、iCloud），或从聊天：长按带文件的消息 →「安装插件」。", "انقر على إضافة لفتح إعداداتها أو حذفها أو نسخ الكود. ثبّت .js أو .plugin بـ«من ملف» أدناه (الملفات، iCloud) أو من محادثة: اضغط مطولًا على رسالة بالملف ← «تثبيت إضافة».")), sectionId: self.section)
         case .addHeader:
-            return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("ДОБАВИТЬ", "ADD"), sectionId: self.section)
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("ДОБАВИТЬ", "ADD", "添加", "إضافة"), sectionId: self.section)
         case .addFromFile:
-            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Из файла", "From File"), kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
+            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Из файла", "From File", "从文件", "من ملف"), kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
                 arguments.addFromFile()
             })
         case .addFromClipboard:
-            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Из буфера обмена", "From Clipboard"), kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
+            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Из буфера обмена", "From Clipboard", "从剪贴板", "من الحافظة"), kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
                 arguments.addFromClipboard()
             })
         case let .example(index, title, installed):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Пример: \(title)", "Example: \(title)"), label: installed ? alkuL("Установлен", "Installed") : "", sectionId: self.section, style: .blocks, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Пример: \(title)", "Example: \(title)", "示例：\(title)", "مثال: \(title)"), label: installed ? alkuL("Установлен", "Installed", "已安装", "مُثبَّت") : "", sectionId: self.section, style: .blocks, action: {
                 arguments.addExample(Int(index))
             })
         case .skill:
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Написать плагин с ИИ", "Write a Plugin with AI"), label: "GitHub", sectionId: self.section, style: .blocks, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Написать плагин с ИИ", "Write a Plugin with AI", "使用 AI 编写插件", "كتابة إضافة بالذكاء الاصطناعي"), label: "GitHub", sectionId: self.section, style: .blocks, action: {
                 arguments.openSkill()
             })
         case .skillFooter:
-            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Справочник API и навык для ChatGPT, Claude и других ИИ: отправьте PLUGIN_API.md ассистенту вместе с задачей, и он напишет плагин. Те же файлы присылает @AlkuHelperbot по команде /plugins.", "The API reference and a skill for ChatGPT, Claude and other AI assistants: send PLUGIN_API.md along with your task and the assistant writes the plugin. @AlkuHelperbot sends the same files with /plugins.")), sectionId: self.section)
+            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Справочник API и навык для ChatGPT, Claude и других ИИ: отправьте PLUGIN_API.md ассистенту вместе с задачей, и он напишет плагин. Те же файлы присылает @AlkuHelperbot по команде /plugins.", "The API reference and a skill for ChatGPT, Claude and other AI assistants: send PLUGIN_API.md along with your task and the assistant writes the plugin. @AlkuHelperbot sends the same files with /plugins.", "供 ChatGPT、Claude 等 AI 使用的 API 参考与技能：将 PLUGIN_API.md 与任务一并发给助手即可编写插件。@AlkuHelperbot 通过 /plugins 发送相同文件。", "مرجع API ومهارة لـ ChatGPT وClaude ومساعدي AI آخرين: أرسل PLUGIN_API.md مع مهمتك فيكتب المساعد الإضافة. يرسل @AlkuHelperbot نفس الملفات بـ /plugins.")), sectionId: self.section)
         case .addFooter:
-            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Плагин — это JavaScript-файл с шапкой «// @name …» или .plugin в формате exteraGram (Python). Он может менять текст перед отправкой, добавлять пункты в меню сообщения и вызывать методы Telegram от вашего аккаунта: send_request({\"_\": \"messages.sendMessage\", …}) или AlkuGram.sendRequest. Классы Java (org.telegram…) на iPhone по-прежнему недоступны. Перед установкой AlkuGram проверяет код и предупреждает об опасном: удаление аккаунта, сеансы, пароль, платежи, отправка данных на чужие серверы, скрытый код. Проверка не гарантирует безопасность: устанавливайте только плагины, которым доверяете, они действуют от вашего имени.", "A plugin is a JavaScript file with a “// @name …” header or an exteraGram .plugin (Python). It can change text before sending, add items to the message menu and call Telegram methods as your account: send_request({\"_\": \"messages.sendMessage\", …}) or AlkuGram.sendRequest. Java classes (org.telegram…) still don't exist on iPhone. Before installing, AlkuGram reads the code and warns about risky things: deleting the account, sessions, the password, payments, sending data to other servers, hidden code. The check is not a guarantee: install only plugins you trust, they act on your behalf.")), sectionId: self.section)
+            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Плагин — это JavaScript-файл с шапкой «// @name …» или .plugin в формате exteraGram (Python). Он может менять текст перед отправкой, добавлять пункты в меню сообщения и вызывать методы Telegram от вашего аккаунта: send_request({\"_\": \"messages.sendMessage\", …}) или AlkuGram.sendRequest. Классы Java (org.telegram…) на iPhone по-прежнему недоступны. Перед установкой AlkuGram проверяет код и предупреждает об опасном: удаление аккаунта, сеансы, пароль, платежи, отправка данных на чужие серверы, скрытый код. Проверка не гарантирует безопасность: устанавливайте только плагины, которым доверяете, они действуют от вашего имени.", "A plugin is a JavaScript file with a “// @name …” header or an exteraGram .plugin (Python). It can change text before sending, add items to the message menu and call Telegram methods as your account: send_request({\"_\": \"messages.sendMessage\", …}) or AlkuGram.sendRequest. Java classes (org.telegram…) still don't exist on iPhone. Before installing, AlkuGram reads the code and warns about risky things: deleting the account, sessions, the password, payments, sending data to other servers, hidden code. The check is not a guarantee: install only plugins you trust, they act on your behalf.", "插件是带有“// @name …”头注释的 JavaScript 文件，或 exteraGram 格式的 .plugin（Python）文件。它可在发送前修改文本、向消息菜单添加项，并以你的账号调用 Telegram 方法：send_request({\"_\": \"messages.sendMessage\", …}) 或 AlkuGram.sendRequest。Java 类（org.telegram…）在 iPhone 上仍不可用。安装前，AlkuGram 会读取代码并警告有风险的操作：删除账号、会话、密码、支付、向其他服务器发送数据、隐藏代码。检查并不保证安全：请只安装你信任的插件，它们会代表你行事。", "الإضافة ملف JavaScript برأس «// @name …» أو ملف .plugin بصيغة exteraGram (Python). يمكنها تغيير النص قبل الإرسال وإضافة عناصر إلى قائمة الرسالة واستدعاء طرق Telegram بحسابك: send_request({\"_\": \"messages.sendMessage\", …}) أو AlkuGram.sendRequest. فئات Java (org.telegram…) ما زالت غير متاحة على iPhone. قبل التثبيت، يقرأ AlkuGram الكود ويحذّر من الأمور الخطرة: حذف الحساب والجلسات وكلمة المرور والمدفوعات وإرسال البيانات إلى خوادم أخرى والكود المخفي. الفحص ليس ضمانًا: ثبّت فقط الإضافات التي تثق بها؛ فهي تعمل نيابةً عنك.")), sectionId: self.section)
         }
     }
 }
@@ -156,7 +156,7 @@ func alkuGramPluginsController(context: AccountContext) -> ViewController {
         entries.append(.addFooter)
         entries.append(.skill)
         entries.append(.skillFooter)
-        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(alkuL("Плагины", "Plugins")), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: false)
+        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(alkuL("Плагины", "Plugins", "插件", "الإضافات")), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: false)
         let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: entries, style: .blocks)
         return (controllerState, (listState, arguments))
     }
@@ -180,16 +180,16 @@ func alkuGramPluginsController(context: AccountContext) -> ViewController {
     }
     arguments.addFromClipboard = {
         guard let source = UIPasteboard.general.string, !source.isEmpty else {
-            showToast(alkuL("В буфере обмена нет текста", "The clipboard has no text"))
+            showToast(alkuL("В буфере обмена нет текста", "The clipboard has no text", "剪贴板中没有文本", "لا يوجد نص في الحافظة"))
             return
         }
         alkuGramInstallPluginChecked(context: context, source: source, present: { [weak controller] alert in
             controller?.present(alert, in: .window(.root))
         }, completion: { info, notPlugin in
             if let info {
-                showToast(alkuL("Установлен «\(info.name)»", "Installed “\(info.name)”"))
+                showToast(alkuL("Установлен «\(info.name)»", "Installed “\(info.name)”", "已安装「\(info.name)」", "تم تثبيت «\(info.name)»"))
             } else if notPlugin {
-                showToast(alkuL("Это не плагин: нет строки «// @name …» или __name__ и BasePlugin", "Not a plugin: no “// @name …” line or __name__ and BasePlugin"))
+                showToast(alkuL("Это не плагин: нет строки «// @name …» или __name__ и BasePlugin", "Not a plugin: no “// @name …” line or __name__ and BasePlugin", "不是插件：没有「// @name …」行或 __name__ 与 BasePlugin", "ليس مكوّنًا إضافيًا: لا سطر «// @name …» ولا __name__ وBasePlugin"))
             }
             bump()
         })
@@ -218,13 +218,13 @@ func alkuGramPluginsController(context: AccountContext) -> ViewController {
             func next(_ index: Int) {
                 guard index < sources.count else {
                     if installed.count == 1 && failed == 0 {
-                        showToast(alkuL("Установлен «\(installed[0])»", "Installed “\(installed[0])”"))
+                        showToast(alkuL("Установлен «\(installed[0])»", "Installed “\(installed[0])”", "已安装「\(installed[0])」", "تم تثبيت «\(installed[0])»"))
                     } else if !installed.isEmpty {
-                        showToast(alkuL("Установлено плагинов: \(installed.count)", "Plugins installed: \(installed.count)") + (failed > 0 ? alkuL(", не подошло файлов: \(failed)", ", unsuitable files: \(failed)") : ""))
+                        showToast(alkuL("Установлено плагинов: \(installed.count)", "Plugins installed: \(installed.count)", "已安装插件：\(installed.count)", "المكوّنات المثبتة: \(installed.count)") + (failed > 0 ? alkuL(", не подошло файлов: \(failed)", ", unsuitable files: \(failed)", "，不适用的文件：\(failed)", "، ملفات غير مناسبة: \(failed)") : ""))
                     } else if failed > 0 {
-                        showToast(alkuL("Это не плагин: нужен .js со строкой «// @name …» или .plugin exteraGram", "Not a plugin: a .js file with a “// @name …” line or an exteraGram .plugin is required"))
+                        showToast(alkuL("Это не плагин: нужен .js со строкой «// @name …» или .plugin exteraGram", "Not a plugin: a .js file with a “// @name …” line or an exteraGram .plugin is required", "不是插件：需要带有「// @name …」行的 .js 文件或 exteraGram 的 .plugin", "ليس مكوّنًا إضافيًا: يلزم ملف .js يحتوي سطر «// @name …» أو .plugin من exteraGram"))
                     } else if cancelled > 0 {
-                        showToast(alkuL("Установка отменена", "Installation cancelled"))
+                        showToast(alkuL("Установка отменена", "Installation cancelled", "安装已取消", "تم إلغاء التثبيت"))
                     }
                     bump()
                     return
@@ -252,16 +252,16 @@ func alkuGramPluginsController(context: AccountContext) -> ViewController {
     arguments.addExample = { index in
         let example = alkuGramPluginExamples[index]
         if let info = manager.install(source: example.source) {
-            showToast(alkuL("Установлен «\(info.name)»", "Installed “\(info.name)”"))
+            showToast(alkuL("Установлен «\(info.name)»", "Installed “\(info.name)”", "已安装「\(info.name)」", "تم تثبيت «\(info.name)»"))
         }
         bump()
     }
     let sendPluginFile: (AlkuGramPluginInfo) -> Void = { [weak controller] info in
         guard let shared = manager.shareableFile(id: info.id) else {
-            showToast(alkuL("Не удалось подготовить файл", "Couldn't prepare the file"))
+            showToast(alkuL("Не удалось подготовить файл", "Couldn't prepare the file", "无法准备文件", "تعذّر تجهيز الملف"))
             return
         }
-        let picker = context.sharedContext.makePeerSelectionController(PeerSelectionControllerParams(context: context, filter: [.onlyWriteable, .excludeDisabled, .doNotSearchMessages], hasContactSelector: false, title: alkuL("Отправить плагин", "Send Plugin")))
+        let picker = context.sharedContext.makePeerSelectionController(PeerSelectionControllerParams(context: context, filter: [.onlyWriteable, .excludeDisabled, .doNotSearchMessages], hasContactSelector: false, title: alkuL("Отправить плагин", "Send Plugin", "发送插件", "إرسال الإضافة")))
         picker.peerSelected = { [weak picker] peer, threadId in
             picker?.dismiss()
             let resource = LocalFileMediaResource(fileId: Int64.random(in: Int64.min ... Int64.max))
@@ -269,14 +269,14 @@ func alkuGramPluginsController(context: AccountContext) -> ViewController {
             let mimeType = shared.fileName.hasSuffix(".js") ? "application/javascript" : "text/x-python"
             let file = TelegramMediaFile(fileId: EngineMedia.Id(namespace: Namespaces.Media.LocalFile, id: Int64.random(in: Int64.min ... Int64.max)), partialReference: nil, resource: resource, previewRepresentations: [], videoThumbnails: [], immediateThumbnailData: nil, mimeType: mimeType, size: Int64(shared.data.count), attributes: [.FileName(fileName: shared.fileName)], alternativeRepresentations: [])
             let _ = enqueueMessages(account: context.account, peerId: peer.id, messages: [.message(text: "", attributes: [], inlineStickers: [:], mediaReference: .standalone(media: file), threadId: threadId, replyToMessageId: nil, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: [])]).start()
-            showToast(alkuL("Плагин отправлен", "Plugin sent"))
+            showToast(alkuL("Плагин отправлен", "Plugin sent", "插件已发送", "تم إرسال الإضافة"))
         }
         picker.navigationPresentation = .modal
         controller?.push(picker)
     }
     let sharePluginFile: (AlkuGramPluginInfo) -> Void = { [weak controller] info in
         guard let shared = manager.shareableFile(id: info.id) else {
-            showToast(alkuL("Не удалось подготовить файл", "Couldn't prepare the file"))
+            showToast(alkuL("Не удалось подготовить файл", "Couldn't prepare the file", "无法准备文件", "تعذّر تجهيز الملف"))
             return
         }
         let activity = UIActivityViewController(activityItems: [shared.url], applicationActivities: nil)
@@ -290,12 +290,12 @@ func alkuGramPluginsController(context: AccountContext) -> ViewController {
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
         let actionSheet = ActionSheetController(presentationData: presentationData)
         actionSheet.setItemGroups([ActionSheetItemGroup(items: [
-            ActionSheetTextItem(title: alkuL("Файл «\(info.name)» с пометкой AlkuGram — его можно установить из чата.", "“\(info.name)” as a file marked AlkuGram, installable from a chat.")),
-            ActionSheetButtonItem(title: alkuL("Отправить в чат", "Send to Chat"), color: .accent, action: { [weak actionSheet] in
+            ActionSheetTextItem(title: alkuL("Файл «\(info.name)» с пометкой AlkuGram — его можно установить из чата.", "“\(info.name)” as a file marked AlkuGram, installable from a chat.", "带 AlkuGram 标记的文件「\(info.name)」，可从聊天中安装。", "«\(info.name)» كملف بعلامة AlkuGram، قابل للتثبيت من المحادثة.")),
+            ActionSheetButtonItem(title: alkuL("Отправить в чат", "Send to Chat", "发送到聊天", "الإرسال إلى المحادثة"), color: .accent, action: { [weak actionSheet] in
                 actionSheet?.dismissAnimated()
                 sendPluginFile(info)
             }),
-            ActionSheetButtonItem(title: alkuL("Другие приложения…", "Other Apps…"), color: .accent, action: { [weak actionSheet] in
+            ActionSheetButtonItem(title: alkuL("Другие приложения…", "Other Apps…", "其他应用…", "تطبيقات أخرى…"), color: .accent, action: { [weak actionSheet] in
                 actionSheet?.dismissAnimated()
                 sharePluginFile(info)
             })
@@ -314,9 +314,9 @@ func alkuGramPluginsController(context: AccountContext) -> ViewController {
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
         let title: String
         switch report.level {
-        case .danger: title = alkuL("Опасный плагин", "Dangerous plugin")
-        case .caution: title = alkuL("Стоит проверить", "Worth checking")
-        default: title = alkuL("Проверка пройдена", "Check passed")
+        case .danger: title = alkuL("Опасный плагин", "Dangerous plugin", "危险插件", "إضافة خطيرة")
+        case .caution: title = alkuL("Стоит проверить", "Worth checking", "值得检查", "يستحق التحقق")
+        default: title = alkuL("Проверка пройдена", "Check passed", "检查通过", "اجتاز الفحص")
         }
         controller?.present(textAlertController(context: context, title: title, text: report.fullText(), actions: [
             TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})
@@ -326,19 +326,19 @@ func alkuGramPluginsController(context: AccountContext) -> ViewController {
         // Like exteraGram: a plugin with settings opens them; copying and deleting are at the bottom of the page.
         if info.isEnabled && info.lastError == nil {
             let footerActions: [(title: String, destructive: Bool, action: () -> Void)] = [
-                (alkuL("Проверка безопасности", "Safety Check"), false, {
+                (alkuL("Проверка безопасности", "Safety Check", "安全检查", "فحص الأمان"), false, {
                     showScanReport(info)
                 }),
-                (alkuL("Поделиться", "Share"), false, {
+                (alkuL("Поделиться", "Share", "分享", "مشاركة"), false, {
                     sharePlugin(info)
                 }),
-                (alkuL("Скопировать код", "Copy Code"), false, {
+                (alkuL("Скопировать код", "Copy Code", "复制代码", "نسخ الرمز"), false, {
                     if let source = manager.source(id: info.id) {
                         UIPasteboard.general.string = source
-                        showToast(alkuL("Код скопирован", "Code copied"))
+                        showToast(alkuL("Код скопирован", "Code copied", "代码已复制", "تم نسخ الرمز"))
                     }
                 }),
-                (alkuL("Удалить плагин", "Delete Plugin"), true, { [weak controller] in
+                (alkuL("Удалить плагин", "Delete Plugin", "删除插件", "حذف الإضافة"), true, { [weak controller] in
                     manager.remove(id: info.id)
                     bump()
                     controller?.navigationController?.popViewController(animated: true)
@@ -355,29 +355,29 @@ func alkuGramPluginsController(context: AccountContext) -> ViewController {
         }
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
         let actionSheet = ActionSheetController(presentationData: presentationData)
-        var items: [ActionSheetItem] = [ActionSheetTextItem(title: [info.name, info.author.isEmpty ? nil : alkuL("Автор: \(info.author)", "Author: \(info.author)"), info.description.isEmpty ? nil : info.description].compactMap { $0 }.joined(separator: "\n"))]
+        var items: [ActionSheetItem] = [ActionSheetTextItem(title: [info.name, info.author.isEmpty ? nil : alkuL("Автор: \(info.author)", "Author: \(info.author)", "作者：\(info.author)", "المؤلف: \(info.author)"), info.description.isEmpty ? nil : info.description].compactMap { $0 }.joined(separator: "\n"))]
         if info.isPython && info.isEnabled && info.lastError == nil {
-            items.append(ActionSheetButtonItem(title: alkuL("Настройки", "Settings"), color: .accent, action: { [weak actionSheet, weak controller] in
+            items.append(ActionSheetButtonItem(title: alkuL("Настройки", "Settings", "设置", "الإعدادات"), color: .accent, action: { [weak actionSheet, weak controller] in
                 actionSheet?.dismissAnimated()
                 controller?.push(alkuGramPythonPluginSettingsController(context: context, pluginId: info.id, title: info.name))
             }))
         }
-        items.append(ActionSheetButtonItem(title: alkuL("Проверка безопасности", "Safety Check"), color: .accent, action: { [weak actionSheet] in
+        items.append(ActionSheetButtonItem(title: alkuL("Проверка безопасности", "Safety Check", "安全检查", "فحص الأمان"), color: .accent, action: { [weak actionSheet] in
             actionSheet?.dismissAnimated()
             showScanReport(info)
         }))
-        items.append(ActionSheetButtonItem(title: alkuL("Поделиться", "Share"), color: .accent, action: { [weak actionSheet] in
+        items.append(ActionSheetButtonItem(title: alkuL("Поделиться", "Share", "分享", "مشاركة"), color: .accent, action: { [weak actionSheet] in
             actionSheet?.dismissAnimated()
             sharePlugin(info)
         }))
-        items.append(ActionSheetButtonItem(title: alkuL("Скопировать код", "Copy Code"), color: .accent, action: { [weak actionSheet] in
+        items.append(ActionSheetButtonItem(title: alkuL("Скопировать код", "Copy Code", "复制代码", "نسخ الرمز"), color: .accent, action: { [weak actionSheet] in
             actionSheet?.dismissAnimated()
             if let source = manager.source(id: info.id) {
                 UIPasteboard.general.string = source
-                showToast(alkuL("Код скопирован", "Code copied"))
+                showToast(alkuL("Код скопирован", "Code copied", "代码已复制", "تم نسخ الرمز"))
             }
         }))
-        items.append(ActionSheetButtonItem(title: alkuL("Удалить плагин", "Delete Plugin"), color: .destructive, action: { [weak actionSheet] in
+        items.append(ActionSheetButtonItem(title: alkuL("Удалить плагин", "Delete Plugin", "删除插件", "حذف الإضافة"), color: .destructive, action: { [weak actionSheet] in
             actionSheet?.dismissAnimated()
             manager.remove(id: info.id)
             bump()

@@ -76,7 +76,7 @@ private final class RestoreProgressNode: ASDisplayNode {
         self.titleLabel = UILabel()
         self.titleLabel.font = Font.semibold(15.0)
         self.titleLabel.textColor = presentationData.theme.list.itemPrimaryTextColor
-        self.titleLabel.text = alkuL("Восстановление", "Restoring")
+        self.titleLabel.text = alkuL("Восстановление", "Restoring", "正在恢复", "جارٍ الاستعادة")
         self.detailLabel = UILabel()
         self.detailLabel.font = Font.regular(13.0)
         self.detailLabel.textColor = presentationData.theme.list.itemSecondaryTextColor
@@ -122,13 +122,13 @@ private final class RestoreProgressNode: ASDisplayNode {
         let percent = Int((self.fraction * 100.0).rounded())
         self.percentLabel.text = "\(percent)%"
         if progress.finished {
-            self.detailLabel.text = alkuL("Готово · чатов \(progress.chats), сообщения у \(progress.historyChats)", "Done · \(progress.chats) chats, messages for \(progress.historyChats)")
+            self.detailLabel.text = alkuL("Готово · чатов \(progress.chats), сообщения у \(progress.historyChats)", "Done · \(progress.chats) chats, messages for \(progress.historyChats)", "完成 · \(progress.chats) 个聊天，\(progress.historyChats) 个聊天的消息", "تم · \(progress.chats) محادثة، رسائل لـ \(progress.historyChats)")
         } else if progress.historyTotal > 0 {
-            self.detailLabel.text = alkuL("Сообщения \(progress.historyChats) из \(progress.historyTotal)", "Messages \(progress.historyChats) of \(progress.historyTotal)")
+            self.detailLabel.text = alkuL("Сообщения \(progress.historyChats) из \(progress.historyTotal)", "Messages \(progress.historyChats) of \(progress.historyTotal)", "消息 \(progress.historyChats) / \(progress.historyTotal)", "الرسائل \(progress.historyChats) من \(progress.historyTotal)")
         } else if progress.foldersTotal > 0 {
-            self.detailLabel.text = alkuL("Папки \(progress.foldersDone) из \(progress.foldersTotal) · чатов \(progress.chats)", "Folders \(progress.foldersDone) of \(progress.foldersTotal) · \(progress.chats) chats")
+            self.detailLabel.text = alkuL("Папки \(progress.foldersDone) из \(progress.foldersTotal) · чатов \(progress.chats)", "Folders \(progress.foldersDone) of \(progress.foldersTotal) · \(progress.chats) chats", "文件夹 \(progress.foldersDone) / \(progress.foldersTotal) · \(progress.chats) 个聊天", "المجلدات \(progress.foldersDone) من \(progress.foldersTotal) · \(progress.chats) محادثة")
         } else {
-            self.detailLabel.text = alkuL("Чаты: \(progress.chats)", "Chats: \(progress.chats)")
+            self.detailLabel.text = alkuL("Чаты: \(progress.chats)", "Chats: \(progress.chats)", "聊天：\(progress.chats)", "الدردشات: \(progress.chats)")
         }
         let trackWidth = self.trackNode.bounds.width
         if trackWidth > 0.0 {

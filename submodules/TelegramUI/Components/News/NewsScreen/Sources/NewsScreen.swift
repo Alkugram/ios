@@ -249,7 +249,7 @@ public final class NewsScreen: ViewController {
         })))
         // AlkuGram: stop showing this channel's posts in News.
         items.append(.separator)
-        items.append(.action(ContextMenuActionItem(text: alkuL("Убрать канал из новостей", "Remove Channel from News"), textColor: .destructive, icon: { theme in
+        items.append(.action(ContextMenuActionItem(text: alkuL("Убрать канал из новостей", "Remove Channel from News", "从资讯中移除频道", "إزالة القناة من الأخبار"), textColor: .destructive, icon: { theme in
             return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Delete"), color: theme.contextMenu.destructiveColor)
         }, action: { [weak self] _, f in
             f(.default)
@@ -260,7 +260,7 @@ public final class NewsScreen: ViewController {
                     return
                 }
                 let presentationData = self.presentationData
-                self.present(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: alkuL("Канал убран из новостей", "Channel removed from News"), timeout: nil, customUndoText: presentationData.strings.Undo_Undo), elevatedLayout: false, action: { action in
+                self.present(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: alkuL("Канал убран из новостей", "Channel removed from News", "已从资讯中移除频道", "أُزيلت القناة من الأخبار"), timeout: nil, customUndoText: presentationData.strings.Undo_Undo), elevatedLayout: false, action: { action in
                     if case .undo = action {
                         alkuGramSetNewsChannelExcluded(channelId, excluded: false)
                     }
@@ -510,7 +510,7 @@ public final class NewsScreen: ViewController {
         // AlkuGram: leave out the posts of archived channels.
         let hidesArchived = alkuGramNewsHidesArchivedChannelsValue()
         items.append(.separator)
-        items.append(.action(ContextMenuActionItem(text: alkuL("Скрыть архивные каналы", "Hide Archived Channels"), icon: { theme in
+        items.append(.action(ContextMenuActionItem(text: alkuL("Скрыть архивные каналы", "Hide Archived Channels", "隐藏已归档的频道", "إخفاء القنوات المؤرشفة"), icon: { theme in
             return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Archive"), color: theme.contextMenu.primaryColor)
         }, additionalLeftIcon: { theme in
             return hidesArchived ? generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Check"), color: theme.contextMenu.primaryColor) : UIImage()

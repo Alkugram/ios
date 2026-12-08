@@ -608,7 +608,7 @@ public final class MediaNavigationAccessoryHeaderNode: ASDisplayNode, ASScrollVi
         // AlkuGram: on-device RNNoise for voice and video messages, switched right from the speed menu.
         let denoiseEnabled = AlkuGramVoiceDenoise.playbackEnabled
         presetItems.append(.separator)
-        presetItems.append(.action(ContextMenuActionItem(text: alkuL("Убрать шум", "Reduce Noise"), icon: { theme in
+        presetItems.append(.action(ContextMenuActionItem(text: alkuL("Убрать шум", "Reduce Noise", "降噪", "تقليل الضوضاء"), icon: { theme in
             if denoiseEnabled {
                 return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Check"), color: theme.contextMenu.primaryColor)
             }

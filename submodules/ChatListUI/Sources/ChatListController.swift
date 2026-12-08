@@ -843,12 +843,12 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
             if let id = id {
                 // AlkuGram: lock the folder with Face ID / the passcode.
                 let isLocked = AlkuGramChatRules.shared.isFolderLocked(id)
-                items.append(.action(ContextMenuActionItem(text: isLocked ? alkuL("Снять защиту папки", "Unlock Folder") : alkuL("Защитить папку Face ID", "Lock Folder with Face ID"), icon: { theme in
+                items.append(.action(ContextMenuActionItem(text: isLocked ? alkuL("Снять защиту папки", "Unlock Folder", "解除文件夹保护", "فتح المجلد") : alkuL("Защитить папку Face ID", "Lock Folder with Face ID", "使用 Face ID 锁定文件夹", "قفل المجلد باستخدام Face ID"), icon: { theme in
                     return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Lock"), color: theme.contextMenu.primaryColor)
                 }, action: { _, f in
                     f(.dismissWithoutContent)
                     if isLocked {
-                        alkuGramAuthenticate(reason: alkuL("Снять защиту папки", "Unlock the folder"), completion: { success in
+                        alkuGramAuthenticate(reason: alkuL("Снять защиту папки", "Unlock the folder", "解除文件夹保护", "فتح المجلد"), completion: { success in
                             if success {
                                 AlkuGramChatRules.shared.setFolderLocked(id, false)
                             }
@@ -2772,7 +2772,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
         if AlkuGramHints.shared.canShow(.chatListLogo) {
             if let buttonView = self.chatListHeaderView()?.rightButtonViews["alkugram"], buttonView.window != nil, !buttonView.isHidden, buttonView.alpha > 0.0, buttonView.bounds.width > 0.0, buttonView.bounds.height > 0.0 {
                 let sourceRect = buttonView.convert(buttonView.bounds, to: nil)
-                AlkuGramHints.shared.present(.chatListLogo, context: self.context, in: self, sourceRect: sourceRect, arrow: .top, text: alkuL("**Настройки AlkuGram.** Зажмите логотип — откроются скрытые чаты", "**AlkuGram settings.** Press and hold the logo to open hidden chats"))
+                AlkuGramHints.shared.present(.chatListLogo, context: self.context, in: self, sourceRect: sourceRect, arrow: .top, text: alkuL("**Настройки AlkuGram.** Зажмите логотип — откроются скрытые чаты", "**AlkuGram settings.** Press and hold the logo to open hidden chats", "**AlkuGram 设置。**长按标志可打开隐藏聊天", "**إعدادات AlkuGram.** اضغط مطولًا على الشعار لفتح المحادثات المخفية"))
             }
             return
         }
@@ -2780,7 +2780,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
             // The tab views are private to HorizontalTabsComponent, so the hint points at the tab strip.
             if let navigationBarView = self.chatListDisplayNode.navigationBarView.view as? ChatListNavigationBar.View, let headerPanelsView = navigationBarView.headerPanels as? HeaderPanelContainerComponent.View, let tabsView = headerPanelsView.tabs as? HorizontalTabsComponent.View, tabsView.window != nil, !tabsView.isHidden, tabsView.alpha > 0.0, tabsView.bounds.width > 0.0, tabsView.bounds.height > 0.0 {
                 let sourceRect = tabsView.convert(tabsView.bounds, to: nil)
-                AlkuGramHints.shared.present(.folderLock, context: self.context, in: self, sourceRect: sourceRect, arrow: .top, text: alkuL("Зажмите вкладку папки — её можно **закрыть Face ID**", "Press and hold a folder tab to **lock it with Face ID**"))
+                AlkuGramHints.shared.present(.folderLock, context: self.context, in: self, sourceRect: sourceRect, arrow: .top, text: alkuL("Зажмите вкладку папки — её можно **закрыть Face ID**", "Press and hold a folder tab to **lock it with Face ID**", "长按文件夹标签页可**用 Face ID 锁定**", "اضغط مطولًا على علامة تبويب المجلد **لقفلها بـ Face ID**"))
             }
         }
     }

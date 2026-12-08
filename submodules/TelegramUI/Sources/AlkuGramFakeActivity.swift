@@ -21,14 +21,14 @@ enum AlkuGramFakeActivity: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .typing: return alkuL("Печатает", "Typing")
-        case .choosingSticker: return alkuL("Выбирает стикер", "Choosing a Sticker")
-        case .recordingVoice: return alkuL("Записывает голосовое", "Recording Voice")
-        case .recordingInstantVideo: return alkuL("Записывает кружок", "Recording Video Message")
-        case .uploadingPhoto: return alkuL("Отправляет фото", "Sending Photo")
-        case .uploadingVideo: return alkuL("Отправляет видео", "Sending Video")
-        case .uploadingFile: return alkuL("Отправляет файл", "Sending File")
-        case .playingGame: return alkuL("Играет", "Playing a Game")
+        case .typing: return alkuL("Печатает", "Typing", "正在输入", "يكتب")
+        case .choosingSticker: return alkuL("Выбирает стикер", "Choosing a Sticker", "正在选择贴纸", "جارٍ اختيار ملصق")
+        case .recordingVoice: return alkuL("Записывает голосовое", "Recording Voice", "正在录制语音", "تسجيل الصوت")
+        case .recordingInstantVideo: return alkuL("Записывает кружок", "Recording Video Message", "正在录制视频消息", "جارٍ تسجيل رسالة فيديو")
+        case .uploadingPhoto: return alkuL("Отправляет фото", "Sending Photo", "正在发送照片", "جارٍ إرسال الصورة")
+        case .uploadingVideo: return alkuL("Отправляет видео", "Sending Video", "正在发送视频", "جارٍ إرسال الفيديو")
+        case .uploadingFile: return alkuL("Отправляет файл", "Sending File", "正在发送文件", "جارٍ إرسال الملف")
+        case .playingGame: return alkuL("Играет", "Playing a Game", "正在玩游戏", "يلعب لعبة")
         }
     }
 
@@ -169,7 +169,7 @@ extension ChatControllerImpl {
         }
         if current != nil {
             items.append(.separator)
-            items.append(.action(ContextMenuActionItem(text: alkuL("Остановить активность", "Stop Activity"), textColor: .destructive, icon: { theme in
+            items.append(.action(ContextMenuActionItem(text: alkuL("Остановить активность", "Stop Activity", "停止活动", "إيقاف النشاط"), textColor: .destructive, icon: { theme in
                 return generateTintedImage(image: UIImage(systemName: "stop.circle"), color: theme.contextMenu.destructiveColor)
             }, action: { [weak self] _, f in
                 f(.default)
@@ -179,7 +179,7 @@ extension ChatControllerImpl {
         }
         items.append(.separator)
         let alwaysOnline = settings.alwaysOnline
-        items.append(.action(ContextMenuActionItem(text: alkuL("Всегда в сети", "Always Online"), textLayout: .secondLineWithValue(settings.ghostMode ? alkuL("Не работает в режиме невидимки", "Doesn’t work in ghost mode") : alkuL("Для всех чатов", "For all chats")), icon: { theme in
+        items.append(.action(ContextMenuActionItem(text: alkuL("Всегда в сети", "Always Online", "始终在线", "دائماً متصل"), textLayout: .secondLineWithValue(settings.ghostMode ? alkuL("Не работает в режиме невидимки", "Doesn’t work in ghost mode", "隐身模式下不可用", "لا يعمل في وضع الشبح") : alkuL("Для всех чатов", "For all chats", "适用于所有聊天", "لجميع المحادثات")), icon: { theme in
             if alwaysOnline {
                 return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Check"), color: theme.contextMenu.primaryColor)
             }

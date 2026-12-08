@@ -105,11 +105,13 @@ enum AlkuGramRegistrationEstimate {
         guard components.count == 2, let month = Int(components[0]), let year = Int(components[1]), month >= 1, month <= 12, year > 2000 else {
             return nil
         }
-        return "\(alkuL(self.monthsRu[month - 1], self.monthsEn[month - 1])) \(year)"
+        return "\(alkuL(self.monthsRu[month - 1], self.monthsEn[month - 1], self.monthsZh[month - 1], self.monthsAr[month - 1])) \(year)"
     }
 
     private static let monthsRu = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"]
     private static let monthsEn = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    private static let monthsZh = ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"]
+    private static let monthsAr = ["ينا", "فبر", "مار", "أبر", "ماي", "يون", "يول", "أغس", "سبت", "أكت", "نوف", "ديس"]
 
     /// Days since 1970-01-01 for an ID, clamped to the first and last anchors.
     static func estimatedDay(userId: Int64) -> (day: Int, isBeyondData: Bool)? {
@@ -151,7 +153,7 @@ enum AlkuGramRegistrationEstimate {
         guard let year = components.year, let month = components.month, month >= 1, month <= 12 else {
             return nil
         }
-        let name = alkuL(self.monthsRu[month - 1], self.monthsEn[month - 1])
+        let name = alkuL(self.monthsRu[month - 1], self.monthsEn[month - 1], self.monthsZh[month - 1], self.monthsAr[month - 1])
         return "\(isBeyondData ? "≥" : "≈") \(name) \(year)"
     }
 }

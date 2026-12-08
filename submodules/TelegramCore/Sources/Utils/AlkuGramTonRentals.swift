@@ -87,9 +87,44 @@ private final class AlkuGramGiftRentalChecker {
     private let lock = NSLock()
     private var states: [String: (state: AlkuGramGiftRentalState, timestamp: Double)] = [:]
     private var pending = Set<String>()
-    // toncenter.com answers one request per second without an API key (10 with one), so every request goes through one queue.
-    private let queue = DispatchQueue(label: "alkugram.gift-rentals")
+    // toncenter.com answers one request per second without an API key (10 with one). Every request takes a slot from
+    // one shared limiter; checks run one at a time without a key and several at once with one, so their requests
+    // overlap instead of each waiting for the previous answer.
+    private let queue: OperationQueue = {
+        let queue = OperationQueue()
+        queue.name = "alkugram.gift-rentals"
+        queue.maxConcurrentOperationCount = 1
+        queue.qualityOfService = .utility
+        return queue
+    }()
+    private let limiterLock = NSLock()
+    private var nextRequestSlot: Double = 0.0
     let updates = ValuePipe<String>()
+
+    /// Checks at once: one without a key (its budget is a request a second), several with one.
+    private static let concurrentChecksWithKey = 6
+
+    private func run(_ block: @escaping () -> Void) {
+        let concurrency = AlkuGramToncenterKey.apiKey != nil ? AlkuGramGiftRentalChecker.concurrentChecksWithKey : 1
+        if self.queue.maxConcurrentOperationCount != concurrency {
+            self.queue.maxConcurrentOperationCount = concurrency
+        }
+        self.queue.addOperation(block)
+    }
+
+    /// Waits for this request's slot: 1.1 s apart without a key, 0.11 s with one (toncenter's 1 and 10 per second).
+    private func waitForRequestSlot(hasKey: Bool) {
+        let interval = hasKey ? 0.11 : 1.1
+        self.limiterLock.lock()
+        let now = CFAbsoluteTimeGetCurrent()
+        let slot = max(now, self.nextRequestSlot)
+        self.nextRequestSlot = slot + interval
+        self.limiterLock.unlock()
+        let wait = slot - now
+        if wait > 0.0 {
+            Thread.sleep(forTimeInterval: wait)
+        }
+    }
 
     func cached(_ address: String) -> AlkuGramGiftRentalState? {
         self.lock.lock()
@@ -113,7 +148,7 @@ private final class AlkuGramGiftRentalChecker {
         self.pending.insert(address)
         self.lock.unlock()
 
-        self.queue.async {
+        self.run {
             let state = self.check(address)
             self.lock.lock()
             self.pending.remove(address)
@@ -127,9 +162,9 @@ private final class AlkuGramGiftRentalChecker {
         }
     }
 
-    /// Runs `get` on the shared queue, so other checks share the one-request-per-second budget.
+    /// Runs `get` on the shared queue, so other checks share toncenter's budget.
     func enqueue(_ path: String, _ query: [String: String], completion: @escaping ([String: Any]?) -> Void) {
-        self.queue.async {
+        self.run {
             completion(self.get(path, query))
         }
     }
@@ -144,6 +179,7 @@ private final class AlkuGramGiftRentalChecker {
         // With the user's own API key (AlkuGramToncenterKey) toncenter allows 10 requests per second instead of one.
         var apiKey = AlkuGramToncenterKey.apiKey
         for attempt in 0 ..< 2 {
+            self.waitForRequestSlot(hasKey: apiKey != nil)
             let semaphore = DispatchSemaphore(value: 0)
             var status = 0
             var request = URLRequest(url: url)
@@ -158,7 +194,6 @@ private final class AlkuGramGiftRentalChecker {
                 semaphore.signal()
             }).resume()
             let _ = semaphore.wait(timeout: .now() + 15.0)
-            Thread.sleep(forTimeInterval: apiKey != nil ? 0.11 : 1.1)
             if apiKey != nil && (status == 401 || status == 403) {
                 // A revoked or frozen key: this request goes again without it.
                 apiKey = nil
@@ -223,7 +258,7 @@ private final class AlkuGramGiftRentalChecker {
 
     /// Runs `holderKind` on the shared queue.
     func enqueueHolderKind(_ address: String, completion: @escaping (AlkuGramNftHolderKind?) -> Void) {
-        self.queue.async {
+        self.run {
             completion(self.holderKind(address, deployedCodeIfGone: false))
         }
     }

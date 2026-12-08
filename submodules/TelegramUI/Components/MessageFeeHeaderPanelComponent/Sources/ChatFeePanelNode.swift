@@ -98,7 +98,7 @@ final class ChatFeePanelNode: ASDisplayNode {
         if self.theme !== theme || self.currentIsReinstate != info.isReinstate {
             self.theme = theme
             self.currentIsReinstate = info.isReinstate
-            let buttonTitle = info.isReinstate ? alkuL("Включить платные сообщения", "Enable Paid Messages") : strings.Chat_PaidMessageFee_RemoveFee
+            let buttonTitle = info.isReinstate ? alkuL("Включить платные сообщения", "Enable Paid Messages", "开启付费消息", "تفعيل الرسائل المدفوعة") : strings.Chat_PaidMessageFee_RemoveFee
             self.removeTextNode.attributedText = NSAttributedString(string: buttonTitle, font: Font.regular(17.0), textColor: theme.chat.inputPanel.panelControlColor)
         }
         self.closeButtonNode.isHidden = !info.isReinstate || self.close == nil
@@ -106,7 +106,7 @@ final class ChatFeePanelNode: ASDisplayNode {
         
         let bodyText: String
         if info.isReinstate {
-            bodyText = alkuL("Плата за сообщения от \(info.peer.compactDisplayTitle) отключена", "Message fee for \(info.peer.compactDisplayTitle) is turned off")
+            bodyText = alkuL("Плата за сообщения от \(info.peer.compactDisplayTitle) отключена", "Message fee for \(info.peer.compactDisplayTitle) is turned off", "来自 \(info.peer.compactDisplayTitle) 的消息费用已关闭", "رسوم الرسائل من \(info.peer.compactDisplayTitle) معطّلة")
         } else {
             bodyText = strings.Chat_PaidMessageFee_Text(info.peer.compactDisplayTitle, "⭐️\(info.value)").string
         }

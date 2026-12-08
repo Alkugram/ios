@@ -1339,9 +1339,9 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                     return
                 }
                 let presentationData = sharedContext.currentPresentationData.with { $0 }
-                let levelTitle = level == 0 ? alkuL("«Обычная»", "Normal") : alkuL("«Быстрая»", "Fast")
-                let text = alkuL("Telegram ограничил скорость загрузки (FLOOD_WAIT). Скорость снижена до \(levelTitle) — изменить можно в настройках AlkuGram.", "Telegram limited transfer speed (FLOOD_WAIT). Speed lowered to \(levelTitle) — change it in AlkuGram settings.")
-                sharedContext.presentGlobalController(UndoOverlayController(presentationData: presentationData, content: .info(title: alkuL("Скорость снижена", "Speed Lowered"), text: text, timeout: 6.0, customUndoText: nil), action: { _ in return false }), nil)
+                let levelTitle = level == 0 ? alkuL("«Обычная»", "Normal", "普通", "عادي") : alkuL("«Быстрая»", "Fast", "快速", "سريع")
+                let text = alkuL("Telegram ограничил скорость загрузки (FLOOD_WAIT). Скорость снижена до \(levelTitle) — изменить можно в настройках AlkuGram.", "Telegram limited transfer speed (FLOOD_WAIT). Speed lowered to \(levelTitle) — change it in AlkuGram settings.", "Telegram 限制了传输速度（FLOOD_WAIT）。速度已降至 \(levelTitle) — 可在 AlkuGram 设置中更改。", "قيّد Telegram سرعة النقل (FLOOD_WAIT). خُفضت السرعة إلى \(levelTitle) — غيّرها في إعدادات AlkuGram.")
+                sharedContext.presentGlobalController(UndoOverlayController(presentationData: presentationData, content: .info(title: alkuL("Скорость снижена", "Speed Lowered", "速度已降低", "تم خفض السرعة"), text: text, timeout: 6.0, customUndoText: nil), action: { _ in return false }), nil)
             })
             #if !ALKUGRAM_APPSTORE
             AlkuGramPluginManager.shared.setup(primaryContext: sharedContext.activeAccountContexts |> map { value -> AccountContext? in return value.0 })
@@ -1356,6 +1356,9 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             #if !ALKUGRAM_APPSTORE
             alkuGramPluginsControllerFactory = { context in
                 return alkuGramPluginsController(context: context)
+            }
+            alkuGramAdminControllerFactory = { context in
+                return alkuGramAdminController(context: context)
             }
             #endif
             AlkuGramRegistrationCollector.shared.setup()

@@ -585,10 +585,10 @@ private func openCheckedExternalUrl(context: AccountContext, urlContext: OpenURL
                             guard let peer else {
                                 let alertController = textAlertController(
                                     context: context,
-                                    title: alkuL("Профиль не найден", "Profile Not Found"),
-                                    text: alkuL("Telegram открывает профиль по ID \(idValue), только если ваш аккаунт уже видел этого человека: в общем чате, в сообщении или в упоминании. Иначе нужен юзернейм, ссылка или номер телефона.", "Telegram opens the profile for ID \(idValue) only if your account has already seen this person: in a common chat, a message or a mention. Otherwise a username, a link or a phone number is needed."),
+                                    title: alkuL("Профиль не найден", "Profile Not Found", "未找到个人资料", "لم يُعثر على الملف الشخصي"),
+                                    text: alkuL("Telegram открывает профиль по ID \(idValue), только если ваш аккаунт уже видел этого человека: в общем чате, в сообщении или в упоминании. Иначе нужен юзернейм, ссылка или номер телефона.", "Telegram opens the profile for ID \(idValue) only if your account has already seen this person: in a common chat, a message or a mention. Otherwise a username, a link or a phone number is needed.", "Telegram 仅在你的账号已见过此人时（共同聊天、消息或提及中）才会按 ID \(idValue) 打开资料。否则需要用户名、链接或电话号码。", "يفتح Telegram الملف للمعرّف \(idValue) فقط إن كان حسابك قد رأى هذا الشخص: في محادثة مشتركة أو رسالة أو إشارة. وإلا يلزم اسم مستخدم أو رابط أو رقم هاتف."),
                                     actions: [
-                                        TextAlertAction(type: .genericAction, title: alkuL("Скопировать ID", "Copy ID"), action: {
+                                        TextAlertAction(type: .genericAction, title: alkuL("Скопировать ID", "Copy ID", "复制 ID", "نسخ المعرّف"), action: {
                                             UIPasteboard.general.string = "\(idValue)"
                                         }),
                                         TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})

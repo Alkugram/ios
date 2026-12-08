@@ -30,6 +30,7 @@ private final class AlkuGramSettingsControllerArguments {
     var openUpdate: () -> Void = {}
     var openHiddenChats: () -> Void = {}
     var openLockInterval: () -> Void = {}
+    var openAdmin: () -> Void = {}
     var openToncenterKey: () -> Void = {}
     var openHiddenCovers: () -> Void = {}
     var setHiddenMessages: (Bool) -> Void = { _ in }
@@ -142,75 +143,75 @@ private enum AlkuGramToggle: Int32, CaseIterable {
 
     var title: String {
         switch self {
-        case .spyMode: return alkuL("Spy-режим", "Spy Mode")
-        case .askSpyStories: return alkuL("Спрашивать перед историями", "Ask Before Stories")
-        case .ghostMode: return alkuL("Режим невидимки", "Ghost Mode")
-        case .alwaysOnline: return alkuL("Всегда в сети", "Always Online")
-        case .unreadCountOnAvatars: return alkuL("Непрочитанные на аватарках", "Unread on Avatars")
-        case .showSecondsInTime: return alkuL("Секунды во времени", "Seconds in Time")
-        case .showDeletedMark: return alkuL("Значок 🗑 у удалённых", "🗑 Mark on Deleted")
-        case .dimDeletedMessages: return alkuL("Полупрозрачные удалённые", "Dim Deleted Messages")
-        case .showEditedMark: return alkuL("Значок ✏️ у изменённых", "✏️ Mark on Edited")
-        case .showEditHistory: return alkuL("История правок", "Edit History")
-        case .smartEditHistory: return alkuL("Смарт-редактирование", "Smart Edit History")
-        case .hideGroupAvatars: return alkuL("Скрыть аватарки в группах", "Hide Avatars in Groups")
-        case .hideStories: return alkuL("Скрыть истории", "Hide Stories")
-        case .buttonContextMenu: return alkuL("Меню у кнопок ботов", "Bot Button Menu")
-        case .hideAds: return alkuL("Отключить рекламу", "Disable Ads")
-        case .disableBotWidgets: return alkuL("Отключить виджеты ботов", "Disable Bot Widgets")
-        case .islandCaption: return alkuL("Подпись под островком", "Caption Under the Island")
-        case .keepAliveInBackground: return alkuL("Работа в фоне", "Background Work")
-        case .hideWallet: return alkuL("Скрыть Wallet", "Hide Wallet")
-        case .trackBotMessages: return alkuL("Правки и удаления у ботов", "Bot Edits and Deletions")
-        case .hideExpiredSubscriptions: return alkuL("Скрыть истёкшие подписки", "Hide Expired Subscriptions")
-        case .showViewsGain: return alkuL("Просмотры за сегодня", "Views Today")
-        case .showMessageIds: return alkuL("ID сообщений", "Message IDs")
-        case .voiceAsText: return alkuL("Голосовые текстом", "Voice Messages as Text")
-        case .shareRegistrationDates: return alkuL("Уточнять даты регистрации", "Refine Registration Dates")
-        case .ignoreCopyProtection: return alkuL("Сохранение в защищённых чатах", "Save in Protected Chats")
-        case .massBlockSkipContacts: return alkuL("Не блокировать контакты", "Skip Contacts")
-        case .massBlockSkipAdmins: return alkuL("Не блокировать админов", "Skip Admins")
-        case .massBlockSkipBots: return alkuL("Не блокировать ботов", "Skip Bots")
-        case .showAlkuGramPresence: return alkuL("Показывать, что я в AlkuGram", "Show That I Use AlkuGram")
-        case .showNumberOwnerWallet: return alkuL("Кошелёк владельца +888", "+888 Owner Wallet")
-        case .giftMarketPrices: return alkuL("Цены с маркетов", "Marketplace Prices")
+        case .spyMode: return alkuL("Spy-режим", "Spy Mode", "Spy 模式", "وضع Spy")
+        case .askSpyStories: return alkuL("Спрашивать перед историями", "Ask Before Stories", "发布动态前先询问", "السؤال قبل القصص")
+        case .ghostMode: return alkuL("Режим невидимки", "Ghost Mode", "隐身模式", "وضع التخفي")
+        case .alwaysOnline: return alkuL("Всегда в сети", "Always Online", "始终在线", "دائماً متصل")
+        case .unreadCountOnAvatars: return alkuL("Непрочитанные на аватарках", "Unread on Avatars", "头像显示未读标记", "غير المقروء على الصور الرمزية")
+        case .showSecondsInTime: return alkuL("Секунды во времени", "Seconds in Time", "时间中的秒数", "الثواني في الوقت")
+        case .showDeletedMark: return alkuL("Значок 🗑 у удалённых", "🗑 Mark on Deleted", "🗑 标记已删除", "🗑 علامة على المحذوف")
+        case .dimDeletedMessages: return alkuL("Полупрозрачные удалённые", "Dim Deleted Messages", "淡化已删除的消息", "تعتيم الرسائل المحذوفة")
+        case .showEditedMark: return alkuL("Значок ✏️ у изменённых", "✏️ Mark on Edited", "✏️ 标记已编辑", "✏️ علامة على المعدّل")
+        case .showEditHistory: return alkuL("История правок", "Edit History", "编辑历史", "سجل التعديلات")
+        case .smartEditHistory: return alkuL("Смарт-редактирование", "Smart Edit History", "智能编辑历史", "سجل التعديل الذكي")
+        case .hideGroupAvatars: return alkuL("Скрыть аватарки в группах", "Hide Avatars in Groups", "在群组中隐藏头像", "إخفاء الصور الرمزية في المجموعات")
+        case .hideStories: return alkuL("Скрыть истории", "Hide Stories", "隐藏动态", "إخفاء القصص")
+        case .buttonContextMenu: return alkuL("Меню у кнопок ботов", "Bot Button Menu", "机器人按钮菜单", "قائمة أزرار البوت")
+        case .hideAds: return alkuL("Отключить рекламу", "Disable Ads", "关闭广告", "تعطيل الإعلانات")
+        case .disableBotWidgets: return alkuL("Отключить виджеты ботов", "Disable Bot Widgets", "禁用机器人小组件", "تعطيل ويدجت البوتات")
+        case .islandCaption: return alkuL("Подпись под островком", "Caption Under the Island", "灵动岛下方说明", "التسمية تحت الجزيرة")
+        case .keepAliveInBackground: return alkuL("Работа в фоне", "Background Work", "后台工作", "العمل في الخلفية")
+        case .hideWallet: return alkuL("Скрыть Wallet", "Hide Wallet", "隐藏 Wallet", "إخفاء Wallet")
+        case .trackBotMessages: return alkuL("Правки и удаления у ботов", "Bot Edits and Deletions", "机器人的编辑与删除", "تعديلات وحذف البوتات")
+        case .hideExpiredSubscriptions: return alkuL("Скрыть истёкшие подписки", "Hide Expired Subscriptions", "隐藏已过期的订阅", "إخفاء الاشتراكات المنتهية")
+        case .showViewsGain: return alkuL("Просмотры за сегодня", "Views Today", "今日浏览", "المشاهدات اليوم")
+        case .showMessageIds: return alkuL("ID сообщений", "Message IDs", "消息 ID", "مُعرّفات الرسائل")
+        case .voiceAsText: return alkuL("Голосовые текстом", "Voice Messages as Text", "语音转文字", "الرسائل الصوتية كنص")
+        case .shareRegistrationDates: return alkuL("Уточнять даты регистрации", "Refine Registration Dates", "细化注册日期", "تحسين تواريخ التسجيل")
+        case .ignoreCopyProtection: return alkuL("Сохранение в защищённых чатах", "Save in Protected Chats", "在受保护聊天中保存", "الحفظ في الدردشات المحمية")
+        case .massBlockSkipContacts: return alkuL("Не блокировать контакты", "Skip Contacts", "跳过联系人", "تخطي جهات الاتصال")
+        case .massBlockSkipAdmins: return alkuL("Не блокировать админов", "Skip Admins", "跳过管理员", "تخطي المشرفين")
+        case .massBlockSkipBots: return alkuL("Не блокировать ботов", "Skip Bots", "跳过机器人", "تخطي البوتات")
+        case .showAlkuGramPresence: return alkuL("Показывать, что я в AlkuGram", "Show That I Use AlkuGram", "显示我正在使用 AlkuGram", "إظهار أنني أستخدم AlkuGram")
+        case .showNumberOwnerWallet: return alkuL("Кошелёк владельца +888", "+888 Owner Wallet", "+888 所有者钱包", "محفظة المالك +888")
+        case .giftMarketPrices: return alkuL("Цены с маркетов", "Marketplace Prices", "市场价格", "أسعار الأسواق")
         }
     }
 
     var text: String {
         switch self {
-        case .spyMode: return alkuL("Открывать чаты и истории, не отмечая прочитанными: автор не увидит просмотр", "Open chats and stories without marking them read: the author won’t see the view")
-        case .askSpyStories: return alkuL("Перед чужими историями предлагать включить Spy-режим", "Offer to turn on Spy Mode before someone else’s stories open")
-        case .ghostMode: return alkuL("Не показывать «в сети» — видно «был(а) … назад»", "Don’t show “online” — others see “last seen … ago”")
-        case .alwaysOnline: return alkuL("Оставаться «в сети», пока приложение работает, в том числе в фоне", "Stay “online” while the app is running, including in background")
-        case .unreadCountOnAvatars: return alkuL("Счётчик непрочитанных личных сообщений от участника под его аватаркой", "Count of unread private messages from a member under their avatar")
-        case .showSecondsInTime: return alkuL("Время сообщений с точностью до секунды", "Message time down to the second")
-        case .showDeletedMark: return alkuL("Отмечать сообщения, которые собеседник удалил", "Mark messages the other person deleted")
-        case .dimDeletedMessages: return alkuL("Рисовать удалённые сообщения приглушённо", "Draw deleted messages dimmed")
-        case .showEditedMark: return alkuL("Отмечать изменённые сообщения значком", "Mark edited messages with an icon")
-        case .showEditHistory: return alkuL("Показывать прежние версии текста зачёркнутыми", "Show previous versions of the text crossed out")
-        case .smartEditHistory: return alkuL("Только последняя правка: удалённые слова зачёркнуты прямо в тексте, новые выделены цветом", "Latest edit only: removed words are crossed out right in the text, new ones are highlighted")
-        case .hideGroupAvatars: return alkuL("Не показывать аватарки отправителей рядом с сообщениями", "Don’t show sender avatars next to messages")
-        case .hideStories: return alkuL("Убрать истории над списком чатов", "Remove stories above the chat list")
-        case .buttonContextMenu: return alkuL("Зажатие кнопки под сообщением: меню со значением кнопки и копированием. Выкл. — прежний вид", "Holding a button under a message opens a menu with its value and copying. Off — the old behavior")
-        case .hideAds: return alkuL("Спонсорские сообщения в каналах, реклама в видео и в поиске — даже без Premium", "Sponsored messages in channels, ads in videos and in search — even without Premium")
-        case .disableBotWidgets: return alkuL("Виджеты в сообщениях ботов не запускаются — вместо них плашка. Защита от уязвимости в виджетах", "Widgets in bot messages do not run; a placeholder shows instead. Protects from the widget vulnerability")
-        case .islandCaption: return alkuL("Надпись AlkuGram видна и на экране, а не только на скриншотах", "The AlkuGram caption is visible on screen too, not only on screenshots")
-        case .keepAliveInBackground: return alkuL("Не засыпать в фоне, пока отправляются файлы, работает вечная активность или «всегда в сети». Немного расходует батарею", "Don’t sleep in background while files upload, endless activity or “always online” is on. Uses a little battery")
-        case .hideWallet: return alkuL("Убрать пункт Wallet из списка настроек", "Remove Wallet from the settings list")
-        case .trackBotMessages: return alkuL("Сохранять историю правок и удалённые сообщения ботов. Выкл. — у ботов как в обычном Telegram", "Keep edit history and deleted messages of bots. Off — bots behave as in regular Telegram")
-        case .ignoreCopyProtection: return alkuL("Скачивание файлов и медиа, копирование текста и скриншоты там, где это запрещено, включая личные чаты. Пересылку из групп и каналов блокирует сервер Telegram. Секретные чаты остаются защищёнными", "Download files and media, copy text and take screenshots where that is restricted, including private chats. Forwarding from groups and channels is blocked by Telegram’s server. Secret chats stay protected")
-        case .shareRegistrationDates: return alkuL("Анонимно отправлять пары «ID, округлённый до 100 000 → месяц регистрации», которые показывает Telegram. Без вашего ID, имён и номеров. Так оценка даты в профилях становится точнее у всех", "Anonymously send the (ID rounded to 100,000 → registration month) pairs Telegram shows. No ID of yours, names or numbers. This makes the date estimate in profiles more accurate for everyone")
-        case .voiceAsText: return alkuL("Входящие голосовые сразу расшифровываются на устройстве и показываются текстом. Послушать можно как обычно", "Incoming voice messages are transcribed on the device right away and shown as text. You can still listen as usual")
-        case .showMessageIds: return alkuL("Номер сообщения рядом со временем, например «#1234 · 21:08»", "Message number next to the time, e.g. “#1234 · 21:08”")
-        case .showViewsGain: return alkuL("В своих каналах рядом с просмотрами поста — сколько прибавилось за сегодня (с 00:00 по вашему времени), например «1.234 (+340)»", "In your own channels, next to a post’s views — how many it gained today (since 00:00 your time), e.g. “1,234 (+340)”")
-        case .hideExpiredSubscriptions: return alkuL("Не показывать закончившиеся подписки в «Мои звёзды»", "Don’t show ended subscriptions in “My Stars”")
-        case .massBlockSkipContacts: return alkuL("Люди из ваших контактов остаются незаблокированными", "People in your contacts stay unblocked")
-        case .massBlockSkipAdmins: return alkuL("Владелец и администраторы чата остаются незаблокированными", "The chat’s owner and admins stay unblocked")
-        case .massBlockSkipBots: return alkuL("Боты в чате остаются незаблокированными", "Bots in the chat stay unblocked")
-        case .giftMarketPrices: return alkuL("В окне подарка — флоры модели и фона, цвет фона, лоты и средняя цена. AlkuGram сам открывает мини-приложения Portals и MRKT и читает ответы, как ключ toncenter", "In a gift's sheet — model and backdrop floors, the backdrop colour, listings and the average sale. AlkuGram opens the Portals and MRKT mini apps itself and reads their replies, the way it gets the toncenter key")
-        case .showNumberOwnerWallet: return alkuL("В профиле под анонимным номером — строка с кошельком, на котором он лежит. Метка «свой» / «аренда» видна всегда", "In a profile, under an anonymous number — a row with the wallet holding it. The “owned” / “rented” mark is always shown")
-        case .showAlkuGramPresence: return alkuL("Другие пользователи AlkuGram увидят значок у вашего имени. На сервер AlkuGram уходит Argon2id-хеш вашего ID; чьи профили вы открываете, сервер не знает", "Other AlkuGram users see a badge by your name. An Argon2id hash of your ID goes to AlkuGram’s server; it never learns whose profiles you open")
+        case .spyMode: return alkuL("Открывать чаты и истории, не отмечая прочитанными: автор не увидит просмотр", "Open chats and stories without marking them read: the author won’t see the view", "打开聊天和动态且不留已读标记：作者不会看到浏览记录", "افتح المحادثات والقصص دون تعليمها كمقروءة: لن يرى المؤلف المشاهدة")
+        case .askSpyStories: return alkuL("Перед чужими историями предлагать включить Spy-режим", "Offer to turn on Spy Mode before someone else’s stories open", "在打开他人的动态前提示开启 Spy 模式", "اعرض تفعيل وضع Spy قبل فتح قصص شخص آخر")
+        case .ghostMode: return alkuL("Не показывать «в сети» — видно «был(а) … назад»", "Don’t show “online” — others see “last seen … ago”", "不显示「在线」— 他人看到「上次在线 … 前」", "عدم إظهار «متصل» — يرى الآخرون «آخر ظهور … مضت»")
+        case .alwaysOnline: return alkuL("Оставаться «в сети», пока приложение работает, в том числе в фоне", "Stay “online” while the app is running, including in background", "应用在运行时保持「在线」，包括后台运行时", "ابق «متصلًا» أثناء تشغيل التطبيق، بما في ذلك في الخلفية")
+        case .unreadCountOnAvatars: return alkuL("Счётчик непрочитанных личных сообщений от участника под его аватаркой", "Count of unread private messages from a member under their avatar", "成员头像下显示来自该成员的未读私聊消息数", "عدد الرسائل الخاصة غير المقروءة من عضو تحت صورته")
+        case .showSecondsInTime: return alkuL("Время сообщений с точностью до секунды", "Message time down to the second", "消息时间精确到秒", "وقت الرسالة بدقة الثانية")
+        case .showDeletedMark: return alkuL("Отмечать сообщения, которые собеседник удалил", "Mark messages the other person deleted", "标记对方已删除的消息", "وضع علامة على الرسائل التي حذفها الطرف الآخر")
+        case .dimDeletedMessages: return alkuL("Рисовать удалённые сообщения приглушённо", "Draw deleted messages dimmed", "以淡化样式绘制已删除的消息", "رسم الرسائل المحذوفة باهتة")
+        case .showEditedMark: return alkuL("Отмечать изменённые сообщения значком", "Mark edited messages with an icon", "用图标标记已编辑的消息", "وضع علامة على الرسائل المعدّلة بأيقونة")
+        case .showEditHistory: return alkuL("Показывать прежние версии текста зачёркнутыми", "Show previous versions of the text crossed out", "以删除线显示文本的先前版本", "إظهار الإصدارات السابقة من النص مشطوبة")
+        case .smartEditHistory: return alkuL("Только последняя правка: удалённые слова зачёркнуты прямо в тексте, новые выделены цветом", "Latest edit only: removed words are crossed out right in the text, new ones are highlighted", "仅显示最后一次编辑：删除的词在文中删除线，新增词高亮显示", "آخر تعديل فقط: الكلمات المحذوفة مشطوبة في النص، والجديدة مميزة باللون")
+        case .hideGroupAvatars: return alkuL("Не показывать аватарки отправителей рядом с сообщениями", "Don’t show sender avatars next to messages", "不在消息旁显示发送者头像", "عدم إظهار صور المرسل بجانب الرسائل")
+        case .hideStories: return alkuL("Убрать истории над списком чатов", "Remove stories above the chat list", "移除聊天列表上方的动态", "إزالة القصص فوق قائمة الدردشة")
+        case .buttonContextMenu: return alkuL("Зажатие кнопки под сообщением: меню со значением кнопки и копированием. Выкл. — прежний вид", "Holding a button under a message opens a menu with its value and copying. Off — the old behavior", "长按消息下方按钮：打开含按钮值与复制的菜单。关闭 — 恢复旧行为", "الضغط مطولًا على زر تحت الرسالة: قائمة بقيمته والنسخ. إيقاف — السلوك السابق")
+        case .hideAds: return alkuL("Спонсорские сообщения в каналах, реклама в видео и в поиске — даже без Premium", "Sponsored messages in channels, ads in videos and in search — even without Premium", "频道中的赞助消息、视频和搜索中的广告——即使未开通 Premium", "رسائل مدعومة في القنوات وإعلانات في الفيديو والبحث — حتى بدون Premium")
+        case .disableBotWidgets: return alkuL("Виджеты в сообщениях ботов не запускаются — вместо них плашка. Защита от уязвимости в виджетах", "Widgets in bot messages do not run; a placeholder shows instead. Protects from the widget vulnerability", "机器人消息中的小组件不会运行，仅显示占位。用于防范小组件漏洞", "لا تعمل الودجات في رسائل البوت؛ يظهر بديل. يحمي من ثغرة الودجات")
+        case .islandCaption: return alkuL("Надпись AlkuGram видна и на экране, а не только на скриншотах", "The AlkuGram caption is visible on screen too, not only on screenshots", "AlkuGram 水印在屏幕上可见，不仅出现在截图中", "تعليق AlkuGram مرئي على الشاشة أيضًا، وليس في لقطات الشاشة فقط")
+        case .keepAliveInBackground: return alkuL("Не засыпать в фоне, пока отправляются файлы, работает вечная активность или «всегда в сети». Немного расходует батарею", "Don’t sleep in background while files upload, endless activity or “always online” is on. Uses a little battery", "文件上传、持续活动或「始终在线」开启时不在后台休眠。会略微增加耗电", "لا ينام في الخلفية أثناء رفع الملفات أو النشاط الدائم أو «متصل دائمًا». يستهلك قليلًا من البطارية")
+        case .hideWallet: return alkuL("Убрать пункт Wallet из списка настроек", "Remove Wallet from the settings list", "从设置列表中移除 Wallet", "إزالة Wallet من قائمة الإعدادات")
+        case .trackBotMessages: return alkuL("Сохранять историю правок и удалённые сообщения ботов. Выкл. — у ботов как в обычном Telegram", "Keep edit history and deleted messages of bots. Off — bots behave as in regular Telegram", "保留机器人的编辑历史与已删除消息。关闭 — 机器人行为与普通 Telegram 相同", "الاحتفاظ بسجل تعديلات ورسائل البوت المحذوفة. إيقاف — يتصرف البوت كـ Telegram العادي")
+        case .ignoreCopyProtection: return alkuL("Скачивание файлов и медиа, копирование текста и скриншоты там, где это запрещено, включая личные чаты. Пересылку из групп и каналов блокирует сервер Telegram. Секретные чаты остаются защищёнными", "Download files and media, copy text and take screenshots where that is restricted, including private chats. Forwarding from groups and channels is blocked by Telegram’s server. Secret chats stay protected", "在受限处（含私聊）下载文件和媒体、复制文字、截图。群组和频道的转发由 Telegram 服务器阻止。秘密聊天仍受保护", "تنزيل الملفات والوسائط ونسخ النص ولقطات الشاشة حيث ذلك مقيّد، بما في ذلك المحادثات الخاصة. إعادة التوجيه من المجموعات والقنوات يحظره خادم Telegram. المحادثات السرية محمية")
+        case .shareRegistrationDates: return alkuL("Анонимно отправлять пары «ID, округлённый до 100 000 → месяц регистрации», которые показывает Telegram. Без вашего ID, имён и номеров. Так оценка даты в профилях становится точнее у всех", "Anonymously send the (ID rounded to 100,000 → registration month) pairs Telegram shows. No ID of yours, names or numbers. This makes the date estimate in profiles more accurate for everyone", "匿名发送 Telegram 显示的（ID 四舍五入到 100,000 → 注册月份）配对。不含你的 ID、姓名或号码。这会让大家的资料日期估计更准确", "إرسال مجهول لأزواج (المعرّف مقرّب إلى 100,000 ← شهر التسجيل) التي يعرضها Telegram. بلا معرّفك أو أسمائك أو أرقامك. يجعل تقدير التاريخ في الملفات أدق للجميع")
+        case .voiceAsText: return alkuL("Входящие голосовые сразу расшифровываются на устройстве и показываются текстом. Послушать можно как обычно", "Incoming voice messages are transcribed on the device right away and shown as text. You can still listen as usual", "收到的语音消息会立即在设备上转写并以文字显示。仍可照常收听", "تُنسَخ رسائل الصوت الواردة على الجهاز فورًا وتُعرض كنص. يمكنك الاستماع كالمعتاد")
+        case .showMessageIds: return alkuL("Номер сообщения рядом со временем, например «#1234 · 21:08»", "Message number next to the time, e.g. “#1234 · 21:08”", "时间旁的消息编号，例如「#1234 · 21:08」", "رقم الرسالة بجانب الوقت، مثل «#1234 · 21:08»")
+        case .showViewsGain: return alkuL("В своих каналах рядом с просмотрами поста — сколько прибавилось за сегодня (с 00:00 по вашему времени), например «1.234 (+340)»", "In your own channels, next to a post’s views — how many it gained today (since 00:00 your time), e.g. “1,234 (+340)”", "在你自己的频道中，帖子浏览量旁显示今日增量（自你时区 00:00 起），例如「1,234 (+340)」", "في قنواتك، بجانب مشاهدات المنشور — ما أُضيف اليوم (من 00:00 بتوقيتك)، مثل «1,234 (+340)»")
+        case .hideExpiredSubscriptions: return alkuL("Не показывать закончившиеся подписки в «Мои звёзды»", "Don’t show ended subscriptions in “My Stars”", "不在「My Stars」中显示已结束的订阅", "عدم إظهار الاشتراكات المنتهية في «My Stars»")
+        case .massBlockSkipContacts: return alkuL("Люди из ваших контактов остаются незаблокированными", "People in your contacts stay unblocked", "你通讯录中的联系人保持未屏蔽状态", "يبقى الأشخاص في جهات اتصالك غير محظورين")
+        case .massBlockSkipAdmins: return alkuL("Владелец и администраторы чата остаются незаблокированными", "The chat’s owner and admins stay unblocked", "聊天的所有者和管理员保持未屏蔽状态", "يبقى مالك المحادثة والمسؤولون غير محظورين")
+        case .massBlockSkipBots: return alkuL("Боты в чате остаются незаблокированными", "Bots in the chat stay unblocked", "聊天中的机器人保持未封禁", "تبقى البوتات في الدردشة غير محظورة")
+        case .giftMarketPrices: return alkuL("В окне подарка — флоры модели и фона, цвет фона, лоты и средняя цена. AlkuGram сам открывает мини-приложения Portals и MRKT и читает ответы, как ключ toncenter", "In a gift's sheet — model and backdrop floors, the backdrop colour, listings and the average sale. AlkuGram opens the Portals and MRKT mini apps itself and reads their replies, the way it gets the toncenter key", "在礼物面板中可查看模型与背景底价、背景色、挂单与平均成交价。AlkuGram 会自动打开 Portals 和 MRKT 小程序并读取回复，与获取 toncenter 密钥的方式相同", "في لوحة الهدية — أرضيات النموذج والخلفية ولون الخلفية والعروض ومتوسط البيع. يفتح AlkuGram تطبيقي Portals وMRKT المصغرين بنفسه ويقرأ ردودهما كما يحصل على مفتاح toncenter")
+        case .showNumberOwnerWallet: return alkuL("В профиле под анонимным номером — строка с кошельком, на котором он лежит. Метка «свой» / «аренда» видна всегда", "In a profile, under an anonymous number — a row with the wallet holding it. The “owned” / “rented” mark is always shown", "资料中匿名号码下方显示持有该号码的钱包行。「自有」/「租用」标记始终显示", "في الملف، تحت الرقم المجهول — صف بالمحفظة الحاملة. علامة «مملوك» / «مؤجّر» تظهر دائمًا")
+        case .showAlkuGramPresence: return alkuL("Другие пользователи AlkuGram увидят значок у вашего имени. На сервер AlkuGram уходит Argon2id-хеш вашего ID; чьи профили вы открываете, сервер не знает", "Other AlkuGram users see a badge by your name. An Argon2id hash of your ID goes to AlkuGram’s server; it never learns whose profiles you open", "其他 AlkuGram 用户会在你的名字旁看到徽章。会向 AlkuGram 服务器发送你 ID 的 Argon2id 哈希；服务器不会知道你打开了哪些资料", "يرى مستخدمو AlkuGram الآخرون شارة بجانب اسمك. يُرسل تجزئة Argon2id لمعرّفك إلى خادم AlkuGram؛ لا يعرف أية ملفات تفتح")
         }
     }
 }
@@ -234,6 +235,7 @@ private enum AlkuGramSettingsEntry: ItemListNodeEntry {
     case plugins
     case resetHints
     case notificationDiagnostics
+    case admin
     case update(Int)
     case hiddenChats(Int)
     case lockInterval(Int)
@@ -253,7 +255,7 @@ private enum AlkuGramSettingsEntry: ItemListNodeEntry {
             return AlkuGramSettingsSection.privacy.rawValue
         case .mentionBotsLimit, .deleteUnread, .longText, .unreadButton, .explorer, .transferSpeed, .translator, .equalizer, .denoiseRecord, .denoisePlayback, .toncenterKey:
             return AlkuGramSettingsSection.chats.rawValue
-        case .plugins, .resetHints, .notificationDiagnostics, .update:
+        case .plugins, .resetHints, .notificationDiagnostics, .admin, .update:
             return 100
         }
     }
@@ -296,6 +298,8 @@ private enum AlkuGramSettingsEntry: ItemListNodeEntry {
             return -2
         case .notificationDiagnostics:
             return -5
+        case .admin:
+            return -3
         case .update:
             return -4
         case .hiddenChats:
@@ -331,83 +335,87 @@ private enum AlkuGramSettingsEntry: ItemListNodeEntry {
                 arguments.setIslandStyle(value)
             })
         case .notificationDiagnostics:
-            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Диагностика уведомлений", "Notification Diagnostics"), kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
+            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Диагностика уведомлений", "Notification Diagnostics", "通知诊断", "تشخيص الإشعارات"), kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
                 arguments.notificationDiagnostics()
             })
         case .resetHints:
-            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Показать подсказки заново", "Show Tips Again"), kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
+            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Показать подсказки заново", "Show Tips Again", "再次显示提示", "إظهار التلميحات مجددًا"), kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
                 arguments.resetHints()
             })
         case let .hiddenChats(count):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Скрытые чаты", "Hidden Chats"), label: count > 0 ? "\(count)" : "", additionalDetailLabel: alkuL("Открываются по Face ID. Ещё — долгое нажатие на логотип AlkuGram", "Open with Face ID. Also: long-press the AlkuGram logo"), sectionId: self.section, style: .blocks, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Скрытые чаты", "Hidden Chats", "隐藏聊天", "محادثات مخفية"), label: count > 0 ? "\(count)" : "", additionalDetailLabel: alkuL("Открываются по Face ID. Ещё — долгое нажатие на логотип AlkuGram", "Open with Face ID. Also: long-press the AlkuGram logo", "使用 Face ID 打开。也可长按 AlkuGram 标志", "افتح بـ Face ID. أيضًا: اضغط مطولًا على شعار AlkuGram"), sectionId: self.section, style: .blocks, action: {
                 arguments.openHiddenChats()
             })
         case let .lockInterval(value):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Повторный Face ID для чатов", "Ask Face ID Again"), label: alkuGramLockIntervalTitle(value), additionalDetailLabel: alkuL("Как долго защищённый чат и папка остаются открытыми", "How long a locked chat or folder stays open"), sectionId: self.section, style: .blocks, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Повторный Face ID для чатов", "Ask Face ID Again", "再次请求 Face ID", "طلب Face ID مرة أخرى"), label: alkuGramLockIntervalTitle(value), additionalDetailLabel: alkuL("Как долго защищённый чат и папка остаются открытыми", "How long a locked chat or folder stays open", "受保护的聊天或文件夹保持打开的时长", "المدة التي تبقى فيها المحادثة أو المجلد المقفل مفتوحًا"), sectionId: self.section, style: .blocks, action: {
                 arguments.openLockInterval()
             })
         case let .update(build):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Доступно обновление", "Update Available"), titleColor: .accent, label: alkuL("сборка \(build)", "build \(build)"), sectionId: self.section, style: .blocks, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Доступно обновление", "Update Available", "有可用更新", "يتوفر تحديث"), titleColor: .accent, label: alkuL("сборка \(build)", "build \(build)", "构建 \(build)", "build \(build)"), sectionId: self.section, style: .blocks, action: {
                 arguments.openUpdate()
             })
+        case .admin:
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Админка", "Admin", "管理", "الإدارة"), label: alkuL("Статистика", "Statistics", "统计", "الإحصائيات"), sectionId: self.section, style: .blocks, action: {
+                arguments.openAdmin()
+            })
         case .plugins:
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Плагины", "Plugins"), label: "", sectionId: self.section, style: .blocks, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Плагины", "Plugins", "插件", "الإضافات"), label: "", sectionId: self.section, style: .blocks, action: {
                 arguments.openPlugins()
             })
         case let .unreadButton(value):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Кнопка «к непрочитанным»", "“Back to Unread” Button"), label: alkuGramUnreadButtonTitle(value), additionalDetailLabel: alkuL("Стрелка вверх над кнопкой «вниз» — возвращает к первому непрочитанному", "Up arrow above the down button — jumps back to the first unread message"), sectionId: self.section, style: .blocks, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Кнопка «к непрочитанным»", "“Back to Unread” Button", "「返回未读」按钮", "زر «العودة إلى غير المقروء»"), label: alkuGramUnreadButtonTitle(value), additionalDetailLabel: alkuL("Стрелка вверх над кнопкой «вниз» — возвращает к первому непрочитанному", "Up arrow above the down button — jumps back to the first unread message", "「向下」按钮上方的向上箭头——跳回第一条未读消息", "سهم لأعلى فوق زر «لأسفل» — يعود إلى أول رسالة غير مقروءة"), sectionId: self.section, style: .blocks, action: {
                 arguments.openUnreadButton()
             })
         case let .transferSpeed(value):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Скорость загрузки", "Transfer Speed"), label: alkuGramTransferSpeedTitle(value), additionalDetailLabel: alkuL("Сколько файлов и частей файла качается и отправляется одновременно. Пачки уходят по порядку", "How many files and parts download and upload at once. Batches are still sent in order"), sectionId: self.section, style: .blocks, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Скорость загрузки", "Transfer Speed", "传输速度", "سرعة النقل"), label: alkuGramTransferSpeedTitle(value), additionalDetailLabel: alkuL("Сколько файлов и частей файла качается и отправляется одновременно. Пачки уходят по порядку", "How many files and parts download and upload at once. Batches are still sent in order", "同时下载与上传的文件及分片数量。批次仍按顺序发送", "عدد الملفات والأجزاء التي تُنزَّل وترفع معًا. تُرسل الدفعات بالترتيب"), sectionId: self.section, style: .blocks, action: {
                 arguments.openTransferSpeed()
             })
         case let .translator(isApple):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Переводчик", "Translator"), label: isApple ? "Apple" : "Telegram", additionalDetailLabel: alkuL("Чем переводить сообщения. Apple — на iPhone (iOS 18+), без серверов и лимитов, кнопка «Перевести» есть всегда", "What translates messages. Apple: on the iPhone (iOS 18+), no servers or limits, Translate always shows"), sectionId: self.section, style: .blocks, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Переводчик", "Translator", "翻译", "المترجم"), label: isApple ? "Apple" : "Telegram", additionalDetailLabel: alkuL("Чем переводить сообщения. Apple — на iPhone (iOS 18+), без серверов и лимитов, кнопка «Перевести» есть всегда", "What translates messages. Apple: on the iPhone (iOS 18+), no servers or limits, Translate always shows", "翻译消息的方式。Apple：在 iPhone（iOS 18+）上，无服务器与限制，「翻译」始终可用", "ما يترجم الرسائل. Apple: على iPhone (iOS 18+)، بلا خوادم أو حدود، يظهر «ترجمة» دائمًا"), sectionId: self.section, style: .blocks, action: {
                 arguments.openTranslator()
             })
         case let .denoiseRecord(value):
-            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Шумодав при записи", "Noise Reduction When Recording"), text: alkuL("Убирает шум улицы, ветра, транспорта и клавиатуры из ваших голосовых до отправки. Собеседнику ничего ставить не нужно", "Removes street, wind, traffic and keyboard noise from your voice messages before sending. The recipient needs nothing installed"), textColor: .primary, value: value, maximumNumberOfLines: 4, sectionId: self.section, style: .blocks, updated: { value in
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Шумодав при записи", "Noise Reduction When Recording", "录制时降噪", "تقليل الضوضاء عند التسجيل"), text: alkuL("Убирает шум улицы, ветра, транспорта и клавиатуры из ваших голосовых до отправки. Собеседнику ничего ставить не нужно", "Removes street, wind, traffic and keyboard noise from your voice messages before sending. The recipient needs nothing installed", "发送前去除语音消息中的街道、风、交通和键盘噪声。对方无需安装任何东西", "يزيل ضجيج الشارع والرياح والمرور ولوحة المفاتيح من رسائلك الصوتية قبل الإرسال. لا يحتاج المستلم لتثبيت شيء"), textColor: .primary, value: value, maximumNumberOfLines: 4, sectionId: self.section, style: .blocks, updated: { value in
                 AlkuGramVoiceDenoise.recordEnabled = value
             })
         case let .denoisePlayback(value):
-            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Шумодав при прослушивании", "Noise Reduction When Listening"), text: alkuL("Чистит от шума чужие голосовые и кружки, пока вы их слушаете. Сами сообщения не меняются", "Cleans noise from incoming voice and video messages while you listen. The messages themselves are not changed"), textColor: .primary, value: value, maximumNumberOfLines: 4, sectionId: self.section, style: .blocks, updated: { value in
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Шумодав при прослушивании", "Noise Reduction When Listening", "收听时降噪", "تقليل الضوضاء أثناء الاستماع"), text: alkuL("Чистит от шума чужие голосовые и кружки, пока вы их слушаете. Сами сообщения не меняются", "Cleans noise from incoming voice and video messages while you listen. The messages themselves are not changed", "收听时降噪处理收到的语音与视频消息。消息本身不会被修改", "ينظّف ضجيج الرسائل الصوتية والفيديو الواردة أثناء الاستماع. الرسائل نفسها لا تتغير"), textColor: .primary, value: value, maximumNumberOfLines: 4, sectionId: self.section, style: .blocks, updated: { value in
                 AlkuGramVoiceDenoise.playbackEnabled = value
             })
         case let .hiddenMessages(value):
-            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Скрытые сообщения", "Hidden Messages"), text: alkuL("Зажмите «Отправить» ▸ «Скрытое сообщение»: в чате все увидят обычное «ок» или «👍», а собеседник с AlkuGram — настоящий текст. Он зашифрован на устройстве, сервер AlkuGram хранит только открытые ключи", "Hold Send ▸ Hidden Message: everyone in the chat sees a plain “ok” or “👍”, and people with AlkuGram see the real text. It's encrypted on the device; AlkuGram's server keeps only public keys"), textColor: .primary, value: value, maximumNumberOfLines: 5, sectionId: self.section, style: .blocks, updated: { value in
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Скрытые сообщения", "Hidden Messages", "隐藏的消息", "الرسائل المخفية"), text: alkuL("Зажмите «Отправить» ▸ «Скрытое сообщение»: в чате все увидят обычное «ок» или «👍», а собеседник с AlkuGram — настоящий текст. Он зашифрован на устройстве, сервер AlkuGram хранит только открытые ключи", "Hold Send ▸ Hidden Message: everyone in the chat sees a plain “ok” or “👍”, and people with AlkuGram see the real text. It's encrypted on the device; AlkuGram's server keeps only public keys", "按住发送 ▸ 隐藏消息：聊天中所有人看到普通的「ok」或「👍」，装有 AlkuGram 的人看到真实文本。在设备上加密；AlkuGram 服务器仅保存公钥", "اضغط مطولًا إرسال ▸ رسالة مخفية: يرى الجميع في المحادثة «ok» أو «👍» عاديًا، ومن لديه AlkuGram النص الحقيقي. مُشفَّر على الجهاز؛ خادم AlkuGram يحتفظ بالمفاتيح العامة فقط"), textColor: .primary, value: value, maximumNumberOfLines: 5, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.setHiddenMessages(value)
             })
         case let .hiddenRevealOnHold(value):
-            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Скрывать до нажатия", "Hide Until Tapped"), text: alkuL("Скрытые сообщения закрыты пеленой, пока на них не нажать, а в списке чатов видно только «🤫 Скрытое сообщение»", "Hidden messages stay veiled until tapped, and the chat list shows only “🤫 Hidden message”"), textColor: .primary, value: value, maximumNumberOfLines: 4, sectionId: self.section, style: .blocks, updated: { value in
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Скрывать до нажатия", "Hide Until Tapped", "点击前隐藏", "إخفاء حتى النقر"), text: alkuL("Скрытые сообщения закрыты пеленой, пока на них не нажать, а в списке чатов видно только «🤫 Скрытое сообщение»", "Hidden messages stay veiled until tapped, and the chat list shows only “🤫 Hidden message”", "隐藏消息在点按前保持遮蔽，聊天列表仅显示「🤫 隐藏消息」", "تبقى الرسائل المخفية مقنّعة حتى النقر، وتعرض قائمة المحادثات فقط «🤫 رسالة مخفية»"), textColor: .primary, value: value, maximumNumberOfLines: 4, sectionId: self.section, style: .blocks, updated: { value in
                 AlkuGramHidden.shared.revealOnHold = value
             })
         case let .hiddenCovers(matches):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Слова-прикрытия", "Cover Words"), label: matches ? alkuL("По смыслу", "By meaning") : alkuL("Случайно", "Random"), additionalDetailLabel: alkuL("Что видят в чате вместо скрытого текста: на вопрос — «хм», на привет — «привет». Можно задать свои слова", "What the chat sees instead of the hidden text: “hmm” for a question, “hi” for a hi. You can set your own words"), sectionId: self.section, style: .blocks, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Слова-прикрытия", "Cover Words", "掩护词", "كلمات التمويه"), label: matches ? alkuL("По смыслу", "By meaning", "按含义", "حسب المعنى") : alkuL("Случайно", "Random", "随机", "عشوائي"), additionalDetailLabel: alkuL("Что видят в чате вместо скрытого текста: на вопрос — «хм», на привет — «привет». Можно задать свои слова", "What the chat sees instead of the hidden text: “hmm” for a question, “hi” for a hi. You can set your own words", "聊天中代替隐藏文字的显示：问题显示「嗯」，问候显示「你好」。可自定义词语", "ما يراه المحادثة بدل النص المخفي: «هم» للسؤال، «مرحبًا» للتحية. يمكنك تعيين كلماتك"), sectionId: self.section, style: .blocks, action: {
                 arguments.openHiddenCovers()
             })
         case let .toncenterKey(key):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Ключ toncenter", "toncenter Key"), label: key.flatMap(AlkuGramToncenterKey.masked) ?? alkuL("Нет", "None"), additionalDetailLabel: alkuL("Подарки и номера Fragment проверяются до 10 раз быстрее. Ключ бесплатный, AlkuGram сам получит его у @tonapibot", "Gifts and Fragment numbers are checked up to 10 times faster. The key is free; AlkuGram gets it from @tonapibot by itself"), sectionId: self.section, style: .blocks, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Ключ toncenter", "toncenter Key", "toncenter 密钥", "مفتاح toncenter"), label: key.flatMap(AlkuGramToncenterKey.masked) ?? alkuL("Нет", "None", "无", "لا شيء"), additionalDetailLabel: alkuL("Подарки и номера Fragment проверяются до 10 раз быстрее. Ключ бесплатный, AlkuGram сам получит его у @tonapibot", "Gifts and Fragment numbers are checked up to 10 times faster. The key is free; AlkuGram gets it from @tonapibot by itself", "礼物和 Fragment 号码检查最多快 10 倍。密钥免费，AlkuGram 会自行从 @tonapibot 获取", "تُفحص الهدايا وأرقام Fragment أسرع حتى 10 مرات. المفتاح مجاني؛ يحصل AlkuGram عليه من @tonapibot بنفسه"), sectionId: self.section, style: .blocks, action: {
                 arguments.openToncenterKey()
             })
         case let .equalizer(isEnabled):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Эквалайзер", "Equalizer"), label: isEnabled ? alkuL("Вкл.", "On") : alkuL("Выкл.", "Off"), additionalDetailLabel: alkuL("10 полос и пресеты для музыки и видео: бас, рок, вокал и другие", "10 bands and presets for music and video: bass, rock, vocal and more"), sectionId: self.section, style: .blocks, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Эквалайзер", "Equalizer", "均衡器", "المعادل"), label: isEnabled ? alkuL("Вкл.", "On", "开", "تشغيل") : alkuL("Выкл.", "Off", "关", "إيقاف"), additionalDetailLabel: alkuL("10 полос и пресеты для музыки и видео: бас, рок, вокал и другие", "10 bands and presets for music and video: bass, rock, vocal and more", "音乐和视频共 10 段均衡及预设：低音、摇滚、人声等", "10 نطاقات وإعدادات مسبقة للموسيقى والفيديو: باس، روك، غناء وغيرها"), sectionId: self.section, style: .blocks, action: {
                 arguments.openEqualizer()
             })
         case let .explorer(value):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Обозреватель блокчейна", "Blockchain Explorer"), label: alkuGramExplorerTitle(value), additionalDetailLabel: alkuL("Где открывать кошельки и транзакции, в том числе ссылки gram.org с Fragment", "Where wallets and transactions open, including gram.org links from Fragment"), sectionId: self.section, style: .blocks, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Обозреватель блокчейна", "Blockchain Explorer", "区块链浏览器", "مستكشف البلوكشين"), label: alkuGramExplorerTitle(value), additionalDetailLabel: alkuL("Где открывать кошельки и транзакции, в том числе ссылки gram.org с Fragment", "Where wallets and transactions open, including gram.org links from Fragment", "钱包和交易的打开方式，包括来自 Fragment 的 gram.org 链接", "أين تُفتح المحافظ والمعاملات، بما في ذلك روابط gram.org من Fragment"), sectionId: self.section, style: .blocks, action: {
                 arguments.openExplorer()
             })
         case let .longText(value):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Длинные сообщения", "Long Messages"), label: alkuGramLongTextTitle(value), additionalDetailLabel: alkuL("Текст длиннее 4096 символов: файлом .txt или несколькими сообщениями", "Text over 4096 characters: as a .txt file or several messages"), sectionId: self.section, style: .blocks, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Длинные сообщения", "Long Messages", "长消息", "الرسائل الطويلة"), label: alkuGramLongTextTitle(value), additionalDetailLabel: alkuL("Текст длиннее 4096 символов: файлом .txt или несколькими сообщениями", "Text over 4096 characters: as a .txt file or several messages", "超过 4096 个字符的文本：以 .txt 文件或多个消息发送", "نص يتجاوز 4096 حرفًا: كملف .txt أو عدة رسائل"), sectionId: self.section, style: .blocks, action: {
                 arguments.openLongText()
             })
         case let .deleteUnread(value):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Удалять непрочитанные", "Delete Unread Messages"), label: alkuGramDeleteUnreadTitle(value), additionalDetailLabel: alkuL("Мои сообщения в личных чатах удаляются у обоих, если их не прочитали за это время", "My messages in private chats are deleted for both sides if not read within this time"), sectionId: self.section, style: .blocks, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Удалять непрочитанные", "Delete Unread Messages", "删除未读消息", "حذف الرسائل غير المقروءة"), label: alkuGramDeleteUnreadTitle(value), additionalDetailLabel: alkuL("Мои сообщения в личных чатах удаляются у обоих, если их не прочитали за это время", "My messages in private chats are deleted for both sides if not read within this time", "私聊中我的消息若在此时间内未读，双方将一并删除", "رسائلي في المحادثات الخاصة تُحذف لكلا الطرفين إن لم تُقرأ خلال هذا الوقت"), sectionId: self.section, style: .blocks, action: {
                 arguments.openDeleteUnread()
             })
         case let .mentionBotsLimit(value):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Инлайн-боты при вводе @", "Inline Bots When Typing @"), label: value == 0 ? alkuL("Не показывать", "Don’t Show") : "\(value)", additionalDetailLabel: alkuL("Сколько недавних ботов показывать над участниками", "How many recent bots to show above members"), sectionId: self.section, style: .blocks, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Инлайн-боты при вводе @", "Inline Bots When Typing @", "输入 @ 时显示内联机器人", "بوتات مضمّنة عند كتابة @"), label: value == 0 ? alkuL("Не показывать", "Don’t Show", "不显示", "لا تعرض") : "\(value)", additionalDetailLabel: alkuL("Сколько недавних ботов показывать над участниками", "How many recent bots to show above members", "在成员上方显示的最近机器人数量", "عدد البوتات الأخيرة المعروضة فوق الأعضاء"), sectionId: self.section, style: .blocks, action: {
                 arguments.openMentionBotsLimit()
             })
         }
@@ -427,16 +435,19 @@ private func alkuGramSettingsEntries(settings: AlkuGramSettings, isAdmin: Bool) 
     #else
     let _ = (latestBuild, currentBuild)
     #endif
-    // Entries must stay ordered by stableId: update -4, resetHints -2, plugins -1.
+    if isAdmin && alkuGramAdminControllerFactory != nil {
+        entries.append(.admin)
+    }
+    // Entries must stay ordered by stableId: update -4, admin -3, resetHints -2, plugins -1.
     entries.append(.resetHints)
     if alkuGramPluginsControllerFactory != nil {
         entries.append(.plugins)
     }
     let sections: [(AlkuGramSettingsSection, String, String)] = [
-        (.privacy, alkuL("КОНФИДЕНЦИАЛЬНОСТЬ", "PRIVACY"), alkuL("Настройки хранятся только на этом устройстве. Отправка своего сообщения в чат по-прежнему отмечает его прочитанным на сервере.", "Settings are stored only on this device. Sending your own message to a chat still marks it as read on the server.")),
-        (.editsAndDeletes, alkuL("УДАЛЁННЫЕ И ИЗМЕНЁННЫЕ", "DELETED AND EDITED"), alkuL("Удалённые и прежние версии сообщений сохраняются только на этом устройстве, пока AlkuGram их видел. Кнопка с часами рядом с изменённым сообщением переключает смарт-вид и все версии.", "Deleted messages and earlier versions are kept only on this device, for what AlkuGram has seen. The clock button next to an edited message switches between the smart view and all versions.")),
-        (.chats, alkuL("ЧАТЫ", "CHATS"), alkuL("В группах на аватарке участника показывается, сколько его сообщений в личном чате с вами вы ещё не прочитали. Долгое нажатие на кнопку отправки → «Отправить несколько раз» повторяет сообщение с заданным интервалом.", "In groups, a member’s avatar shows how many of their messages in your private chat you haven’t read yet. Long-press the send button → “Send Several Times” repeats a message with the set interval.")),
-        (.appearance, alkuL("ОФОРМЛЕНИЕ", "APPEARANCE"), alkuL("Прозрачность пузырей и жидкое стекло — в Настройки ▸ Оформление ▸ Сообщения. Изменения применяются к сообщениям при следующей отрисовке чата.", "Bubble transparency and liquid glass are in Settings ▸ Appearance ▸ Messages. Changes apply the next time the chat is drawn."))
+        (.privacy, alkuL("КОНФИДЕНЦИАЛЬНОСТЬ", "PRIVACY", "隐私", "الخصوصية"), alkuL("Настройки хранятся только на этом устройстве. Отправка своего сообщения в чат по-прежнему отмечает его прочитанным на сервере.", "Settings are stored only on this device. Sending your own message to a chat still marks it as read on the server.", "设置仅保存在本设备。向聊天发送你自己的消息仍会在服务器上标为已读。", "تُخزَّن الإعدادات على هذا الجهاز فقط. إرسال رسالتك إلى محادثة ما زال يعلّمها مقروءة على الخادم.")),
+        (.editsAndDeletes, alkuL("УДАЛЁННЫЕ И ИЗМЕНЁННЫЕ", "DELETED AND EDITED", "已删除和已编辑", "المحذوفة والمعدّلة"), alkuL("Удалённые и прежние версии сообщений сохраняются только на этом устройстве, пока AlkuGram их видел. Кнопка с часами рядом с изменённым сообщением переключает смарт-вид и все версии.", "Deleted messages and earlier versions are kept only on this device, for what AlkuGram has seen. The clock button next to an edited message switches between the smart view and all versions.", "已删除的消息和较早版本仅保存在本设备上（AlkuGram 曾见过的部分）。编辑消息旁的时钟按钮可在智能视图与全部版本间切换。", "الرسائل المحذوفة والإصدارات السابقة تُحفظ على هذا الجهاز فقط لما رآه AlkuGram. زر الساعة بجانب الرسالة المعدّلة يبدّل بين العرض الذكي وكل الإصدارات.")),
+        (.chats, alkuL("ЧАТЫ", "CHATS", "聊天", "الدردشات"), alkuL("В группах на аватарке участника показывается, сколько его сообщений в личном чате с вами вы ещё не прочитали. Долгое нажатие на кнопку отправки → «Отправить несколько раз» повторяет сообщение с заданным интервалом.", "In groups, a member’s avatar shows how many of their messages in your private chat you haven’t read yet. Long-press the send button → “Send Several Times” repeats a message with the set interval.", "群组中，成员头像显示其在你私聊中你尚未阅读的消息数。长按发送按钮 →「多次发送」可按设定间隔重复发送消息。", "في المجموعات، يظهر على صورة العضو عدد رسائله في محادثتك الخاصة التي لم تقرأها بعد. اضغط مطولًا على إرسال ← «إرسال عدة مرات» لتكرار الرسالة بالفاصل المحدد.")),
+        (.appearance, alkuL("ОФОРМЛЕНИЕ", "APPEARANCE", "外观", "المظهر"), alkuL("Прозрачность пузырей и жидкое стекло — в Настройки ▸ Оформление ▸ Сообщения. Изменения применяются к сообщениям при следующей отрисовке чата.", "Bubble transparency and liquid glass are in Settings ▸ Appearance ▸ Messages. Changes apply the next time the chat is drawn.", "气泡透明度与液态玻璃在 设置 ▸ 外观 ▸ 消息。更改在下次绘制聊天时生效。", "شفافية الفقاعات والزجاج السائل في الإعدادات ▸ المظهر ▸ الرسائل. تُطبَّق التغييرات عند رسم المحادثة التالي."))
     ]
     for (section, header, footer) in sections {
         entries.append(.header(section, header))
@@ -472,25 +483,25 @@ private func alkuGramSettingsEntries(settings: AlkuGramSettings, isAdmin: Bool) 
         }
         entries.append(.footer(section, footer))
     }
-    entries.append(.header(.island, alkuL("ДИНАМИЧЕСКИЙ ОСТРОВОК", "DYNAMIC ISLAND")))
+    entries.append(.header(.island, alkuL("ДИНАМИЧЕСКИЙ ОСТРОВОК", "DYNAMIC ISLAND", "灵动岛", "الجزيرة الديناميكية")))
     for style in alkuGramIslandStyles {
         entries.append(.islandStyle(style.value, style.title, style.subtitle, alkuGramEffectiveIslandStyle(settings) == style.value))
     }
     entries.append(.toggle(.islandCaption, settings.islandCaption))
     entries.append(.footer(.island, alkuGramIslandFooterText))
-    entries.append(.header(.massBlock, alkuL("БЛОКИРОВКА ВСЕХ УЧАСТНИКОВ", "BLOCK ALL MEMBERS")))
+    entries.append(.header(.massBlock, alkuL("БЛОКИРОВКА ВСЕХ УЧАСТНИКОВ", "BLOCK ALL MEMBERS", "封禁所有成员", "حظر جميع الأعضاء")))
     for toggle in [AlkuGramToggle.massBlockSkipContacts, .massBlockSkipAdmins, .massBlockSkipBots] {
         entries.append(.toggle(toggle, settings[keyPath: toggle.keyPath]))
     }
-    entries.append(.footer(.massBlock, alkuL("Профиль группы или канала ▸ ⋯ ▸ «Заблокировать всех участников» добавляет участников в ваш личный чёрный список (не в бан группы). «Разблокировать всех участников» возвращает их обратно с теми же исключениями.", "Group or channel profile ▸ ⋯ ▸ “Block All Members” adds the members to your personal block list (not the group’s ban list). “Unblock All Members” reverses it with the same exceptions.")))
+    entries.append(.footer(.massBlock, alkuL("Профиль группы или канала ▸ ⋯ ▸ «Заблокировать всех участников» добавляет участников в ваш личный чёрный список (не в бан группы). «Разблокировать всех участников» возвращает их обратно с теми же исключениями.", "Group or channel profile ▸ ⋯ ▸ “Block All Members” adds the members to your personal block list (not the group’s ban list). “Unblock All Members” reverses it with the same exceptions.", "群组或频道资料 ▸ ⋯ ▸「屏蔽所有成员」将成员加入你的个人黑名单（非群组封禁列表）。「取消屏蔽所有成员」在相同例外下撤销。", "ملف المجموعة أو القناة ▸ ⋯ ▸ «حظر كل الأعضاء» يضيف الأعضاء إلى قائمة حظرك الشخصية (وليس حظر المجموعة). «إلغاء حظر كل الأعضاء» يعكس ذلك بنفس الاستثناءات.")))
     return entries
 }
 
-private let alkuGramUnreadButtonModes: [(Int, String, String)] = [
-    (0, "Везде", "Everywhere"),
-    (1, "Только в личных", "Private Chats Only"),
-    (2, "Только в группах и каналах", "Groups and Channels Only"),
-    (3, "Нигде", "Nowhere")
+private let alkuGramUnreadButtonModes: [(Int, String, String, String, String)] = [
+    (0, "Везде", "Everywhere", "所有聊天", "كل الدردشات"),
+    (1, "Только в личных", "Private Chats Only", "仅私聊", "المحادثات الخاصة فقط"),
+    (2, "Только в группах и каналах", "Groups and Channels Only", "仅群组和频道", "المجموعات والقنوات فقط"),
+    (3, "Нигде", "Nowhere", "不显示", "في أي مكان")
 ]
 
 private let alkuGramExplorers: [(Int, String)] = [
@@ -499,15 +510,15 @@ private let alkuGramExplorers: [(Int, String)] = [
     (2, "gram.org")
 ]
 
-private let alkuGramTransferSpeeds: [(Int, String, String, String, String)] = [
-    (0, "Обычная", "Normal", "Как в Telegram: по одному файлу", "As in Telegram: one file at a time"),
-    (1, "Быстрая", "Fast", "3 файла сразу, больше частей", "3 files at once, more parts"),
-    (2, "Максимальная", "Maximum", "5 файлов сразу; при ограничении сервера снизится сама", "5 files at once; drops by itself if the server limits it")
+private let alkuGramTransferSpeeds: [(Int, String, String, String, String, String, String, String, String)] = [
+    (0, "Обычная", "Normal", "普通", "عادية", "Как в Telegram: по одному файлу", "As in Telegram: one file at a time", "和 Telegram 一样：一次一个文件", "كما في Telegram: ملف واحد في كل مرة"),
+    (1, "Быстрая", "Fast", "快速", "سريعة", "3 файла сразу, больше частей", "3 files at once, more parts", "一次 3 个文件，更多分片", "3 ملفات دفعة واحدة، أجزاء أكثر"),
+    (2, "Максимальная", "Maximum", "最快", "القصوى", "5 файлов сразу; при ограничении сервера снизится сама", "5 files at once; drops by itself if the server limits it", "一次 5 个文件；服务器限速时会自动降档", "5 ملفات دفعة واحدة؛ تنخفض تلقائيًا إذا قيّدها الخادم")
 ]
 
 private func alkuGramTransferSpeedTitle(_ value: Int) -> String {
     let item = alkuGramTransferSpeeds.first(where: { $0.0 == value }) ?? alkuGramTransferSpeeds[1]
-    return alkuL(item.1, item.2)
+    return alkuL(item.1, item.2, item.3, item.4)
 }
 
 private func alkuGramExplorerTitle(_ value: Int) -> String {
@@ -516,7 +527,7 @@ private func alkuGramExplorerTitle(_ value: Int) -> String {
 
 private func alkuGramUnreadButtonTitle(_ mode: Int) -> String {
     let item = alkuGramUnreadButtonModes.first(where: { $0.0 == mode }) ?? alkuGramUnreadButtonModes[0]
-    return alkuL(item.1, item.2)
+    return alkuL(item.1, item.2, item.3, item.4)
 }
 
 private let alkuGramSettingsRefreshCounter = Atomic<Int>(value: 0)
@@ -533,37 +544,37 @@ private let alkuGramLockIntervals: [Int] = [0, 60, 300, 900, 3600, -1]
 private func alkuGramLockIntervalTitle(_ value: Int) -> String {
     switch value {
     case 0:
-        return alkuL("Каждый раз", "Every Time")
+        return alkuL("Каждый раз", "Every Time", "每次", "في كل مرة")
     case -1:
-        return alkuL("До сворачивания", "Until App Closes")
+        return alkuL("До сворачивания", "Until App Closes", "直至关闭应用", "حتى إغلاق التطبيق")
     case ..<3600:
-        return alkuL("\(value / 60) мин", "\(value / 60) min")
+        return alkuL("\(value / 60) мин", "\(value / 60) min", "\(value / 60) 分钟", "\(value / 60) د")
     default:
-        return alkuL("\(value / 3600) ч", "\(value / 3600) h")
+        return alkuL("\(value / 3600) ч", "\(value / 3600) h", "\(value / 3600) 小时", "\(value / 3600) س")
     }
 }
 
 private func alkuGramLongTextTitle(_ mode: Int) -> String {
     switch mode {
     case 1:
-        return alkuL("Файлом .txt", "As .txt File")
+        return alkuL("Файлом .txt", "As .txt File", "作为 .txt 文件", "كملف .txt")
     case 2:
-        return alkuL("Разбивать", "Split")
+        return alkuL("Разбивать", "Split", "拆分", "تقسيم")
     default:
-        return alkuL("Спрашивать", "Ask")
+        return alkuL("Спрашивать", "Ask", "询问", "اسأل")
     }
 }
 
 private func alkuGramDeleteUnreadTitle(_ seconds: Int) -> String {
     switch seconds {
     case 0:
-        return alkuL("Выкл", "Off")
+        return alkuL("Выкл", "Off", "关", "إيقاف")
     case ..<60:
-        return alkuL("\(seconds) с", "\(seconds) s")
+        return alkuL("\(seconds) с", "\(seconds) s", "\(seconds) 秒", "\(seconds) ث")
     case ..<3600:
-        return alkuL("\(seconds / 60) мин", "\(seconds / 60) min")
+        return alkuL("\(seconds / 60) мин", "\(seconds / 60) min", "\(seconds / 60) 分钟", "\(seconds / 60) د")
     default:
-        return alkuL("\(seconds / 3600) ч", "\(seconds / 3600) h")
+        return alkuL("\(seconds / 3600) ч", "\(seconds / 3600) h", "\(seconds / 3600) 小时", "\(seconds / 3600) س")
     }
 }
 
@@ -572,11 +583,15 @@ private func alkuGramVersionString() -> String {
     let info = Bundle.main.infoDictionary
     let version = info?["CFBundleShortVersionString"] as? String ?? "?"
     let build = info?["CFBundleVersion"] as? String ?? "?"
-    return alkuL("Версия \(version) · сборка \(build)", "Version \(version) · build \(build)")
+    return alkuL("Версия \(version) · сборка \(build)", "Version \(version) · build \(build)", "版本 \(version) · 构建 \(build)", "الإصدار \(version) · البناء \(build)")
 }
 
 /// Set by TelegramUI (which owns the plugin engine) at startup.
 public var alkuGramPluginsControllerFactory: ((AccountContext) -> ViewController)?
+/// Set by TelegramUI: the developer-only usage statistics screen.
+public var alkuGramAdminControllerFactory: ((AccountContext) -> ViewController)?
+/// The admin entry is shown only on these accounts; the stats themselves are protected by the server-side admin key.
+private let alkuGramAdminUsernames: Set<String> = ["alkury"]
 
 public func alkuGramSettingsController(context: AccountContext) -> ViewController {
     let arguments = AlkuGramSettingsControllerArguments(toggle: { keyPath, value in
@@ -597,7 +612,9 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
         alkuGramSettingsRefresh.get()
     )
     |> map { presentationData, settings, accountPeer, _, _ -> (ItemListControllerState, (ItemListNodeState, Any)) in
-        let isAdmin = false
+        let isAdmin = accountPeer.flatMap { peer in
+            peer.usernames.contains(where: { alkuGramAdminUsernames.contains($0.username.lowercased()) }) || peer.addressName.map { alkuGramAdminUsernames.contains($0.lowercased()) } == true
+        } ?? false
         let headerItem = AlkuGramSettingsHeaderItem(theme: presentationData.theme, title: "AlkuGram", text: alkuGramVersionString())
         let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(""), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: true)
         let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: alkuGramSettingsEntries(settings: settings, isAdmin: isAdmin), style: .blocks, headerItem: headerItem)
@@ -627,13 +644,13 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
                     lines.append("• id=\(id.prefix(8)) peer=\(v("peerId")) msg=\(v("msg_id")) rec=\(v("accountId")) to=\(v("accountPeerId")) from=\(v("from_id")) thr=\(v("threadId")) keys=\(u.keys.map { "\($0)" }.sorted().joined(separator: ","))")
                 }
                 if notifications.isEmpty {
-                    lines.append(alkuL("Уведомлений на экране нет", "No delivered notifications"))
+                    lines.append(alkuL("Уведомлений на экране нет", "No delivered notifications", "屏幕上没有通知", "لا إشعارات مُسلَّمة على الشاشة"))
                 }
                 let text = lines.joined(separator: "\n")
                 Queue.mainQueue().async {
                     UIPasteboard.general.string = text
                     let presentationData = context.sharedContext.currentPresentationData.with { $0 }
-                    controller?.present(textAlertController(context: context, title: alkuL("Скопировано в буфер", "Copied"), text: text, actions: [TextAlertAction(type: .defaultAction, title: "OK", action: {})]), in: .window(.root))
+                    controller?.present(textAlertController(context: context, title: alkuL("Скопировано в буфер", "Copied", "已复制", "تم النسخ"), text: text, actions: [TextAlertAction(type: .defaultAction, title: "OK", action: {})]), in: .window(.root))
                     let _ = presentationData
                 }
             })
@@ -642,7 +659,7 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
     arguments.resetHints = { [weak controller] in
         AlkuGramHints.shared.resetAll()
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
-        controller?.present(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: alkuL("Подсказки снова появятся на экранах, где есть скрытые возможности", "Tips will show again on screens with hidden features"), timeout: nil, customUndoText: nil), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .current)
+        controller?.present(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: alkuL("Подсказки снова появятся на экранах, где есть скрытые возможности", "Tips will show again on screens with hidden features", "带有隐藏功能的屏幕会再次显示提示", "ستظهر النصائح مجددًا على الشاشات التي تحتوي ميزات مخفية"), timeout: nil, customUndoText: nil), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .current)
     }
     arguments.openUpdate = {
         if let url = UserDefaults.standard.string(forKey: "alkugram.update.latestUrl"), !url.isEmpty {
@@ -652,7 +669,7 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
     arguments.openLockInterval = { [weak controller] in
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
         let actionSheet = ActionSheetController(presentationData: presentationData)
-        var items: [ActionSheetItem] = [ActionSheetTextItem(title: alkuL("Сколько защищённый чат или папка остаются открытыми после Face ID. «До сворачивания» — пока вы не выйдете из AlkuGram.", "How long a locked chat or folder stays open after Face ID. “Until App Closes” — until you leave AlkuGram."))]
+        var items: [ActionSheetItem] = [ActionSheetTextItem(title: alkuL("Сколько защищённый чат или папка остаются открытыми после Face ID. «До сворачивания» — пока вы не выйдете из AlkuGram.", "How long a locked chat or folder stays open after Face ID. “Until App Closes” — until you leave AlkuGram.", "Face ID 后锁定聊天或文件夹保持打开的时长。「直到关闭应用」— 直到你退出 AlkuGram。", "مدة بقاء محادثة أو مجلد مقفل مفتوحًا بعد Face ID. «حتى إغلاق التطبيق» — حتى تغادر AlkuGram."))]
         for value in alkuGramLockIntervals {
             items.append(ActionSheetButtonItem(title: alkuGramLockIntervalTitle(value), color: .accent, action: { [weak actionSheet] in
                 actionSheet?.dismissAnimated()
@@ -670,6 +687,11 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
     arguments.openHiddenChats = { [weak controller] in
         alkuGramOpenHiddenChats(context: context, navigationController: controller?.navigationController as? NavigationController)
     }
+    arguments.openAdmin = { [weak controller] in
+        if let factory = alkuGramAdminControllerFactory {
+            (controller?.navigationController as? NavigationController)?.pushViewController(factory(context))
+        }
+    }
     arguments.openPlugins = { [weak controller] in
         if let factory = alkuGramPluginsControllerFactory {
             (controller?.navigationController as? NavigationController)?.pushViewController(factory(context))
@@ -678,9 +700,9 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
     arguments.openUnreadButton = { [weak controller] in
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
         let actionSheet = ActionSheetController(presentationData: presentationData)
-        var items: [ActionSheetItem] = [ActionSheetTextItem(title: alkuL("Где показывать стрелку вверх, которая возвращает к первому непрочитанному сообщению.", "Where to show the up arrow that jumps back to the first unread message."))]
-        for (mode, ru, en) in alkuGramUnreadButtonModes {
-            items.append(ActionSheetButtonItem(title: alkuL(ru, en), color: .accent, action: { [weak actionSheet] in
+        var items: [ActionSheetItem] = [ActionSheetTextItem(title: alkuL("Где показывать стрелку вверх, которая возвращает к первому непрочитанному сообщению.", "Where to show the up arrow that jumps back to the first unread message.", "显示返回首条未读消息的向上箭头的位置。", "أين تُعرض السهم لأعلى الذي يعود إلى أول رسالة غير مقروءة."))]
+        for (mode, ru, en, zh, ar) in alkuGramUnreadButtonModes {
+            items.append(ActionSheetButtonItem(title: alkuL(ru, en, zh, ar), color: .accent, action: { [weak actionSheet] in
                 actionSheet?.dismissAnimated()
                 AlkuGramSettingsStore.shared.update { settings in
                     var settings = settings
@@ -699,9 +721,9 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
     arguments.openTransferSpeed = { [weak controller] in
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
         let actionSheet = ActionSheetController(presentationData: presentationData)
-        var items: [ActionSheetItem] = [ActionSheetTextItem(title: alkuL("Если сервер Telegram начнёт ограничивать загрузку, скорость автоматически снизится на ступень.", "If Telegram’s server starts limiting transfers, the speed drops one step automatically."))]
-        for (value, ru, en, ruHint, enHint) in alkuGramTransferSpeeds {
-            items.append(ActionSheetButtonItem(title: "\(alkuL(ru, en)) — \(alkuL(ruHint, enHint))", color: .accent, action: { [weak actionSheet] in
+        var items: [ActionSheetItem] = [ActionSheetTextItem(title: alkuL("Если сервер Telegram начнёт ограничивать загрузку, скорость автоматически снизится на ступень.", "If Telegram’s server starts limiting transfers, the speed drops one step automatically.", "若 Telegram 服务器开始限制传输，速度会自动降低一级。", "إن بدأ خادم Telegram بتقييد النقل، تنخفض السرعة تلقائيًا بدرجة واحدة."))]
+        for (value, ru, en, zh, ar, ruHint, enHint, zhHint, arHint) in alkuGramTransferSpeeds {
+            items.append(ActionSheetButtonItem(title: "\(alkuL(ru, en, zh, ar)) — \(alkuL(ruHint, enHint, zhHint, arHint))", color: .accent, action: { [weak actionSheet] in
                 actionSheet?.dismissAnimated()
                 AlkuGramSettingsStore.shared.update { settings in
                     var settings = settings
@@ -737,10 +759,10 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
     arguments.openTranslator = { [weak controller] in
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
         let actionSheet = ActionSheetController(presentationData: presentationData)
-        var items: [ActionSheetItem] = [ActionSheetTextItem(title: alkuL("Окно перевода — всегда Telegram. Меняется только то, кто переводит текст.", "The translation sheet is always Telegram's. Only what translates the text changes."))]
+        var items: [ActionSheetItem] = [ActionSheetTextItem(title: alkuL("Окно перевода — всегда Telegram. Меняется только то, кто переводит текст.", "The translation sheet is always Telegram's. Only what translates the text changes.", "翻译面板始终是 Telegram 的。仅翻译文本的方式会改变。", "ورقة الترجمة دائمًا من Telegram. يتغير فقط ما يترجم النص."))]
         let options: [(Bool, String, String)] = [
-            (false, alkuL("Telegram — серверы Telegram", "Telegram — Telegram's servers"), ""),
-            (true, alkuL("Apple — на iPhone, без интернета", "Apple — on the iPhone, offline"), "")
+            (false, alkuL("Telegram — серверы Telegram", "Telegram — Telegram's servers", "Telegram — Telegram 服务器", "Telegram — خوادم Telegram"), ""),
+            (true, alkuL("Apple — на iPhone, без интернета", "Apple — on the iPhone, offline", "Apple — 在 iPhone 上，离线可用", "Apple — على iPhone، دون اتصال"), "")
         ]
         for (isApple, title, _) in options {
             items.append(ActionSheetButtonItem(title: title, color: .accent, action: { [weak actionSheet, weak controller] in
@@ -750,7 +772,7 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
                     appleAvailable = true
                 }
                 if isApple && !appleAvailable {
-                    controller?.present(textAlertController(context: context, title: nil, text: alkuL("Переводчик Apple работает с iOS 18.", "Apple's translator needs iOS 18."), actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), in: .window(.root))
+                    controller?.present(textAlertController(context: context, title: nil, text: alkuL("Переводчик Apple работает с iOS 18.", "Apple's translator needs iOS 18.", "Apple 翻译需要 iOS 18。", "مترجم Apple يتطلب iOS 18."), actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), in: .window(.root))
                     return
                 }
                 AlkuGramSettingsStore.shared.update { settings in
@@ -770,7 +792,7 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
     arguments.openExplorer = { [weak controller] in
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
         let actionSheet = ActionSheetController(presentationData: presentationData)
-        var items: [ActionSheetItem] = [ActionSheetTextItem(title: alkuL("Где открывать адреса кошельков и транзакции.", "Where to open wallet addresses and transactions."))]
+        var items: [ActionSheetItem] = [ActionSheetTextItem(title: alkuL("Где открывать адреса кошельков и транзакции.", "Where to open wallet addresses and transactions.", "钱包地址与交易在何处打开。", "أين تُفتح عناوين المحفظة والمعاملات."))]
         for (value, title) in alkuGramExplorers {
             items.append(ActionSheetButtonItem(title: title, color: .accent, action: { [weak actionSheet] in
                 actionSheet?.dismissAnimated()
@@ -791,8 +813,8 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
     arguments.openLongText = { [weak controller] in
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
         let actionSheet = ActionSheetController(presentationData: presentationData)
-        var items: [ActionSheetItem] = [ActionSheetTextItem(title: alkuL("Что делать, если текст сообщения длиннее 4096 символов — лимита Telegram.", "What to do when a message is longer than 4096 characters — Telegram’s limit."))]
-        for (mode, title) in [(0, alkuL("Спрашивать", "Ask")), (1, alkuL("Всегда отправлять файлом .txt", "Always Send as .txt File")), (2, alkuL("Разбивать на сообщения, как в Telegram", "Split into Messages, as in Telegram"))] {
+        var items: [ActionSheetItem] = [ActionSheetTextItem(title: alkuL("Что делать, если текст сообщения длиннее 4096 символов — лимита Telegram.", "What to do when a message is longer than 4096 characters — Telegram’s limit.", "消息超过 4096 个字符时该怎么办——Telegram 的限制。", "ماذا تفعل عندما تتجاوز الرسالة 4096 حرفًا — حد Telegram."))]
+        for (mode, title) in [(0, alkuL("Спрашивать", "Ask", "询问", "اسأل")), (1, alkuL("Всегда отправлять файлом .txt", "Always Send as .txt File", "始终以 .txt 文件发送", "الإرسال دائمًا كملف ‎.txt")), (2, alkuL("Разбивать на сообщения, как в Telegram", "Split into Messages, as in Telegram", "像 Telegram 一样拆成多条消息", "تقسيم إلى رسائل، كما في Telegram"))] {
             items.append(ActionSheetButtonItem(title: title, color: .accent, action: { [weak actionSheet] in
                 actionSheet?.dismissAnimated()
                 AlkuGramSettingsStore.shared.update { settings in
@@ -812,7 +834,7 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
     arguments.openDeleteUnread = { [weak controller] in
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
         let actionSheet = ActionSheetController(presentationData: presentationData)
-        var items: [ActionSheetItem] = [ActionSheetTextItem(title: alkuL("Если собеседник не прочитал ваше сообщение за выбранное время, оно удалится у обоих. Только личные чаты с людьми. Работает, пока AlkuGram запущен, в том числе в фоне; просроченные сообщения удалятся при следующем открытии.", "If the other person hasn’t read your message within the chosen time, it is deleted for both sides. Private chats with people only. Works while AlkuGram is running, including in the background; overdue messages are deleted the next time you open the app."))]
+        var items: [ActionSheetItem] = [ActionSheetTextItem(title: alkuL("Если собеседник не прочитал ваше сообщение за выбранное время, оно удалится у обоих. Только личные чаты с людьми. Работает, пока AlkuGram запущен, в том числе в фоне; просроченные сообщения удалятся при следующем открытии.", "If the other person hasn’t read your message within the chosen time, it is deleted for both sides. Private chats with people only. Works while AlkuGram is running, including in the background; overdue messages are deleted the next time you open the app.", "若对方在选定时间内未读你的消息，双方将一并删除。仅限与他人的私聊。AlkuGram 运行期间有效，包括后台；过期消息在你下次打开应用时删除。", "إن لم يقرأ الطرف الآخر رسالتك خلال الوقت المختار، تُحذف لكلا الطرفين. محادثات خاصة مع أشخاص فقط. يعمل ما دام AlkuGram يعمل، بما في ذلك الخلفية؛ تُحذف المتأخرة عند الفتح التالي."))]
         for value in [0, 30, 60, 300, 900, 3600, 21600, 86400] {
             items.append(ActionSheetButtonItem(title: alkuGramDeleteUnreadTitle(value), color: .accent, action: { [weak actionSheet] in
                 actionSheet?.dismissAnimated()
@@ -833,9 +855,9 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
     arguments.openMentionBotsLimit = { [weak controller] in
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
         let actionSheet = ActionSheetController(presentationData: presentationData)
-        var items: [ActionSheetItem] = [ActionSheetTextItem(title: alkuL("Сколько недавних инлайн-ботов показывать, когда в поле ввода только «@». Если начать набирать имя, подходящие боты найдутся все.", "How many recent inline bots to show when the input field contains only “@”. Once you start typing a name, all matching bots are found."))]
+        var items: [ActionSheetItem] = [ActionSheetTextItem(title: alkuL("Сколько недавних инлайн-ботов показывать, когда в поле ввода только «@». Если начать набирать имя, подходящие боты найдутся все.", "How many recent inline bots to show when the input field contains only “@”. Once you start typing a name, all matching bots are found.", "输入框仅含「@」时显示多少最近用过的内联机器人。开始输入名称后会找到所有匹配的机器人。", "كم بوتًا مضمنًا حديثًا عند احتواء حقل الإدخال على «@» فقط. عند كتابة الاسم تُعثر على كل البوتات المطابقة."))]
         for value in [0, 1, 2, 3, 5, 10] {
-            items.append(ActionSheetButtonItem(title: value == 0 ? alkuL("Не показывать", "Don’t Show") : "\(value)", color: .accent, action: { [weak actionSheet] in
+            items.append(ActionSheetButtonItem(title: value == 0 ? alkuL("Не показывать", "Don’t Show", "不显示", "لا تعرض") : "\(value)", color: .accent, action: { [weak actionSheet] in
                 actionSheet?.dismissAnimated()
                 AlkuGramSettingsStore.shared.update { settings in
                     var settings = settings

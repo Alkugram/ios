@@ -93,25 +93,25 @@ private enum AlkuGramRepeatSendEntry: ItemListNodeEntry {
         let arguments = arguments as! AlkuGramRepeatSendArguments
         switch self {
         case .countHeader:
-            return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("СКОЛЬКО РАЗ ОТПРАВИТЬ", "HOW MANY TIMES"), sectionId: self.section)
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("СКОЛЬКО РАЗ ОТПРАВИТЬ", "HOW MANY TIMES", "发送次数", "عدد المرات"), sectionId: self.section)
         case let .count(text):
-            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: alkuL("Раз", "Times"), textColor: presentationData.theme.list.itemPrimaryTextColor), text: text, placeholder: "5", type: .number, spacing: 10.0, maxLength: 3, sectionId: self.section, textUpdated: { value in
+            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: alkuL("Раз", "Times", "次", "مرات"), textColor: presentationData.theme.list.itemPrimaryTextColor), text: text, placeholder: "5", type: .number, spacing: 10.0, maxLength: 3, sectionId: self.section, textUpdated: { value in
                 arguments.updateCount(value)
             }, action: {})
         case .countFooter:
-            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("От 1 до \(maxRepeatCount). Первое сообщение уходит сразу, остальные — с интервалом.", "From 1 to \(maxRepeatCount). The first message is sent immediately, the rest with the interval.")), sectionId: self.section)
+            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("От 1 до \(maxRepeatCount). Первое сообщение уходит сразу, остальные — с интервалом.", "From 1 to \(maxRepeatCount). The first message is sent immediately, the rest with the interval.", "1 至 \(maxRepeatCount)。第一条立即发送，其余按间隔发送。", "من 1 إلى \(maxRepeatCount). تُرسل الأولى فورًا والباقي بالفاصل.")), sectionId: self.section)
         case .intervalHeader:
-            return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("ИНТЕРВАЛ", "INTERVAL"), sectionId: self.section)
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("ИНТЕРВАЛ", "INTERVAL", "间隔", "الفاصل"), sectionId: self.section)
         case let .interval(text, inMs):
-            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: inMs ? alkuL("мс", "ms") : alkuL("сек", "sec"), textColor: presentationData.theme.list.itemPrimaryTextColor), text: text, placeholder: inMs ? "500" : "1", type: .decimal, spacing: 10.0, maxLength: 8, sectionId: self.section, textUpdated: { value in
+            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: inMs ? alkuL("мс", "ms", "ms", "ms") : alkuL("сек", "sec", "秒", "ث"), textColor: presentationData.theme.list.itemPrimaryTextColor), text: text, placeholder: inMs ? "500" : "1", type: .decimal, spacing: 10.0, maxLength: 8, sectionId: self.section, textUpdated: { value in
                 arguments.updateInterval(value)
             }, action: {})
         case let .unitSeconds(checked):
-            return ItemListCheckboxItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Секунды", "Seconds"), style: .left, checked: checked, zeroSeparatorInsets: false, sectionId: self.section, action: {
+            return ItemListCheckboxItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Секунды", "Seconds", "秒", "ثوانٍ"), style: .left, checked: checked, zeroSeparatorInsets: false, sectionId: self.section, action: {
                 arguments.setIntervalInMs(false)
             })
         case let .unitMilliseconds(checked):
-            return ItemListCheckboxItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Миллисекунды", "Milliseconds"), style: .left, checked: checked, zeroSeparatorInsets: false, sectionId: self.section, action: {
+            return ItemListCheckboxItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Миллисекунды", "Milliseconds", "毫秒", "ميلي ثانية"), style: .left, checked: checked, zeroSeparatorInsets: false, sectionId: self.section, action: {
                 arguments.setIntervalInMs(true)
             })
         case let .intervalFooter(text):
@@ -186,10 +186,10 @@ public func alkuGramRepeatSendController(context: AccountContext, completion: @e
     |> map { presentationData, state -> (ItemListControllerState, (ItemListNodeState, Any)) in
         let isValid = state.count != nil && state.intervalMs != nil
 
-        var footer = alkuL("Интервал 0 — отправить всё сразу.", "Interval 0 sends everything at once.")
+        var footer = alkuL("Интервал 0 — отправить всё сразу.", "Interval 0 sends everything at once.", "间隔 0 表示一次性全部发送。", "الفاصل 0 يرسل كل شيء دفعة واحدة.")
         if let count = state.count, let intervalMs = state.intervalMs, count > 1 {
             let totalSeconds = Double((count - 1) * intervalMs) / 1000.0
-            footer = String(format: alkuL("Всего %d сообщ., займёт около %@ с. Telegram может притормозить частую отправку.", "Total %d messages, takes about %@ s. Telegram may slow down frequent sending."), count, String(format: "%g", (totalSeconds * 10.0).rounded() / 10.0))
+            footer = String(format: alkuL("Всего %d сообщ., займёт около %@ с. Telegram может притормозить частую отправку.", "Total %d messages, takes about %@ s. Telegram may slow down frequent sending.", "共 %d 条消息，约需 %@ 秒。Telegram 可能会减慢频繁发送。", "إجمالي %d رسالة، يستغرق نحو %@ ث. قد يبطّئ Telegram الإرسال المتكرر."), count, String(format: "%g", (totalSeconds * 10.0).rounded() / 10.0))
         }
 
         let entries: [AlkuGramRepeatSendEntry] = [
@@ -206,7 +206,7 @@ public func alkuGramRepeatSendController(context: AccountContext, completion: @e
         let leftButton = ItemListNavigationButton(content: .text(presentationData.strings.Common_Cancel), style: .regular, enabled: true, action: {
             dismissImpl?()
         })
-        let rightButton = ItemListNavigationButton(content: .text(alkuL("Отправить", "Send")), style: .bold, enabled: isValid, action: {
+        let rightButton = ItemListNavigationButton(content: .text(alkuL("Отправить", "Send", "发送", "إرسال")), style: .bold, enabled: isValid, action: {
             let state = stateValue.with { $0 }
             guard let count = state.count, let intervalMs = state.intervalMs else {
                 return
@@ -222,7 +222,7 @@ public func alkuGramRepeatSendController(context: AccountContext, completion: @e
             completion(count, intervalMs)
         })
 
-        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(alkuL("Повтор", "Repeat")), leftNavigationButton: leftButton, rightNavigationButton: rightButton, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: false)
+        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(alkuL("Повтор", "Repeat", "重复", "تكرار")), leftNavigationButton: leftButton, rightNavigationButton: rightButton, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: false)
         let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: entries, style: .blocks, focusItemTag: nil, animateChanges: false)
         return (controllerState, (listState, arguments))
     }

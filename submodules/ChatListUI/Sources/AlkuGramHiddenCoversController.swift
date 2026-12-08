@@ -55,21 +55,21 @@ private enum HiddenCoversEntry: ItemListNodeEntry {
         let arguments = arguments as! HiddenCoversArguments
         switch self {
         case let .match(value):
-            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Подбирать по смыслу", "Match the Meaning"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Подбирать по смыслу", "Match the Meaning", "按语义匹配", "مطابقة المعنى"), value: value, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.setMatch(value)
             })
         case .matchFooter:
-            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("На вопрос в чате появится «хм» или «🤔», на «привет» — «привет», на шутку — «😂». Подсказка о смысле при этом немного видна всем. Выключите, чтобы слово выбиралось из всех групп случайно. Одно и то же слово два раза подряд в чате не повторяется.", "A question shows as “hmm” or “🤔”, a “hi” as “hi”, a joke as “😂”. Everyone sees that hint of meaning. Turn off to pick a word from all groups at random. The same word never appears twice in a row in a chat.")), sectionId: self.section)
+            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("На вопрос в чате появится «хм» или «🤔», на «привет» — «привет», на шутку — «😂». Подсказка о смысле при этом немного видна всем. Выключите, чтобы слово выбиралось из всех групп случайно. Одно и то же слово два раза подряд в чате не повторяется.", "A question shows as “hmm” or “🤔”, a “hi” as “hi”, a joke as “😂”. Everyone sees that hint of meaning. Turn off to pick a word from all groups at random. The same word never appears twice in a row in a chat.", "问题会显示为「嗯」或「🤔」，「你好」显示为「你好」，笑话显示为「😂」。所有人都能看到这种含义提示。关闭后从所有分组中随机选词。同聊天中同一词不会连续出现两次。", "السؤال يظهر «هم» أو «🤔»، و«مرحبًا» كـ«مرحبًا»، والنكتة «😂». يرى الجميع لمحة المعنى. أوقف التشغيل لاختيار كلمة عشوائيًا من كل المجموعات. لا تتكرر نفس الكلمة مرتين متتاليتين في المحادثة.")), sectionId: self.section)
         case .wordsHeader:
-            return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("СЛОВА-ПРИКРЫТИЯ", "COVER WORDS"), sectionId: self.section)
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("СЛОВА-ПРИКРЫТИЯ", "COVER WORDS", "掩护词", "كلمات التمويه"), sectionId: self.section)
         case let .pool(_, mood, words, isCustom):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: mood.title, label: isCustom ? alkuL("Свои", "Custom") : "", additionalDetailLabel: words.joined(separator: ", "), sectionId: self.section, style: .blocks, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: mood.title, label: isCustom ? alkuL("Свои", "Custom", "自定义", "مخصص") : "", additionalDetailLabel: words.joined(separator: ", "), sectionId: self.section, style: .blocks, action: {
                 arguments.edit(mood)
             })
         case .wordsFooter:
-            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Нажмите на группу, чтобы изменить слова: через запятую. Пустое поле вернёт стандартные.", "Tap a group to change its words, separated by commas. An empty field restores the defaults.")), sectionId: self.section)
+            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Нажмите на группу, чтобы изменить слова: через запятую. Пустое поле вернёт стандартные.", "Tap a group to change its words, separated by commas. An empty field restores the defaults.", "点按分组可修改词语，用逗号分隔。留空则恢复默认。", "انقر مجموعة لتغيير كلماتها، مفصولة بفواصل. الحقل الفارغ يستعيد الافتراضي.")), sectionId: self.section)
         case .reset:
-            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Вернуть стандартные слова", "Restore Default Words"), kind: .destructive, alignment: .natural, sectionId: self.section, style: .blocks, action: {
+            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Вернуть стандартные слова", "Restore Default Words", "恢复默认词组", "استعادة الكلمات الافتراضية"), kind: .destructive, alignment: .natural, sectionId: self.section, style: .blocks, action: {
                 arguments.reset()
             })
         }
@@ -118,7 +118,7 @@ public func alkuGramHiddenCoversController(context: AccountContext) -> ViewContr
         if AlkuGramHidden.CoverMood.allCases.contains(where: { hidden.isCustomCoverWords($0) }) {
             entries.append(.reset)
         }
-        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(alkuL("Прикрытие", "Cover Text")), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: false)
+        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(alkuL("Прикрытие", "Cover Text", "遮盖文字", "نص التغطية")), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: false)
         let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: entries, style: .blocks, focusItemTag: nil, animateChanges: false)
         return (controllerState, (listState, arguments))
     }

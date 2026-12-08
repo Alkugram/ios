@@ -142,7 +142,7 @@ func alkuGramPluginSettingsController(context: AccountContext, title: String, so
             }
         }
         if entries.isEmpty {
-            entries.append(.footer(0, 0, alkuL("У этого плагина нет настроек.", "This plugin has no settings.")))
+            entries.append(.footer(0, 0, alkuL("У этого плагина нет настроек.", "This plugin has no settings.", "此插件没有设置。", "لا توجد إعدادات لهذا المكوّن.")))
         }
         if !source.footerActions.isEmpty {
             section += 1

@@ -96,15 +96,15 @@ final class AlkuGramPythonPlugins {
         // A plugin built on Android views and hooks fails somewhere in its Android-only code (a nested Java
         // proxy class, a missing hook), and that failure says nothing useful; name the real reason.
         if let usage = AlkuGramPythonPlugins.androidUsage(source) {
-            return alkuL("Плагин использует Android-API (\(usage)), на iPhone он не работает.", "The plugin uses an Android API (\(usage)) that doesn't exist on iPhone.")
+            return alkuL("Плагин использует Android-API (\(usage)), на iPhone он не работает.", "The plugin uses an Android API (\(usage)) that doesn't exist on iPhone.", "该插件使用了 iPhone 上不存在的 Android API（\(usage)）。", "يستخدم المكوّن الإضافي واجهة Android API (\(usage)) غير الموجودة على iPhone.")
         }
         if let importLine = lines.last(where: { $0.hasPrefix("ImportError") }) {
             for prefix in AlkuGramPythonSources.androidOnlyPrefixes where importLine.contains("'\(prefix)") {
-                return alkuL("Плагин использует Android-API (\(prefix)), на iPhone он не работает.", "The plugin uses an Android API (\(prefix)) that doesn't exist on iPhone.")
+                return alkuL("Плагин использует Android-API (\(prefix)), на iPhone он не работает.", "The plugin uses an Android API (\(prefix)) that doesn't exist on iPhone.", "该插件使用了 iPhone 上不存在的 Android API（\(prefix)）。", "يستخدم المكوّن الإضافي واجهة Android API (\(prefix)) غير الموجودة على iPhone.")
             }
         }
         if lines.contains(where: { $0.contains("finally clause is not supported") }) {
-            return alkuL("В плагине есть try/finally, его интерпретатор AlkuGram пока не поддерживает.", "The plugin uses try/finally, which AlkuGram's interpreter doesn't support yet.")
+            return alkuL("В плагине есть try/finally, его интерпретатор AlkuGram пока не поддерживает.", "The plugin uses try/finally, which AlkuGram's interpreter doesn't support yet.", "该插件使用了 try/finally，AlkuGram 的解释器尚不支持。", "يستخدم المكوّن الإضافي try/finally، وهو ما لا يدعمه مفسّر AlkuGram بعد.")
         }
         return lines.suffix(3).joined(separator: "\n")
     }

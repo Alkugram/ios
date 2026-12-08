@@ -503,24 +503,24 @@ private func alkuGramInlineButtonValue(_ action: ReplyMarkupButtonAction, title:
     case let .callback(_, data):
         let bytes = data.makeData()
         if let string = String(data: bytes, encoding: .utf8), !string.isEmpty {
-            return (alkuL("Скопировать ключ", "Copy Key"), string)
+            return (alkuL("Скопировать ключ", "Copy Key", "复制密钥", "نسخ المفتاح"), string)
         } else if !bytes.isEmpty {
-            return (alkuL("Скопировать ключ (hex)", "Copy Key (hex)"), bytes.map { String(format: "%02x", $0) }.joined())
+            return (alkuL("Скопировать ключ (hex)", "Copy Key (hex)", "复制密钥 (hex)", "نسخ المفتاح (hex)"), bytes.map { String(format: "%02x", $0) }.joined())
         } else {
             return nil
         }
     case let .switchInline(_, query, _):
-        return (alkuL("Скопировать запрос", "Copy Query"), query.isEmpty ? " " : query)
+        return (alkuL("Скопировать запрос", "Copy Query", "复制查询", "نسخ الاستعلام"), query.isEmpty ? " " : query)
     case let .copyText(payload):
-        return (alkuL("Скопировать текст", "Copy Text"), payload)
+        return (alkuL("Скопировать текст", "Copy Text", "复制文本", "نسخ النص"), payload)
     case let .urlAuth(url, _):
-        return (alkuL("Скопировать ссылку", "Copy Link"), url)
+        return (alkuL("Скопировать ссылку", "Copy Link", "复制链接", "نسخ الرابط"), url)
     case let .openWebView(url, _):
-        return (alkuL("Скопировать ссылку", "Copy Link"), url)
+        return (alkuL("Скопировать ссылку", "Copy Link", "复制链接", "نسخ الرابط"), url)
     case let .openUserProfile(peerId):
-        return (alkuL("Скопировать ID", "Copy ID"), "\(peerId.id._internalGetInt64Value())")
+        return (alkuL("Скопировать ID", "Copy ID", "复制 ID", "نسخ المعرّف"), "\(peerId.id._internalGetInt64Value())")
     case .text:
-        return (alkuL("Скопировать текст", "Copy Text"), title)
+        return (alkuL("Скопировать текст", "Copy Text", "复制文本", "نسخ النص"), title)
     default:
         return nil
     }
@@ -594,14 +594,14 @@ extension ChatControllerImpl {
             } else if let (copyTitle, value) = alkuGramInlineButtonValue(button.action, title: button.title) {
                 items.append(.action(ContextMenuActionItem(text: copyTitle, textLayout: .secondLineWithValue(value), icon: { theme in return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Copy"), color: theme.contextMenu.primaryColor) }, action: { _, f in
                     f(.default)
-                    copy(value, alkuL("Скопировано", "Copied"))
+                    copy(value, alkuL("Скопировано", "Copied", "已复制", "تم النسخ"))
                 })))
             }
 
             if !button.title.isEmpty {
-                items.append(.action(ContextMenuActionItem(text: alkuL("Скопировать название", "Copy Title"), textLayout: .secondLineWithValue(button.title), icon: { theme in return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Copy"), color: theme.contextMenu.primaryColor) }, action: { _, f in
+                items.append(.action(ContextMenuActionItem(text: alkuL("Скопировать название", "Copy Title", "复制标题", "نسخ العنوان"), textLayout: .secondLineWithValue(button.title), icon: { theme in return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Copy"), color: theme.contextMenu.primaryColor) }, action: { _, f in
                     f(.default)
-                    copy(button.title, alkuL("Название кнопки скопировано", "Button title copied"))
+                    copy(button.title, alkuL("Название кнопки скопировано", "Button title copied", "按钮标题已复制", "تم نسخ عنوان الزر"))
                 })))
             }
 

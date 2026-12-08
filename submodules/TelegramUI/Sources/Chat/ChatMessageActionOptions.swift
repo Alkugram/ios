@@ -20,6 +20,7 @@ import ChatMessageWebpageBubbleContentNode
 import PremiumUI
 import UndoUI
 import WebsiteType
+import TelegramUIPreferences
 
 private enum OptionsId: Hashable {
     case reply
@@ -328,8 +329,7 @@ private func chatForwardOptions(selfController: ChatControllerImpl, sourceView: 
         
         if alkuGramCanBeOneTime {
             let isOneTime = alkuGramOneTime
-            let isRu = presentationData.strings.baseLanguageCode == "ru"
-            items.append(.action(ContextMenuActionItem(text: isOneTime ? (isRu ? "Обычное сообщение" : "Regular Message") : (isRu ? "Сделать одноразовым" : "Make One-Time"), icon: { theme in
+            items.append(.action(ContextMenuActionItem(text: isOneTime ? alkuL("Обычное сообщение", "Regular Message", "普通消息", "رسالة عادية") : alkuL("Сделать одноразовым", "Make One-Time", "设为一次性", "جعلها لمرة واحدة"), icon: { theme in
                 return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Timer"), color: theme.contextMenu.primaryColor)
             }, action: { [weak selfController] _, f in
                 selfController?.interfaceInteraction?.updateForwardOptionsState({ current in

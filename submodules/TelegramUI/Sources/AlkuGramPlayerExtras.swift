@@ -61,14 +61,14 @@ final class AlkuGramSleepTimer {
             return nil
         }
         if self.isEndOfTrack {
-            return alkuL("До конца трека", "End of track")
+            return alkuL("До конца трека", "End of track", "曲目结束", "نهاية المقطع")
         }
         let seconds = max(0, Int(fireDate.timeIntervalSinceNow.rounded(.up)))
         let minutes = seconds / 60
         if minutes >= 1 {
-            return alkuL("\(minutes) мин", "\(minutes) min")
+            return alkuL("\(minutes) мин", "\(minutes) min", "\(minutes) 分钟", "\(minutes) د")
         }
-        return alkuL("\(seconds) с", "\(seconds) s")
+        return alkuL("\(seconds) с", "\(seconds) s", "\(seconds) 秒", "\(seconds) ث")
     }
 
     private func notify() {
@@ -298,13 +298,13 @@ final class AlkuGramPlayerChipsView: UIView {
 
         var chips: [(Chip, String, String, Bool)] = []
         if hasLyrics {
-            chips.append((.lyrics, "quote.bubble", alkuL("Текст", "Lyrics"), lyricsShown))
+            chips.append((.lyrics, "quote.bubble", alkuL("Текст", "Lyrics", "歌词", "كلمات الأغنية"), lyricsShown))
         }
-        chips.append((.queue, "list.bullet", alkuL("Очередь", "Queue"), queueShown))
-        chips.append((.equalizer, "slider.vertical.3", alkuL("Эквалайзер", "Equalizer"), equalizerActive))
-        chips.append((.sleep, "moon.zzz", sleepText ?? alkuL("Таймер", "Sleep"), sleepText != nil))
+        chips.append((.queue, "list.bullet", alkuL("Очередь", "Queue", "队列", "قائمة الانتظار"), queueShown))
+        chips.append((.equalizer, "slider.vertical.3", alkuL("Эквалайзер", "Equalizer", "均衡器", "المعادل"), equalizerActive))
+        chips.append((.sleep, "moon.zzz", sleepText ?? alkuL("Таймер", "Sleep", "睡眠", "نوم"), sleepText != nil))
         if hasServices {
-            chips.append((.services, "music.note.list", alkuL("Сервисы", "Services"), false))
+            chips.append((.services, "music.note.list", alkuL("Сервисы", "Services", "服务", "الخدمات"), false))
         }
         for button in pluginButtons {
             let icon = button.icon.flatMap { UIImage(systemName: $0) != nil ? $0 : nil } ?? "puzzlepiece.extension"
@@ -449,7 +449,7 @@ struct AlkuGramQueueTrack: Equatable {
             }
         }
         if title.isEmpty {
-            title = file.fileName ?? alkuL("Без названия", "Untitled")
+            title = file.fileName ?? alkuL("Без названия", "Untitled", "无标题", "بلا عنوان")
         }
         let reference = FileMediaReference.message(message: MessageReference(message), media: file)
         self.messageId = message.id
@@ -633,7 +633,7 @@ final class AlkuGramQueueView: UIView {
     func update(engine: TelegramEngine, tracks: [AlkuGramQueueTrack], currentId: EngineMessage.Id?, theme: PresentationTheme) {
         self.theme = theme
         self.headerLabel.textColor = theme.list.itemSecondaryTextColor
-        self.headerLabel.text = tracks.isEmpty ? alkuL("Очередь пуста", "Queue is empty") : alkuL("Очередь · \(tracks.count)", "Queue · \(tracks.count)")
+        self.headerLabel.text = tracks.isEmpty ? alkuL("Очередь пуста", "Queue is empty", "队列为空", "الطابور فارغ") : alkuL("Очередь · \(tracks.count)", "Queue · \(tracks.count)", "队列 · \(tracks.count)", "الطابور · \(tracks.count)")
         if tracks != self.tracks {
             self.tracks = tracks
             for row in self.rows {

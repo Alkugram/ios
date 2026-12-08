@@ -122,11 +122,11 @@ func alkuGramHiddenRecipients(context: AccountContext, peerId: EnginePeer.Id, fo
 private func alkuGramHiddenErrorText(_ error: AlkuGramHiddenRecipientsError, isGroup: Bool) -> String {
     switch error {
     case .unsupportedChat:
-        return alkuL("Скрытые сообщения работают в личных чатах и группах (не в каналах, секретных чатах и с ботами).", "Hidden messages work in private chats and groups (not in channels, secret chats or with bots).")
+        return alkuL("Скрытые сообщения работают в личных чатах и группах (не в каналах, секретных чатах и с ботами).", "Hidden messages work in private chats and groups (not in channels, secret chats or with bots).", "隐藏消息可用于私聊和群组（不可用于频道、秘密聊天和机器人）。", "تعمل الرسائل المخفية في المحادثات الخاصة والمجموعات (وليس في القنوات أو السرية أو مع البوتات).")
     case .nobodyCanRead:
-        return isGroup ? alkuL("В этой группе нет других пользователей AlkuGram со скрытыми сообщениями. Их никто не смог бы прочитать.", "Nobody else in this group uses AlkuGram hidden messages, so nobody could read them.") : alkuL("Собеседник не пользуется AlkuGram (или у него старая версия либо скрытые сообщения выключены). Он увидел бы только текст-прикрытие.", "This person doesn't use AlkuGram (or has an old version, or hidden messages turned off). They would see only the cover text.")
+        return isGroup ? alkuL("В этой группе нет других пользователей AlkuGram со скрытыми сообщениями. Их никто не смог бы прочитать.", "Nobody else in this group uses AlkuGram hidden messages, so nobody could read them.", "本群组没有其他用户使用 AlkuGram 隐藏消息，因此无人能阅读它们。", "لا أحد آخر في هذه المجموعة يستخدم رسائل AlkuGram المخفية، فلا أحد كان ليقرأها.") : alkuL("Собеседник не пользуется AlkuGram (или у него старая версия либо скрытые сообщения выключены). Он увидел бы только текст-прикрытие.", "This person doesn't use AlkuGram (or has an old version, or hidden messages turned off). They would see only the cover text.", "对方未使用 AlkuGram（或版本过旧，或已关闭隐藏消息）。他们只能看到掩盖文字。", "هذا الشخص لا يستخدم AlkuGram (أو لديه إصدار قديم، أو الرسائل المخفية معطلة). سيرى نص التغطية فقط.")
     case .tooManyRecipients:
-        return alkuL("В группе слишком много устройств с AlkuGram (больше \(AlkuGramHidden.maxRecipients)) для одного скрытого сообщения.", "The group has too many AlkuGram devices (over \(AlkuGramHidden.maxRecipients)) for one hidden message.")
+        return alkuL("В группе слишком много устройств с AlkuGram (больше \(AlkuGramHidden.maxRecipients)) для одного скрытого сообщения.", "The group has too many AlkuGram devices (over \(AlkuGramHidden.maxRecipients)) for one hidden message.", "群组中 AlkuGram 设备过多（超过 \(AlkuGramHidden.maxRecipients)），无法发送一条隐藏消息。", "المجموعة فيها أجهزة AlkuGram كثيرة (أكثر من \(AlkuGramHidden.maxRecipients)) لرسالة مخفية واحدة.")
     }
 }
 
@@ -141,11 +141,11 @@ extension ChatControllerImpl {
         if AlkuGramHidden.shared.isHiddenMode(accountPeerId: accountPeerId, peerId: peerId) {
             AlkuGramHidden.shared.setHiddenMode(false, accountPeerId: accountPeerId, peerId: peerId)
             self.alkuGramHiddenModeUpdated()
-            self.present(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: alkuL("Скрытый режим выключен", "Hidden mode is off"), timeout: 2.0, customUndoText: nil), elevatedLayout: false, action: { _ in return false }), in: .current)
+            self.present(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: alkuL("Скрытый режим выключен", "Hidden mode is off", "隐藏模式已关闭", "الوضع المخفي مُوقَف"), timeout: 2.0, customUndoText: nil), elevatedLayout: false, action: { _ in return false }), in: .current)
             return
         }
         if !AlkuGramHidden.shared.isEnabled {
-            self.present(textAlertController(context: self.context, title: nil, text: alkuL("Скрытые сообщения выключены: Настройки ▸ AlkuGram ▸ Скрытые сообщения.", "Hidden messages are off: Settings ▸ AlkuGram ▸ Hidden Messages."), actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), in: .window(.root))
+            self.present(textAlertController(context: self.context, title: nil, text: alkuL("Скрытые сообщения выключены: Настройки ▸ AlkuGram ▸ Скрытые сообщения.", "Hidden messages are off: Settings ▸ AlkuGram ▸ Hidden Messages.", "隐藏消息已关闭：设置 ▸ AlkuGram ▸ 隐藏消息。", "الرسائل المخفية معطّلة: الإعدادات ▸ AlkuGram ▸ الرسائل المخفية."), actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), in: .window(.root))
             return
         }
         let isGroup = peerId.namespace != Namespaces.Peer.CloudUser
@@ -159,16 +159,16 @@ extension ChatControllerImpl {
             let readers = recipients.keys.keys.filter { $0 != accountPeerId.id._internalGetInt64Value() }.count
             let text: String
             if isGroup {
-                text = alkuL("Скрытый режим включён. Прочитать смогут \(readers) участн. с AlkuGram, остальные увидят «\(AlkuGramHidden.shared.coverWords(.neutral).prefix(3).joined(separator: "», «"))»…", "Hidden mode is on. \(readers) member(s) with AlkuGram can read; others see “\(AlkuGramHidden.shared.coverWords(.neutral).prefix(3).joined(separator: "”, “"))”…")
+                text = alkuL("Скрытый режим включён. Прочитать смогут \(readers) участн. с AlkuGram, остальные увидят «\(AlkuGramHidden.shared.coverWords(.neutral).prefix(3).joined(separator: "», «"))»…", "Hidden mode is on. \(readers) member(s) with AlkuGram can read; others see “\(AlkuGramHidden.shared.coverWords(.neutral).prefix(3).joined(separator: "”, “"))”…", "隐藏模式已开启。\(readers) 名装有 AlkuGram 的成员可读；其他人看到“\(AlkuGramHidden.shared.coverWords(.neutral).prefix(3).joined(separator: "”, “"))”…", "الوضع المخفي مفعّل. \(readers) عضوًا مع AlkuGram يمكنهم القراءة؛ الآخرون يرون «\(AlkuGramHidden.shared.coverWords(.neutral).prefix(3).joined(separator: "”, “"))»…")
             } else {
-                text = alkuL("Скрытый режим включён. Остальные увидят «\(AlkuGramHidden.shared.coverWords(.neutral).prefix(3).joined(separator: "», «"))»… Выключить: снова зажмите «Отправить».", "Hidden mode is on. Others see “\(AlkuGramHidden.shared.coverWords(.neutral).prefix(3).joined(separator: "”, “"))”… To turn it off, hold Send again.")
+                text = alkuL("Скрытый режим включён. Остальные увидят «\(AlkuGramHidden.shared.coverWords(.neutral).prefix(3).joined(separator: "», «"))»… Выключить: снова зажмите «Отправить».", "Hidden mode is on. Others see “\(AlkuGramHidden.shared.coverWords(.neutral).prefix(3).joined(separator: "”, “"))”… To turn it off, hold Send again.", "隐藏模式已开启。其他人看到“\(AlkuGramHidden.shared.coverWords(.neutral).prefix(3).joined(separator: "”, “"))”… 要关闭，再次按住发送。", "الوضع المخفي مفعّل. الآخرون يرون «\(AlkuGramHidden.shared.coverWords(.neutral).prefix(3).joined(separator: "”, “"))»… لإيقافه، اضغط مطولًا إرسال مجددًا.")
             }
-            self.present(UndoOverlayController(presentationData: presentationData, content: .info(title: alkuL("🤫 Скрытые сообщения", "🤫 Hidden Messages"), text: text, timeout: 4.0, customUndoText: nil), elevatedLayout: false, action: { _ in return false }), in: .current)
+            self.present(UndoOverlayController(presentationData: presentationData, content: .info(title: alkuL("🤫 Скрытые сообщения", "🤫 Hidden Messages", "🤫 隐藏消息", "🤫 رسائل مخفية"), text: text, timeout: 4.0, customUndoText: nil), elevatedLayout: false, action: { _ in return false }), in: .current)
         }, error: { [weak self] error in
             guard let self else {
                 return
             }
-            self.present(textAlertController(context: self.context, title: alkuL("Нельзя включить скрытый режим", "Can't Turn On Hidden Mode"), text: alkuGramHiddenErrorText(error, isGroup: isGroup), actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), in: .window(.root))
+            self.present(textAlertController(context: self.context, title: alkuL("Нельзя включить скрытый режим", "Can't Turn On Hidden Mode", "无法开启隐藏模式", "تعذّر تشغيل الوضع المخفي"), text: alkuGramHiddenErrorText(error, isGroup: isGroup), actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), in: .window(.root))
         })
     }
 
@@ -200,7 +200,7 @@ extension ChatControllerImpl {
             self.updateChatPresentationInterfaceState(animated: true, interactive: false, { state in
                 return state.updatedInterfaceState { $0.withUpdatedComposeInputState(ChatTextInputState(inputText: NSAttributedString(string: restored))) }
             })
-            self.present(textAlertController(context: context, title: alkuL("Скрытое сообщение не отправлено", "Hidden Message Not Sent"), text: errorText, actions: [TextAlertAction(type: .defaultAction, title: self.presentationData.strings.Common_OK, action: {})]), in: .window(.root))
+            self.present(textAlertController(context: context, title: alkuL("Скрытое сообщение не отправлено", "Hidden Message Not Sent", "隐藏消息未发送", "لم تُرسل الرسالة المخفية"), text: errorText, actions: [TextAlertAction(type: .defaultAction, title: self.presentationData.strings.Common_OK, action: {})]), in: .window(.root))
         }
         let seal: (AlkuGramHiddenRecipients) -> [EnqueueMessage]? = { recipients in
             let keys = recipients.allKeys
@@ -235,7 +235,7 @@ extension ChatControllerImpl {
                 }
                 let send: () -> Void = {
                     guard let sealed = seal(recipients) else {
-                        restore(alkuL("Слишком длинный текст для скрытого сообщения. Разбейте его на части.", "The text is too long for a hidden message. Split it into parts."))
+                        restore(alkuL("Слишком длинный текст для скрытого сообщения. Разбейте его на части.", "The text is too long for a hidden message. Split it into parts.", "隐藏消息文本过长。请分成多部分。", "النص طويل جدًا لرسالة مخفية. قسّمه إلى أجزاء."))
                         subscriber.putNext([])
                         subscriber.putCompletion()
                         return
@@ -256,14 +256,14 @@ extension ChatControllerImpl {
                         return
                     }
                     let names = peers.values.compactMap { $0?.compactDisplayTitle }.joined(separator: ", ")
-                    let text = alkuL("У \(names) появился новый ключ: новое устройство или переустановка AlkuGram. Если вы этого не ожидали, сверьте ключи в профиле (🤫 Сверить ключи).", "\(names) has a new key: a new device or a reinstalled AlkuGram. If you didn't expect this, compare keys in their profile (🤫 Verify Keys).")
-                    self.present(textAlertController(context: context, title: alkuL("Новый ключ", "New Key"), text: text, actions: [
+                    let text = alkuL("У \(names) появился новый ключ: новое устройство или переустановка AlkuGram. Если вы этого не ожидали, сверьте ключи в профиле (🤫 Сверить ключи).", "\(names) has a new key: a new device or a reinstalled AlkuGram. If you didn't expect this, compare keys in their profile (🤫 Verify Keys).", "\(names) 有了新的密钥：新设备或重新安装了 AlkuGram。若未预料到此情况，请在对方资料中比对密钥（🤫 验证密钥）。", "لدى \(names) مفتاح جديد: جهاز جديد أو AlkuGram أُعيد تثبيته. إن لم تتوقع ذلك، قارن المفاتيح في ملفه (🤫 التحقق من المفاتيح).")
+                    self.present(textAlertController(context: context, title: alkuL("Новый ключ", "New Key", "新密钥", "مفتاح جديد"), text: text, actions: [
                         TextAlertAction(type: .genericAction, title: self.presentationData.strings.Common_Cancel, action: {
-                            restore(alkuL("Отправка отменена.", "Sending cancelled."))
+                            restore(alkuL("Отправка отменена.", "Sending cancelled.", "发送已取消。", "تم إلغاء الإرسال."))
                             subscriber.putNext([])
                             subscriber.putCompletion()
                         }),
-                        TextAlertAction(type: .defaultAction, title: alkuL("Отправить", "Send"), action: {
+                        TextAlertAction(type: .defaultAction, title: alkuL("Отправить", "Send", "发送", "إرسال"), action: {
                             for userId in recipients.changedUserIds {
                                 AlkuGramHidden.shared.trust(userId: userId, keys: recipients.keys[userId] ?? [], accountPeerId: accountPeerId)
                             }

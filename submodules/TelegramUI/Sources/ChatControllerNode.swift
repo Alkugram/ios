@@ -5883,12 +5883,12 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
                     let presentationData = self.context.sharedContext.currentPresentationData.with { $0 }
                     let actionSheet = ActionSheetController(presentationData: presentationData)
                     actionSheet.setItemGroups([ActionSheetItemGroup(items: [
-                        ActionSheetTextItem(title: alkuL("Сообщение длиннее \(alkuGramLimit) символов (\(effectiveInputText.length)).", "The message is longer than \(alkuGramLimit) characters (\(effectiveInputText.length)).")),
-                        ActionSheetButtonItem(title: alkuL("Отправить файлом .txt", "Send as .txt File"), color: .accent, action: { [weak self, weak actionSheet] in
+                        ActionSheetTextItem(title: alkuL("Сообщение длиннее \(alkuGramLimit) символов (\(effectiveInputText.length)).", "The message is longer than \(alkuGramLimit) characters (\(effectiveInputText.length)).", "消息超过 \(alkuGramLimit) 个字符（\(effectiveInputText.length)）。", "الرسالة أطول من \(alkuGramLimit) حرفًا (\(effectiveInputText.length)).")),
+                        ActionSheetButtonItem(title: alkuL("Отправить файлом .txt", "Send as .txt File", "以 .txt 文件发送", "إرسال كملف .txt"), color: .accent, action: { [weak self, weak actionSheet] in
                             actionSheet?.dismissAnimated()
                             self?.sendCurrentMessage(silentPosting: silentPosting, scheduleTime: scheduleTime, repeatPeriod: repeatPeriod, postpone: postpone, messageEffect: messageEffect, sendWithoutFormatting: sendWithoutFormatting, alkuGramLongText: 1, completion: completion)
                         }),
-                        ActionSheetButtonItem(title: alkuL("Разбить на \(parts) сообщения", "Split into \(parts) Messages"), color: .accent, action: { [weak self, weak actionSheet] in
+                        ActionSheetButtonItem(title: alkuL("Разбить на \(parts) сообщения", "Split into \(parts) Messages", "拆成 \(parts) 条消息", "تقسيم إلى \(parts) رسائل"), color: .accent, action: { [weak self, weak actionSheet] in
                             actionSheet?.dismissAnimated()
                             self?.sendCurrentMessage(silentPosting: silentPosting, scheduleTime: scheduleTime, repeatPeriod: repeatPeriod, postpone: postpone, messageEffect: messageEffect, sendWithoutFormatting: sendWithoutFormatting, alkuGramLongText: 2, completion: completion)
                         })

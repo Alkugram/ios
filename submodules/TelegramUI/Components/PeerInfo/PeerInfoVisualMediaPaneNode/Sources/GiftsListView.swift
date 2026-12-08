@@ -607,7 +607,7 @@ final class GiftsListView: UIView {
                         break
                     }
                     if let alkuGramRental, alkuGramRental == .rented || alkuGramRental == .returned {
-                        ribbonText = alkuGramRental == .rented ? alkuL("аренда", "rented") : alkuL("аренда ↩", "rented ↩")
+                        ribbonText = alkuGramRental == .rented ? alkuL("аренда", "rented", "租用", "مؤجّر") : alkuL("аренда ↩", "rented ↩", "租用 ↩", "مؤجّر ↩")
                         ribbonFont = .larger
                         ribbonColor = .red
                     } else if let alkuGramSaleRibbon {

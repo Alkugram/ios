@@ -569,7 +569,7 @@ private final class BubbleSettingsToolbarNode: ASDisplayNode {
         let cornerRadiusItem = BubbleSettingsRadiusItem(theme: self.presentationData.theme, value: Int(self.presentationData.chatBubbleCorners.mainRadius), enabled: true, disableLeadingInset: true, displayIcons: false, disableDecorations: true, force: false, sectionId: 0, updated: { [weak self] value in
             self?.updateCornerRadius?(Int32(max(8, min(16, value))))
         })
-        let liquidGlassItem = ItemListSwitchItem(presentationData: ItemListPresentationData(self.presentationData), title: alkuL("Жидкое стекло", "Liquid Glass"), value: self.presentationThemeSettings.chatBubbleSettings.liquidGlass, disableLeadingInset: true, noCorners: true, sectionId: 0, style: .blocks, updated: { [weak self] value in
+        let liquidGlassItem = ItemListSwitchItem(presentationData: ItemListPresentationData(self.presentationData), title: alkuL("Жидкое стекло", "Liquid Glass", "液态玻璃", "زجاج سائل"), value: self.presentationThemeSettings.chatBubbleSettings.liquidGlass, disableLeadingInset: true, noCorners: true, sectionId: 0, style: .blocks, updated: { [weak self] value in
             self?.updateLiquidGlass?(value)
         })
         
@@ -597,7 +597,7 @@ private final class BubbleSettingsToolbarNode: ASDisplayNode {
             apply(ListViewItemApply())
         })
         
-        let opacityHeight = self.opacityItemNode.update(width: sectionWidth, title: alkuL("Прозрачность", "Transparency"), value: self.presentationThemeSettings.chatBubbleSettings.messageOpacity, textColor: self.presentationData.theme.list.itemPrimaryTextColor)
+        let opacityHeight = self.opacityItemNode.update(width: sectionWidth, title: alkuL("Прозрачность", "Transparency", "透明度", "الشفافية"), value: self.presentationThemeSettings.chatBubbleSettings.messageOpacity, textColor: self.presentationData.theme.list.itemPrimaryTextColor)
         transition.updateFrame(node: self.opacityItemNode, frame: CGRect(origin: CGPoint(x: 0.0, y: sectionHeight), size: CGSize(width: sectionWidth, height: opacityHeight)))
         sectionHeight += opacityHeight
         

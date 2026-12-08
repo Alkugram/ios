@@ -204,7 +204,7 @@ final class AlkuGramPluginMusic {
         case "player.add_tab", "player.remove_tab":
             let id = request["provider"] as? String
             guard AlkuGramPluginMusic.providersAllowed, let provider = self.providers.first(where: { $0.owner == owner && (id == nil || $0.id == id) }) else {
-                self.showToast(alkuL("Сервис не найден", "No such music service"))
+                self.showToast(alkuL("Сервис не найден", "No such music service", "无此音乐服务", "لا توجد خدمة موسيقى كهذه"))
                 return
             }
             if command == "player.add_tab" {
@@ -218,11 +218,11 @@ final class AlkuGramPluginMusic {
             if let provider {
                 self.openSearch(provider: provider, query: request["query"] as? String)
             } else {
-                self.showToast(alkuL("Сервис не найден", "No such music service"))
+                self.showToast(alkuL("Сервис не найден", "No such music service", "无此音乐服务", "لا توجد خدمة موسيقى كهذه"))
             }
         case "player.play":
             guard AlkuGramPluginMusic.providersAllowed else {
-                self.showToast(alkuL("В этой версии AlkuGram недоступно", "Not available in this AlkuGram version"))
+                self.showToast(alkuL("В этой версии AlkuGram недоступно", "Not available in this AlkuGram version", "此 AlkuGram 版本不可用", "غير متاح في إصدار AlkuGram هذا"))
                 return
             }
             let tracks = (request["tracks"] as? [[String: Any]] ?? []).compactMap { AlkuGramPluginTrack(raw: $0) }
@@ -300,11 +300,11 @@ final class AlkuGramPluginMusic {
         let token = AlkuGramTabBar.MusicService(key: provider.key, name: provider.name).token
         var items = AlkuGramTabBar.barItems(settings: AlkuGramSettingsStore.shared.current)
         if items.contains(token) {
-            self.showToast(alkuL("«\(provider.name)» уже на нижней панели", "\(provider.name) is already on the bottom bar"))
+            self.showToast(alkuL("«\(provider.name)» уже на нижней панели", "\(provider.name) is already on the bottom bar", "「\(provider.name)」已在底部栏", "«\(provider.name)» موجود بالفعل على الشريط السفلي"))
             return
         }
         if AlkuGramTabBar.optionalCount(items) >= AlkuGramTabBar.extraLimit {
-            self.showToast(alkuL("В панели уже 5 вкладок: уберите одну в «Нижней панели»", "The bar already has 5 tabs: remove one in Bottom Bar"))
+            self.showToast(alkuL("В панели уже 5 вкладок: уберите одну в «Нижней панели»", "The bar already has 5 tabs: remove one in Bottom Bar", "栏上已有 5 个标签页：请在「底部栏」中移除一个", "الشريط يحتوي بالفعل 5 علامات تبويب: أزل واحدة في الشريط السفلي"))
             return
         }
         if let settingsIndex = items.lastIndex(of: AlkuGramTabBar.settings), settingsIndex == items.count - 1 {
@@ -319,7 +319,7 @@ final class AlkuGramPluginMusic {
             settings.tabBarItems = normalized
             return settings
         }
-        self.showToast(alkuL("«\(provider.name)» добавлена на нижнюю панель", "\(provider.name) added to the bottom bar"))
+        self.showToast(alkuL("«\(provider.name)» добавлена на нижнюю панель", "\(provider.name) added to the bottom bar", "「\(provider.name)」已添加到底部栏", "تمت إضافة «\(provider.name)» إلى الشريط السفلي"))
     }
 
     private func removeTab(provider: Provider) {
@@ -562,7 +562,7 @@ final class AlkuGramPluginMusic {
             } else if let items = result as? [[String: Any]] {
                 completion(items.compactMap { AlkuGramPluginTrack(raw: $0) }, nil)
             } else {
-                completion(nil, alkuL("Плагин не ответил", "The plugin didn't answer"))
+                completion(nil, alkuL("Плагин не ответил", "The plugin didn't answer", "插件无响应", "لم ترد الإضافة"))
             }
         })
     }
@@ -696,13 +696,13 @@ final class AlkuGramPluginMusic {
             guard let self else {
                 return
             }
-            self.showToast(alkuL("Загружаю «\(track.title)»…", "Downloading “\(track.title)”…"))
+            self.showToast(alkuL("Загружаю «\(track.title)»…", "Downloading “\(track.title)”…", "正在下载「\(track.title)」…", "جارٍ تنزيل «\(track.title)»…"))
             self.resolve(owner: owner, providerId: providerId, track: track, completion: { [weak self] resolved in
                 guard let self else {
                     return
                 }
                 guard let resolved, resolved.url != nil else {
-                    self.showToast(alkuL("Нет ссылки на трек", "The track has no link"))
+                    self.showToast(alkuL("Нет ссылки на трек", "The track has no link", "该曲目没有链接", "المقطع ليس له رابط"))
                     completion(["error": "no url"])
                     return
                 }
@@ -711,12 +711,12 @@ final class AlkuGramPluginMusic {
                         return
                     }
                     guard let file else {
-                        self.showToast(alkuL("Не удалось скачать трек", "Couldn't download the track"))
+                        self.showToast(alkuL("Не удалось скачать трек", "Couldn't download the track", "无法下载曲目", "تعذّر تنزيل المقطع"))
                         completion(["error": "download failed"])
                         return
                     }
                     let _ = enqueueMessages(account: context.account, peerId: peerId, messages: [.message(text: "", attributes: [], inlineStickers: [:], mediaReference: .standalone(media: file), threadId: nil, replyToMessageId: nil, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: [])]).start()
-                    self.showToast(alkuL("Трек отправлен", "Track sent"))
+                    self.showToast(alkuL("Трек отправлен", "Track sent", "曲目已发送", "تم إرسال المقطع"))
                     completion(["ok": true, "chat_id": AlkuGramPluginMusic.dialogId(peerId)])
                 })
             })
@@ -733,7 +733,7 @@ final class AlkuGramPluginMusic {
             completion(["error": "no window"])
             return
         }
-        let controller = context.sharedContext.makePeerSelectionController(PeerSelectionControllerParams(context: context, filter: [.onlyWriteable, .excludeDisabled, .doNotSearchMessages], hasContactSelector: false, title: alkuL("Отправить трек", "Send track")))
+        let controller = context.sharedContext.makePeerSelectionController(PeerSelectionControllerParams(context: context, filter: [.onlyWriteable, .excludeDisabled, .doNotSearchMessages], hasContactSelector: false, title: alkuL("Отправить трек", "Send track", "发送曲目", "إرسال المقطع")))
         controller.peerSelected = { [weak controller] peer, _ in
             controller?.dismiss()
             deliver(peer.id)
@@ -978,7 +978,7 @@ struct AlkuGramPluginTrack {
         raw["id"] = id
         self.raw = raw
         self.id = id
-        self.title = title.isEmpty ? alkuL("Без названия", "Untitled") : title
+        self.title = title.isEmpty ? alkuL("Без названия", "Untitled", "无标题", "بلا عنوان") : title
         self.performer = (raw["performer"] as? String) ?? (raw["artist"] as? String) ?? ""
         self.duration = max(0, (raw["duration"] as? NSNumber)?.intValue ?? 0)
         self.artwork = (raw["artwork"] as? String).flatMap { $0.isEmpty ? nil : $0 }

@@ -1650,7 +1650,7 @@ extension ChatControllerImpl {
                             // AlkuGram: a pending forward stays; without sender names it goes out as a reply.
                             if strongSelf.presentationInterfaceState.interfaceState.forwardMessageIds != nil {
                                 let hideNames = strongSelf.presentationInterfaceState.interfaceState.forwardOptionsState?.hideNames == true
-                                let text = hideNames ? alkuL("Пересылка без автора уйдёт ответом на это сообщение", "The forward without sender names will be sent as a reply to this message") : alkuL("Чтобы переслать ответом, включите «Скрыть имя отправителя» в меню пересылки", "To forward as a reply, turn on “Hide Sender Name” in the forward menu")
+                                let text = hideNames ? alkuL("Пересылка без автора уйдёт ответом на это сообщение", "The forward without sender names will be sent as a reply to this message", "隐藏发送者的转发将以此消息为回复发送", "ستُرسل إعادة التوجيه دون أسماء المرسلين كرد على هذه الرسالة") : alkuL("Чтобы переслать ответом, включите «Скрыть имя отправителя» в меню пересылки", "To forward as a reply, turn on “Hide Sender Name” in the forward menu", "要以回复形式转发，请在转发菜单中开启「隐藏发送者名称」", "للإرسال كرد، فعّل «إخفاء اسم المرسل» في قائمة إعادة التوجيه")
                                 strongSelf.present(UndoOverlayController(presentationData: strongSelf.presentationData, content: .info(title: nil, text: text, timeout: nil, customUndoText: nil), elevatedLayout: false, action: { _ in return false }), in: .current)
                             }
                             strongSelf.updateItemNodesSearchTextHighlightStates()

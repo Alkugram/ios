@@ -1088,7 +1088,7 @@ extension PeerInfoScreenNode {
                     
                     // AlkuGram: the group's administrators and their rights, for every member.
                     if case .group = channel.info, !channel.flags.contains(.isMonoforum) {
-                        items.append(.action(ContextMenuActionItem(text: alkuL("Администраторы", "Administrators"), icon: { theme in
+                        items.append(.action(ContextMenuActionItem(text: alkuL("Администраторы", "Administrators", "管理员", "المسؤولون"), icon: { theme in
                             generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Groups"), color: theme.contextMenu.primaryColor)
                         }, action: { c, _ in
                             self?.alkuGramPresentGroupAdmins(contextController: c, channel: channel)
@@ -1306,15 +1306,15 @@ extension PeerInfoScreenNode {
                         })))
                         subItems.append(.separator)
                         let rules: [(AlkuGramChatRule, String)] = [
-                            (.locked, alkuL("Вход по Face ID", "Lock with Face ID")),
-                            (.hidden, alkuL("Скрыть из списка чатов", "Hide from Chat List")),
-                            (.noRead, alkuL("Не отмечать прочитанным", "Don't Mark as Read")),
-                            (.noTyping, alkuL("Не показывать «печатает…»", "Hide “typing…”"))
+                            (.locked, alkuL("Вход по Face ID", "Lock with Face ID", "使用 Face ID 锁定", "القفل باستخدام Face ID")),
+                            (.hidden, alkuL("Скрыть из списка чатов", "Hide from Chat List", "从聊天列表中隐藏", "إخفاء من قائمة الدردشات")),
+                            (.noRead, alkuL("Не отмечать прочитанным", "Don't Mark as Read", "不标记为已读", "عدم التعليم كمقروء")),
+                            (.noTyping, alkuL("Не показывать «печатает…»", "Hide “typing…”", "隐藏「正在输入…」", "إخفاء «يكتب…»"))
                         ]
                         for (rule, title) in rules {
                             let enabled = AlkuGramChatRules.shared.has(rule, rulesPeerId)
                             // State is spelled out under each item; the check mark is shown only for what's on.
-                            subItems.append(.action(ContextMenuActionItem(text: title, textLayout: .secondLineWithValue(enabled ? alkuL("Включено — нажмите, чтобы выключить", "On — tap to turn off") : alkuL("Выключено", "Off")), icon: { theme in
+                            subItems.append(.action(ContextMenuActionItem(text: title, textLayout: .secondLineWithValue(enabled ? alkuL("Включено — нажмите, чтобы выключить", "On — tap to turn off", "已开启 — 点按关闭", "مفعّل — اضغط لإيقاف التشغيل") : alkuL("Выключено", "Off", "关闭", "إيقاف")), icon: { theme in
                                 if enabled {
                                     return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Check"), color: theme.contextMenu.primaryColor)
                                 }
@@ -1330,7 +1330,7 @@ extension PeerInfoScreenNode {
                                 }
                                 // Removing a lock or showing a hidden chat needs the owner.
                                 if enabled && (rule == .locked || rule == .hidden) {
-                                    alkuGramAuthenticate(reason: alkuL("Изменить защиту чата", "Change chat protection"), completion: { success in
+                                    alkuGramAuthenticate(reason: alkuL("Изменить защиту чата", "Change chat protection", "更改聊天保护", "تغيير حماية المحادثة"), completion: { success in
                                         if success {
                                             apply()
                                         }
@@ -1341,7 +1341,7 @@ extension PeerInfoScreenNode {
                             })))
                         }
                         if rulesPeerId.namespace == Namespaces.Peer.CloudUser && rulesPeerId != strongSelf.context.account.peerId {
-                            subItems.append(.action(ContextMenuActionItem(text: alkuL("Сверить ключи", "Verify Keys"), textLayout: .secondLineWithValue(alkuL("Скрытые сообщения", "Hidden messages")), icon: { theme in
+                            subItems.append(.action(ContextMenuActionItem(text: alkuL("Сверить ключи", "Verify Keys", "验证密钥", "التحقق من المفاتيح"), textLayout: .secondLineWithValue(alkuL("Скрытые сообщения", "Hidden messages", "隐藏的消息", "الرسائل المخفية")), icon: { theme in
                                 generateTintedImage(image: UIImage(systemName: "eye.slash", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18.0, weight: .regular)), color: theme.contextMenu.primaryColor)
                             }, action: { [weak self] _, f in
                                 f(.dismissWithoutContent)
@@ -1349,7 +1349,7 @@ extension PeerInfoScreenNode {
                             })))
                         }
                         subItems.append(.separator)
-                        subItems.append(.action(ContextMenuActionItem(text: alkuL("Экспорт чата", "Export Chat"), textLayout: .secondLineWithValue(alkuL("HTML-страница с фоном", "HTML page with a background")), icon: { theme in
+                        subItems.append(.action(ContextMenuActionItem(text: alkuL("Экспорт чата", "Export Chat", "导出聊天", "تصدير المحادثة"), textLayout: .secondLineWithValue(alkuL("HTML-страница с фоном", "HTML page with a background", "带背景的 HTML 页面", "صفحة HTML بخلفية")), icon: { theme in
                             generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Share"), color: theme.contextMenu.primaryColor)
                         }, action: { [weak self] _, f in
                             f(.dismissWithoutContent)
@@ -1364,13 +1364,13 @@ extension PeerInfoScreenNode {
                     if !items.isEmpty {
                         items.append(.separator)
                     }
-                    items.append(.action(ContextMenuActionItem(text: alkuL("Заблокировать всех участников", "Block All Members"), textColor: .destructive, icon: { theme in
+                    items.append(.action(ContextMenuActionItem(text: alkuL("Заблокировать всех участников", "Block All Members", "封禁全部成员", "حظر جميع الأعضاء"), textColor: .destructive, icon: { theme in
                         generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Restrict"), color: theme.contextMenu.destructiveColor)
                     }, action: { [weak self] _, f in
                         f(.dismissWithoutContent)
                         self?.alkuGramMassBlock(block: true)
                     })))
-                    items.append(.action(ContextMenuActionItem(text: alkuL("Разблокировать всех участников", "Unblock All Members"), icon: { theme in
+                    items.append(.action(ContextMenuActionItem(text: alkuL("Разблокировать всех участников", "Unblock All Members", "解除封禁全部成员", "إلغاء حظر جميع الأعضاء"), icon: { theme in
                         generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/User"), color: theme.contextMenu.primaryColor)
                     }, action: { [weak self] _, f in
                         f(.dismissWithoutContent)

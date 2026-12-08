@@ -1378,7 +1378,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
             })))
         }
         if let file = message.media.first(where: { $0 is TelegramMediaFile }) as? TelegramMediaFile, let fileName = file.fileName, (fileName.lowercased().hasSuffix(".js") || fileName.lowercased().hasSuffix(".plugin")), (file.size ?? 0) < 1024 * 1024 {
-            actions.append(.action(ContextMenuActionItem(text: alkuL("Установить плагин", "Install Plugin"), icon: { theme in
+            actions.append(.action(ContextMenuActionItem(text: alkuL("Установить плагин", "Install Plugin", "安装插件", "تثبيت الإضافة"), icon: { theme in
                 return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Download"), color: theme.actionSheet.primaryTextColor)
             }, action: { _, f in
                 f(.default)
@@ -1393,16 +1393,16 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                         controllerInteraction.presentControllerInCurrent(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: text, timeout: nil, customUndoText: nil), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), nil)
                     }
                     guard let source = try? String(contentsOfFile: data.path, encoding: .utf8) else {
-                        showResult(alkuL("Это не плагин: нет строки «// @name …» или __name__ и BasePlugin", "Not a plugin: no “// @name …” line or __name__ and BasePlugin"))
+                        showResult(alkuL("Это не плагин: нет строки «// @name …» или __name__ и BasePlugin", "Not a plugin: no “// @name …” line or __name__ and BasePlugin", "不是插件：没有「// @name …」行或 __name__ 与 BasePlugin", "ليس مكوّنًا إضافيًا: لا سطر «// @name …» ولا __name__ وBasePlugin"))
                         return
                     }
                     alkuGramInstallPluginChecked(context: context, source: source, present: { alert in
                         controllerInteraction.presentController(alert, nil)
                     }, completion: { info, notPlugin in
                         if let info {
-                            showResult(alkuL("Плагин «\(info.name)» установлен и включён", "Plugin “\(info.name)” installed and enabled"))
+                            showResult(alkuL("Плагин «\(info.name)» установлен и включён", "Plugin “\(info.name)” installed and enabled", "插件「\(info.name)」已安装并启用", "تم تثبيت المكوّن الإضافي «\(info.name)» وتفعيله"))
                         } else if notPlugin {
-                            showResult(alkuL("Это не плагин: нет строки «// @name …» или __name__ и BasePlugin", "Not a plugin: no “// @name …” line or __name__ and BasePlugin"))
+                            showResult(alkuL("Это не плагин: нет строки «// @name …» или __name__ и BasePlugin", "Not a plugin: no “// @name …” line or __name__ and BasePlugin", "不是插件：没有「// @name …」行或 __name__ 与 BasePlugin", "ليس مكوّنًا إضافيًا: لا سطر «// @name …» ولا __name__ وBasePlugin"))
                         }
                     })
                 })
@@ -2228,7 +2228,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                 if alkuGramIsGroup, let author = message.author, Namespaces.Message.allNonRegular.contains(message.id.namespace) == false {
                     let chatPeerId = message.id.peerId
                     let threadId = chatPresentationInterfaceState.chatLocation.threadId
-                    actions.append(.action(ContextMenuActionItem(text: alkuL("Выбрать от автора", "Select from Author"), icon: { theme in
+                    actions.append(.action(ContextMenuActionItem(text: alkuL("Выбрать от автора", "Select from Author", "从作者选择", "الاختيار من المؤلف"), icon: { theme in
                         return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/SelectAll"), color: theme.actionSheet.primaryTextColor)
                     }, action: { _, f in
                         interfaceInteraction.beginMessageSelection([message.id], { transition in

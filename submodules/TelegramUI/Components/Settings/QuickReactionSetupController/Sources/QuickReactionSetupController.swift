@@ -15,7 +15,7 @@ import EmojiStatusSelectionComponent
 import EntityKeyboard
 
 private func alkuGramTripleReactionTitle(_ index: Int) -> String {
-    return alkuL("Реакция \(index + 1)", "Reaction \(index + 1)")
+    return alkuL("Реакция \(index + 1)", "Reaction \(index + 1)", "反应 \(index + 1)", "تفاعل \(index + 1)")
 }
 
 private final class QuickReactionSetupControllerArguments {
@@ -221,9 +221,9 @@ private enum QuickReactionSetupControllerEntry: ItemListNodeEntry {
         case let .quickReactionDescription(text):
             return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
         case .tripleHeader:
-            return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("ТРОЙНОЕ НАЖАТИЕ", "TRIPLE TAP"), sectionId: self.section)
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("ТРОЙНОЕ НАЖАТИЕ", "TRIPLE TAP", "三击", "النقر ثلاث مرات"), sectionId: self.section)
         case let .tripleToggle(value):
-            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Три реакции тройным нажатием", "Three Reactions on Triple Tap"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Три реакции тройным нажатием", "Three Reactions on Triple Tap", "三击发送三种反应", "ثلاث تفاعلات بالنقر ثلاث مرات"), value: value, sectionId: self.section, style: .blocks, updated: { value in
                 AlkuGramSettingsStore.shared.update { settings in
                     var settings = settings
                     settings.tripleTapEnabled = value
@@ -235,7 +235,7 @@ private enum QuickReactionSetupControllerEntry: ItemListNodeEntry {
                 arguments.openTripleReaction(index)
             })
         case .tripleDescription:
-            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Быстро нажмите на сообщение три раза, чтобы поставить все три реакции сразу. Несколько реакций на одно сообщение доступны с Telegram Premium.", "Quickly tap a message three times to add all three reactions at once. Several reactions on one message require Telegram Premium.")), sectionId: self.section)
+            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Быстро нажмите на сообщение три раза, чтобы поставить все три реакции сразу. Несколько реакций на одно сообщение доступны с Telegram Premium.", "Quickly tap a message three times to add all three reactions at once. Several reactions on one message require Telegram Premium.", "快速点按消息三次可一次添加全部三种反应。一条消息多个反应需要 Telegram Premium。", "انقر الرسالة ثلاث مرات بسرعة لإضافة الثلاث تفاعلات دفعة واحدة. عدة تفاعلات على رسالة واحدة تتطلب Telegram Premium.")), sectionId: self.section)
         }
     }
 }

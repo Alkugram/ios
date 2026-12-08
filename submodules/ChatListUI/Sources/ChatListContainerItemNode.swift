@@ -296,7 +296,7 @@ final class ChatListContainerItemNode: ASDisplayNode {
             cover.frame = self.bounds
             let button = UIButton(type: .system)
             button.setImage(UIImage(systemName: "lock.fill"), for: .normal)
-            button.setTitle("  " + alkuL("Папка защищена — открыть", "Locked folder — unlock"), for: .normal)
+            button.setTitle("  " + alkuL("Папка защищена — открыть", "Locked folder — unlock", "文件夹已锁定 — 解锁", "مجلد مقفول — افتح القفل"), for: .normal)
             button.tintColor = self.presentationData.theme.list.itemAccentColor
             button.frame = CGRect(x: 0.0, y: 0.0, width: 320.0, height: 50.0)
             button.autoresizingMask = [.flexibleLeftMargin, .flexibleRightMargin, .flexibleTopMargin, .flexibleBottomMargin]
@@ -319,7 +319,7 @@ final class ChatListContainerItemNode: ASDisplayNode {
         guard let folderId = self.alkuGramFolderId else {
             return
         }
-        alkuGramAuthenticate(reason: alkuL("Открыть защищённую папку", "Open a locked folder"), completion: { [weak self] success in
+        alkuGramAuthenticate(reason: alkuL("Открыть защищённую папку", "Open a locked folder", "打开受保护的文件夹", "فتح مجلد مقفول"), completion: { [weak self] success in
             guard success else {
                 return
             }

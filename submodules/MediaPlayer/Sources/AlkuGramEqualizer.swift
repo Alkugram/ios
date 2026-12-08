@@ -15,21 +15,23 @@ public final class AlkuGramEqualizer {
         public let id: String
         public let titleRu: String
         public let titleEn: String
+        public let titleZh: String
+        public let titleAr: String
         public let gains: [Float]
     }
 
     public static let presets: [Preset] = [
-        Preset(id: "flat", titleRu: "Ровный", titleEn: "Flat", gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
-        Preset(id: "bass", titleRu: "Бас", titleEn: "Bass Boost", gains: [7, 6, 5, 3, 1, 0, 0, 0, 0, 0]),
-        Preset(id: "superbass", titleRu: "Супербас", titleEn: "Super Bass", gains: [10, 9, 7, 4, 1, 0, -1, -1, 0, 0]),
-        Preset(id: "rock", titleRu: "Рок", titleEn: "Rock", gains: [5, 4, 3, 1, -1, -1, 1, 3, 4, 5]),
-        Preset(id: "pop", titleRu: "Поп", titleEn: "Pop", gains: [-1, 0, 2, 4, 5, 4, 2, 0, -1, -1]),
-        Preset(id: "electronic", titleRu: "Электроника", titleEn: "Electronic", gains: [6, 5, 2, 0, -2, 1, 1, 2, 5, 6]),
-        Preset(id: "hiphop", titleRu: "Хип-хоп", titleEn: "Hip-Hop", gains: [6, 5, 2, 3, -1, -1, 1, -1, 2, 3]),
-        Preset(id: "vocal", titleRu: "Вокал", titleEn: "Vocal", gains: [-2, -3, -2, 1, 4, 5, 4, 2, 0, -1]),
-        Preset(id: "treble", titleRu: "Высокие", titleEn: "Treble Boost", gains: [0, 0, 0, 0, 0, 1, 3, 5, 6, 7]),
-        Preset(id: "acoustic", titleRu: "Акустика", titleEn: "Acoustic", gains: [4, 4, 3, 1, 2, 2, 3, 3, 3, 2]),
-        Preset(id: "loudness", titleRu: "Громкость", titleEn: "Loudness", gains: [6, 4, 0, 0, -2, 0, -1, -4, 5, 1])
+        Preset(id: "flat", titleRu: "Ровный", titleEn: "Flat", titleZh: "平坦", titleAr: "مستوٍ", gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+        Preset(id: "bass", titleRu: "Бас", titleEn: "Bass Boost", titleZh: "低音增强", titleAr: "تعزيز الباس", gains: [7, 6, 5, 3, 1, 0, 0, 0, 0, 0]),
+        Preset(id: "superbass", titleRu: "Супербас", titleEn: "Super Bass", titleZh: "超重低音", titleAr: "باس فائق", gains: [10, 9, 7, 4, 1, 0, -1, -1, 0, 0]),
+        Preset(id: "rock", titleRu: "Рок", titleEn: "Rock", titleZh: "摇滚", titleAr: "روك", gains: [5, 4, 3, 1, -1, -1, 1, 3, 4, 5]),
+        Preset(id: "pop", titleRu: "Поп", titleEn: "Pop", titleZh: "流行", titleAr: "بوب", gains: [-1, 0, 2, 4, 5, 4, 2, 0, -1, -1]),
+        Preset(id: "electronic", titleRu: "Электроника", titleEn: "Electronic", titleZh: "电子", titleAr: "إلكتروني", gains: [6, 5, 2, 0, -2, 1, 1, 2, 5, 6]),
+        Preset(id: "hiphop", titleRu: "Хип-хоп", titleEn: "Hip-Hop", titleZh: "嘻哈", titleAr: "هيب هوب", gains: [6, 5, 2, 3, -1, -1, 1, -1, 2, 3]),
+        Preset(id: "vocal", titleRu: "Вокал", titleEn: "Vocal", titleZh: "人声", titleAr: "صوت", gains: [-2, -3, -2, 1, 4, 5, 4, 2, 0, -1]),
+        Preset(id: "treble", titleRu: "Высокие", titleEn: "Treble Boost", titleZh: "高音增强", titleAr: "تعزيز الحدة", gains: [0, 0, 0, 0, 0, 1, 3, 5, 6, 7]),
+        Preset(id: "acoustic", titleRu: "Акустика", titleEn: "Acoustic", titleZh: "原声", titleAr: "صوتي", gains: [4, 4, 3, 1, 2, 2, 3, 3, 3, 2]),
+        Preset(id: "loudness", titleRu: "Громкость", titleEn: "Loudness", titleZh: "响度", titleAr: "جهارة", gains: [6, 4, 0, 0, -2, 0, -1, -4, 5, 1])
     ]
     public static let customPresetId = "custom"
 

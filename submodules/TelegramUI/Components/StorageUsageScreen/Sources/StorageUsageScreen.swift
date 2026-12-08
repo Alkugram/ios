@@ -370,19 +370,19 @@ final class StorageUsageScreenComponent: Component {
             case .stories:
                 return strings.StorageManagement_SectionStories
             case .voiceMessages:
-                return alkuL("Голосовые и кружки", "Voice and Video Messages")
+                return alkuL("Голосовые и кружки", "Voice and Video Messages", "语音和视频消息", "الرسائل الصوتية والفيديو")
             case .animationCache:
-                return alkuL("Кадры стикеров и эмодзи", "Sticker and Emoji Frames")
+                return alkuL("Кадры стикеров и эмодзи", "Sticker and Emoji Frames", "贴纸与表情帧", "إطارات الملصقات والرموز التعبيرية")
             case .previewCache:
-                return alkuL("Превью и кадры видео", "Video Previews and Frames")
+                return alkuL("Превью и кадры видео", "Video Previews and Frames", "视频预览与帧", "معاينات الفيديو والإطارات")
             case .messageDatabase:
-                return alkuL("Сообщения", "Messages")
+                return alkuL("Сообщения", "Messages", "消息", "الرسائل")
             case .chatDatabase:
-                return alkuL("Чаты", "Chats")
+                return alkuL("Чаты", "Chats", "聊天", "الدردشات")
             case .logs:
-                return alkuL("Логи и временные файлы", "Logs and Temporary Files")
+                return alkuL("Логи и временные файлы", "Logs and Temporary Files", "日志与临时文件", "السجلات والملفات المؤقتة")
             case .oneTimeMedia:
-                return alkuL("Одноразовые фото и видео", "One-Time Photos and Videos")
+                return alkuL("Одноразовые фото и видео", "One-Time Photos and Videos", "阅后即焚的照片和视频", "صور وفيديو لمرة واحدة")
             }
         }
         

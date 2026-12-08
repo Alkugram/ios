@@ -12,7 +12,7 @@ import AccountContext
 /// AlkuGram: chats removed from the chat list. Opened by a long press on the AlkuGram logo or from
 /// AlkuGram settings, always behind Face ID / the passcode.
 public func alkuGramOpenHiddenChats(context: AccountContext, navigationController: NavigationController?) {
-    alkuGramAuthenticate(reason: alkuL("Открыть скрытые чаты", "Open hidden chats"), completion: { [weak navigationController] success in
+    alkuGramAuthenticate(reason: alkuL("Открыть скрытые чаты", "Open hidden chats", "打开隐藏聊天", "فتح المحادثات المخفية"), completion: { [weak navigationController] success in
         guard success else {
             return
         }
@@ -111,8 +111,8 @@ func alkuGramHiddenChatsController(context: AccountContext) -> ViewController {
             let locked = AlkuGramChatRules.shared.has(.locked, peer.id)
             entries.append(.peer(Int32(index), peer, locked ? "🔒" : ""))
         }
-        entries.append(.footer(peers.isEmpty ? alkuL("Скрытых чатов нет. Скрыть чат: профиль ▸ ⋯ ▸ AlkuGram ▸ «Скрыть чат».", "No hidden chats. To hide one: profile ▸ ⋯ ▸ AlkuGram ▸ “Hide Chat”.") : alkuL("Нажмите на чат, чтобы открыть его или вернуть в общий список. Сюда же можно попасть долгим нажатием на логотип AlkuGram в списке чатов.", "Tap a chat to open it or bring it back to the list. You can also get here by long-pressing the AlkuGram logo in the chat list.")))
-        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(alkuL("Скрытые чаты", "Hidden Chats")), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: true)
+        entries.append(.footer(peers.isEmpty ? alkuL("Скрытых чатов нет. Скрыть чат: профиль ▸ ⋯ ▸ AlkuGram ▸ «Скрыть чат».", "No hidden chats. To hide one: profile ▸ ⋯ ▸ AlkuGram ▸ “Hide Chat”.", "没有隐藏的聊天。要隐藏聊天：资料 ▸ ⋯ ▸ AlkuGram ▸「隐藏聊天」。", "لا محادثات مخفية. لإخفاء واحدة: الملف الشخصي ▸ ⋯ ▸ AlkuGram ▸ «إخفاء المحادثة».") : alkuL("Нажмите на чат, чтобы открыть его или вернуть в общий список. Сюда же можно попасть долгим нажатием на логотип AlkuGram в списке чатов.", "Tap a chat to open it or bring it back to the list. You can also get here by long-pressing the AlkuGram logo in the chat list.", "点按聊天以打开或将其移回列表。也可在聊天列表中长按 AlkuGram 标志进入此处。", "انقر محادثة لفتحها أو إعادتها إلى القائمة. يمكنك أيضًا الوصول هنا بالضغط مطولًا على شعار AlkuGram في قائمة المحادثات.")))
+        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(alkuL("Скрытые чаты", "Hidden Chats", "隐藏聊天", "محادثات مخفية")), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: true)
         let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: entries, style: .blocks)
         return (controllerState, (listState, arguments))
     }
@@ -122,7 +122,7 @@ func alkuGramHiddenChatsController(context: AccountContext) -> ViewController {
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
         let actionSheet = ActionSheetController(presentationData: presentationData)
         actionSheet.setItemGroups([ActionSheetItemGroup(items: [
-            ActionSheetButtonItem(title: alkuL("Открыть чат", "Open Chat"), color: .accent, action: { [weak actionSheet, weak controller] in
+            ActionSheetButtonItem(title: alkuL("Открыть чат", "Open Chat", "打开聊天", "فتح المحادثة"), color: .accent, action: { [weak actionSheet, weak controller] in
                 actionSheet?.dismissAnimated()
                 guard let navigationController = controller?.navigationController as? NavigationController else {
                     return
@@ -131,7 +131,7 @@ func alkuGramHiddenChatsController(context: AccountContext) -> ViewController {
                 AlkuGramChatRules.shared.markUnlocked(peer.id)
                 context.sharedContext.navigateToChatController(NavigateToChatControllerParams(navigationController: navigationController, context: context, chatLocation: .peer(peer), keepStack: .always))
             }),
-            ActionSheetButtonItem(title: alkuL("Вернуть в список чатов", "Show in Chat List"), color: .accent, action: { [weak actionSheet] in
+            ActionSheetButtonItem(title: alkuL("Вернуть в список чатов", "Show in Chat List", "显示在聊天列表", "إظهار في قائمة المحادثات"), color: .accent, action: { [weak actionSheet] in
                 actionSheet?.dismissAnimated()
                 AlkuGramChatRules.shared.set(.hidden, false, peerId: peer.id)
             })

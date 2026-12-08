@@ -1321,7 +1321,7 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
             in: controller,
             sourceRect: sourceRect,
             arrow: arrow,
-            text: alkuL("Нажмите на **обложку** — откроется полноэкранный плеер", "Tap the **cover** to open the full-screen player")
+            text: alkuL("Нажмите на **обложку** — откроется полноэкранный плеер", "Tap the **cover** to open the full-screen player", "点按**封面**以打开全屏播放器", "اضغط على **الغلاف** لفتح المشغّل بملء الشاشة")
         )
     }
 
@@ -1636,25 +1636,25 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
 
         var items: [ContextMenuItem] = []
         if !isPlaying {
-            items.append(.action(ContextMenuActionItem(text: alkuL("Играть сейчас", "Play Now"), icon: icon("Chat/Context Menu/Play"), action: { [weak self] _, f in
+            items.append(.action(ContextMenuActionItem(text: alkuL("Играть сейчас", "Play Now", "立即播放", "تشغيل الآن"), icon: icon("Chat/Context Menu/Play"), action: { [weak self] _, f in
                 f(.default)
                 AlkuGramPlayNext.shared.remove(fileId: fileId)
                 let _ = self?.alkuGramOpenMessage?(track.messageId)
             })))
             if isQueued {
-                items.append(.action(ContextMenuActionItem(text: alkuL("Не играть следующим", "Don't Play Next"), icon: icon("Chat/Context Menu/Remove"), action: { _, f in
+                items.append(.action(ContextMenuActionItem(text: alkuL("Не играть следующим", "Don't Play Next", "不播放下一首", "عدم تشغيل التالي"), icon: icon("Chat/Context Menu/Remove"), action: { _, f in
                     f(.default)
                     AlkuGramPlayNext.shared.remove(fileId: fileId)
                 })))
             } else if let play = self.alkuGramPlayClosure(track.messageId) {
-                items.append(.action(ContextMenuActionItem(text: alkuL("Играть следующим", "Play Next"), icon: icon("Chat/Context Menu/AlignTop"), action: { [weak self] _, f in
+                items.append(.action(ContextMenuActionItem(text: alkuL("Играть следующим", "Play Next", "播放下一个", "التشغيل التالي"), icon: icon("Chat/Context Menu/AlignTop"), action: { [weak self] _, f in
                     f(.default)
                     AlkuGramPlayNext.shared.enqueue(fileId: fileId, open: play)
-                    self?.alkuGramShowToast(alkuL("Сыграет следующим", "Will play next"))
+                    self?.alkuGramShowToast(alkuL("Сыграет следующим", "Will play next", "将播放下一个", "سيُشغَّل التالي"))
                 })))
             }
         }
-        items.append(.action(ContextMenuActionItem(text: isSaved ? alkuL("Показывать первым в профиле", "Show First in Profile") : alkuL("Показывать в профиле", "Show in Profile"), icon: icon(isSaved ? "Chat/Context Menu/MoveUp" : "Chat/Context Menu/AddMusic"), action: { [weak self] _, f in
+        items.append(.action(ContextMenuActionItem(text: isSaved ? alkuL("Показывать первым в профиле", "Show First in Profile", "在资料中优先显示", "إظهار أولًا في الملف الشخصي") : alkuL("Показывать в профиле", "Show in Profile", "在资料中显示", "إظهار في الملف الشخصي"), icon: icon(isSaved ? "Chat/Context Menu/MoveUp" : "Chat/Context Menu/AddMusic"), action: { [weak self] _, f in
             f(.default)
             guard let self else {
                 return
@@ -1662,10 +1662,10 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
             // Saving puts the track at the top of the profile's music, which is the one the profile shows; for a
             // track already there it moves it up.
             let _ = self.context.engine.peers.addSavedMusic(file: fileReference).start()
-            self.alkuGramShowToast(alkuL("Трек показывается в профиле", "The track is shown in your profile"))
+            self.alkuGramShowToast(alkuL("Трек показывается в профиле", "The track is shown in your profile", "曲目会显示在你的资料中", "يُعرض المقطع في ملفك الشخصي"))
         })))
         if track.messageId.namespace == Namespaces.Message.Cloud {
-            items.append(.action(ContextMenuActionItem(text: alkuL("Показать в чате", "Show in Chat"), icon: icon("Chat/Context Menu/GoToMessage"), action: { [weak self] _, f in
+            items.append(.action(ContextMenuActionItem(text: alkuL("Показать в чате", "Show in Chat", "在聊天中显示", "العرض في المحادثة"), icon: icon("Chat/Context Menu/GoToMessage"), action: { [weak self] _, f in
                 f(.dismissWithoutContent)
                 guard let self else {
                     return
@@ -1676,13 +1676,13 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
         }
         if isSaved {
             items.append(.separator)
-            items.append(.action(ContextMenuActionItem(text: alkuL("Убрать из профиля", "Remove from Profile"), textColor: .destructive, icon: icon("Chat/Context Menu/Delete", destructive: true), action: { [weak self] _, f in
+            items.append(.action(ContextMenuActionItem(text: alkuL("Убрать из профиля", "Remove from Profile", "从个人资料移除", "إزالة من الملف الشخصي"), textColor: .destructive, icon: icon("Chat/Context Menu/Delete", destructive: true), action: { [weak self] _, f in
                 f(.default)
                 guard let self else {
                     return
                 }
                 let _ = self.context.engine.peers.removeSavedMusic(file: fileReference).start()
-                self.alkuGramShowToast(alkuL("Трек убран из профиля", "The track was removed from your profile"))
+                self.alkuGramShowToast(alkuL("Трек убран из профиля", "The track was removed from your profile", "曲目已从你的资料中移除", "تمت إزالة المقطع من ملفك الشخصي"))
             })))
         }
 
@@ -1878,22 +1878,22 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
         let pause: () -> Void = {
             mediaManager.playlistControl(.playback(.pause), type: type)
         }
-        var items: [ActionSheetItem] = [ActionSheetTextItem(title: alkuL("Остановить музыку через", "Stop music in"))]
+        var items: [ActionSheetItem] = [ActionSheetTextItem(title: alkuL("Остановить музыку через", "Stop music in", "在此停止音乐", "إيقاف الموسيقى في"))]
         for minutes in [15, 30, 45, 60, 90] {
-            items.append(ActionSheetButtonItem(title: alkuL("\(minutes) мин", "\(minutes) min"), color: .accent, action: { [weak actionSheet] in
+            items.append(ActionSheetButtonItem(title: alkuL("\(minutes) мин", "\(minutes) min", "\(minutes) 分钟", "\(minutes) د"), color: .accent, action: { [weak actionSheet] in
                 actionSheet?.dismissAnimated()
                 AlkuGramSleepTimer.shared.start(after: Double(minutes) * 60.0, endOfTrack: false, pause: pause)
             }))
         }
         let remaining = self.controlsNode.currentDuration - self.controlsNode.currentPosition
         if remaining > 1.0 {
-            items.append(ActionSheetButtonItem(title: alkuL("В конце трека", "At the end of the track"), color: .accent, action: { [weak actionSheet] in
+            items.append(ActionSheetButtonItem(title: alkuL("В конце трека", "At the end of the track", "曲目结束时", "في نهاية المقطع"), color: .accent, action: { [weak actionSheet] in
                 actionSheet?.dismissAnimated()
                 AlkuGramSleepTimer.shared.start(after: remaining, endOfTrack: true, pause: pause)
             }))
         }
         if AlkuGramSleepTimer.shared.isActive {
-            items.append(ActionSheetButtonItem(title: alkuL("Выключить таймер", "Turn off timer"), color: .destructive, action: { [weak actionSheet] in
+            items.append(ActionSheetButtonItem(title: alkuL("Выключить таймер", "Turn off timer", "关闭定时器", "إيقاف المؤقت"), color: .destructive, action: { [weak actionSheet] in
                 actionSheet?.dismissAnimated()
                 AlkuGramSleepTimer.shared.cancel()
             }))

@@ -121,7 +121,7 @@ public func chatListItemStrings(strings: PresentationStrings, nameDisplayOrder: 
                 // for, the cover without its invisible tail for any other.
                 if AlkuGramHidden.containsPayload(messageText) {
                     if let revealed = AlkuGramHidden.shared.reveal(text: messageText, accountPeerId: accountPeerId) {
-                        messageText = AlkuGramHidden.shared.revealOnHold ? alkuL("🤫 Скрытое сообщение", "🤫 Hidden message") : "🤫 " + revealed.hidden
+                        messageText = AlkuGramHidden.shared.revealOnHold ? alkuL("🤫 Скрытое сообщение", "🤫 Hidden message", "🤫 隐藏消息", "🤫 رسالة مخفية") : "🤫 " + revealed.hidden
                         messageEntities = []
                     } else {
                         messageText = AlkuGramHidden.coverOnly(messageText)

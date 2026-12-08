@@ -1310,7 +1310,7 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
             // a chat from here, or (with "save restricted content" on) the photo/video itself with the link as caption.
             var alkuGramItems: [ActionSheetItem] = []
             if focusedItem.storyItem.isPublic {
-                alkuGramItems.append(ActionSheetButtonItem(title: alkuL("Отправить ссылку в чат", "Send Link to a Chat"), color: .accent, action: { [weak self, weak view, weak actionSheet] in
+                alkuGramItems.append(ActionSheetButtonItem(title: alkuL("Отправить ссылку в чат", "Send Link to a Chat", "将链接发送到聊天", "إرسال الرابط إلى دردشة"), color: .accent, action: { [weak self, weak view, weak actionSheet] in
                     actionSheet?.dismissAnimated()
                     guard let self, let view else {
                         return
@@ -1711,7 +1711,7 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
             var presetText: String?
             if asMedia {
                 guard let media else {
-                    component.presentController(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: alkuL("Не удалось скачать сторис", "Couldn’t download the story"), timeout: nil, customUndoText: nil), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), nil)
+                    component.presentController(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: alkuL("Не удалось скачать сторис", "Couldn’t download the story", "无法下载动态", "تعذّر تنزيل القصة"), timeout: nil, customUndoText: nil), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), nil)
                     return
                 }
                 subject = .media(.standalone(media: media), nil)
@@ -4749,9 +4749,9 @@ public class StoryProgressPauseContext {
 private func alkuGramStoryCopyTitle(_ media: EngineMedia) -> String? {
     switch media._asMedia() {
     case is TelegramMediaImage:
-        return alkuL("Отправить фото со ссылкой", "Send Photo with Link")
+        return alkuL("Отправить фото со ссылкой", "Send Photo with Link", "发送带链接的照片", "إرسال صورة مع رابط")
     case let file as TelegramMediaFile where file.isVideo:
-        return alkuL("Отправить видео со ссылкой", "Send Video with Link")
+        return alkuL("Отправить видео со ссылкой", "Send Video with Link", "发送带链接的视频", "إرسال فيديو مع رابط")
     default:
         return nil
     }

@@ -2676,7 +2676,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
                 // AlkuGram: a chat in hidden mode says so where the text goes.
                 let hiddenMode = AlkuGramHidden.shared.isHiddenMode(accountPeerId: context.account.peerId, peerId: peerId)
                 if hiddenMode {
-                    updatedPlaceholder = alkuL("🤫 Скрытое сообщение", "🤫 Hidden message")
+                    updatedPlaceholder = alkuL("🤫 Скрытое сообщение", "🤫 Hidden message", "🤫 隐藏消息", "🤫 رسالة مخفية")
                 } else if self.alkuGramShowsHiddenPlaceholder {
                     updatedPlaceholder = updatedPlaceholder ?? self.alkuGramPlainPlaceholder
                 }

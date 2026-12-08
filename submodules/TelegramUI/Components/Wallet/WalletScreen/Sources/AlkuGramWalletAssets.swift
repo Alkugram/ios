@@ -5,6 +5,7 @@ import AppBundle
 import ComponentFlow
 import SwiftSignalKit
 import TelegramPresentationData
+import TelegramUIPreferences
 import MultilineTextComponent
 
 /// AlkuGram: a token balance of the wallet other than GRAM (USDT and other jettons), read from tonapi.io.
@@ -265,14 +266,13 @@ private func alkuGramIndexedKind(collectionAddress: String?, collectionName: Str
 }
 
 func alkuGramIndexedSubtitle(_ nft: AlkuGramTonapiNft) -> String {
-    let russian = Locale.preferredLanguages.first?.hasPrefix("ru") == true
     switch nft.kind {
     case .username:
-        return russian ? "Юзернейм" : "Username"
+        return alkuL("Юзернейм", "Username", "用户名", "اسم المستخدم")
     case .anonymousNumber:
-        return russian ? "Анонимный номер" : "Anonymous Number"
+        return alkuL("Анонимный номер", "Anonymous Number", "匿名号码", "رقم مجهول")
     case .gift:
-        return nft.collectionName.isEmpty ? (russian ? "Подарок" : "Gift") : nft.collectionName
+        return nft.collectionName.isEmpty ? alkuL("Подарок", "Gift", "礼物", "هدية") : nft.collectionName
     case .nft:
         return nft.collectionName.isEmpty ? "NFT" : nft.collectionName
     }

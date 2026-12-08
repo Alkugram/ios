@@ -27,6 +27,7 @@ import TelegramStringFormatting
 import ChatScheduleTimeController
 import StoryLiveChatMessageComponent
 import PromptUI
+import TelegramUIPreferences
 
 private final class BadgeComponent: Component {
     let theme: PresentationTheme
@@ -1175,9 +1176,8 @@ private final class ChatSendStarsScreenComponent: Component {
             guard case .ended = recognizer.state, let badgeView = self.badge.view, badgeView.bounds.insetBy(dx: -8.0, dy: -8.0).contains(recognizer.location(in: badgeView)), let component = self.component, let controller = self.environment?.controller(), let (minimum, serverMaximum) = self.alkuGramAmountBounds() else {
                 return
             }
-            let isRussian = (self.environment?.strings.baseLanguageCode ?? "en") == "ru"
-            let title = isRussian ? "Количество звёзд" : "Number of Stars"
-            let subtitle = isRussian ? "От \(minimum) до \(serverMaximum)" : "From \(minimum) to \(serverMaximum)"
+            let title = alkuL("Количество звёзд", "Number of Stars", "星星数量", "عدد النجوم")
+            let subtitle = alkuL("От \(minimum) до \(serverMaximum)", "From \(minimum) to \(serverMaximum)", "从 \(minimum) 到 \(serverMaximum)", "من \(minimum) إلى \(serverMaximum)")
             let prompt = promptController(context: component.context, text: title, titleFont: .bold, subtitle: subtitle, value: "\(self.amount.realValue)", placeholder: "\(minimum)", characterLimit: 6, apply: { [weak self] value in
                 guard let self, let value, let number = Int(value.filter { $0.isNumber }) else {
                     return

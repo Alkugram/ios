@@ -21,7 +21,7 @@ final class AlkuGramPlayerEqualizerView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
 
-        self.titleLabel.text = alkuL("Эквалайзер", "Equalizer")
+        self.titleLabel.text = alkuL("Эквалайзер", "Equalizer", "均衡器", "المعادل")
         self.titleLabel.font = Font.semibold(17.0)
         self.addSubview(self.titleLabel)
 
@@ -35,10 +35,9 @@ final class AlkuGramPlayerEqualizerView: UIView {
         self.presetsScroll.showsHorizontalScrollIndicator = false
         self.presetsScroll.alwaysBounceHorizontal = true
         self.addSubview(self.presetsScroll)
-        let isRussian = alkuL("ru", "en") == "ru"
         for preset in AlkuGramEqualizer.presets {
             let button = UIButton(type: .system)
-            button.setTitle(isRussian ? preset.titleRu : preset.titleEn, for: .normal)
+            button.setTitle(alkuL(preset.titleRu, preset.titleEn, preset.titleZh, preset.titleAr), for: .normal)
             button.titleLabel?.font = Font.medium(13.0)
             button.layer.cornerRadius = 15.0
             button.layer.cornerCurve = .continuous

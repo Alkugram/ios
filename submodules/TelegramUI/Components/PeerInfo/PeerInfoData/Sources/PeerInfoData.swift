@@ -3086,7 +3086,7 @@ public func alkuGramApplyLarp(_ data: PeerInfoScreenData, accountPeerId: EngineP
     data.peer = .user(updatedUser)
     if settings.larpBotBadgeFileId != 0, let cachedData = data.cachedData as? CachedUserData {
         let organization = settings.larpBotBadgeOrganization.isEmpty ? "AlkuGram" : settings.larpBotBadgeOrganization
-        data.cachedData = cachedData.withUpdatedVerification(PeerVerification(botId: user.id, iconFileId: settings.larpBotBadgeFileId, description: alkuL("Пользователь верифицирован организацией «\(organization)».", "This user was verified by the organization \"\(organization)\"."), descriptionEntities: []))
+        data.cachedData = cachedData.withUpdatedVerification(PeerVerification(botId: user.id, iconFileId: settings.larpBotBadgeFileId, description: alkuL("Пользователь верифицирован организацией «\(organization)».", "This user was verified by the organization \"\(organization)\".", "该用户已通过组织「\(organization)」验证。", "تم التحقق من هذا المستخدم من قبل المنظمة «\(organization)»."), descriptionEntities: []))
     }
     return data
 }

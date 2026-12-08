@@ -56,7 +56,7 @@ private final class AlkuGramWelcomeSheetContent: Component {
             let titleSize = self.title.update(
                 transition: .immediate,
                 component: AnyComponent(MultilineTextComponent(
-                    text: .plain(NSAttributedString(string: alkuL("Добро пожаловать\nв AlkuGram", "Welcome\nto AlkuGram"), font: Font.bold(26.0), textColor: theme.list.itemPrimaryTextColor)),
+                    text: .plain(NSAttributedString(string: alkuL("Добро пожаловать\nв AlkuGram", "Welcome\nto AlkuGram", "欢迎使用\nAlkuGram", "مرحبًا بك\nفي AlkuGram"), font: Font.bold(26.0), textColor: theme.list.itemPrimaryTextColor)),
                     horizontalAlignment: .center,
                     maximumNumberOfLines: 0
                 )),
@@ -74,7 +74,7 @@ private final class AlkuGramWelcomeSheetContent: Component {
             let descriptionSize = self.descriptionText.update(
                 transition: .immediate,
                 component: AnyComponent(BalancedTextComponent(
-                    text: .plain(NSAttributedString(string: alkuL("Привычный Telegram — и то, чего в нём не хватает.", "The Telegram you know — plus what it’s missing."), font: Font.regular(15.0), textColor: theme.list.itemPrimaryTextColor)),
+                    text: .plain(NSAttributedString(string: alkuL("Привычный Telegram — и то, чего в нём не хватает.", "The Telegram you know — plus what it’s missing.", "你所熟悉的 Telegram——以及它所缺少的功能。", "Telegram الذي تعرفه — وما ينقصه."), font: Font.regular(15.0), textColor: theme.list.itemPrimaryTextColor)),
                     horizontalAlignment: .center,
                     maximumNumberOfLines: 0,
                     lineSpacing: 0.2
@@ -96,10 +96,10 @@ private final class AlkuGramWelcomeSheetContent: Component {
                 let icon: String
             }
             let items: [Item] = [
-                Item(title: alkuL("Невидимость", "Invisibility"), text: alkuL("Читайте без галочек и не светитесь «в сети».", "Read without read receipts and without showing “online”."), icon: "Chat/Context Menu/EyeLocked"),
-                Item(title: alkuL("Ничего не пропадёт", "Nothing Disappears"), text: alkuL("Удалённые и исчезающие сообщения, прежние версии правок остаются у вас.", "Deleted and disappearing messages and previous edit versions stay with you."), icon: "Chat/Context Menu/Delete"),
-                Item(title: alkuL("Больше в чатах", "More in Chats"), text: alkuL("Повтор отправки, вечная активность, переход к оригиналу пересланного, авторы у треков.", "Repeat sending, endless activity, jump to the original of forwards, track artists."), icon: "Chat/Context Menu/Forward"),
-                Item(title: alkuL("Оформление под себя", "Your Own Look"), text: alkuL("Жидкое стекло, прозрачность пузырей, секунды во времени, точные просмотры.", "Liquid glass, bubble transparency, seconds in time, exact view counts."), icon: "Chat/Context Menu/Customize")
+                Item(title: alkuL("Невидимость", "Invisibility", "隐身", "الاختفاء"), text: alkuL("Читайте без галочек и не светитесь «в сети».", "Read without read receipts and without showing “online”.", "阅读时不显示已读回执，也不显示「在线」。", "اقرأ دون إشعارات القراءة ودون إظهار «متصل»."), icon: "Chat/Context Menu/EyeLocked"),
+                Item(title: alkuL("Ничего не пропадёт", "Nothing Disappears", "内容不丢失", "لا يختفي شيء"), text: alkuL("Удалённые и исчезающие сообщения, прежние версии правок остаются у вас.", "Deleted and disappearing messages and previous edit versions stay with you.", "已删除和消失的消息以及先前的编辑版本会保留在你这里。", "تبقى الرسائل المحذوفة والختامية وإصدارات التعديل السابقة لديك."), icon: "Chat/Context Menu/Delete"),
+                Item(title: alkuL("Больше в чатах", "More in Chats", "更多聊天", "المزيد في المحادثات"), text: alkuL("Повтор отправки, вечная активность, переход к оригиналу пересланного, авторы у треков.", "Repeat sending, endless activity, jump to the original of forwards, track artists.", "重复发送、持续活动、跳转到转发原文、曲目作者。", "تكرار الإرسال، النشاط الدائم، الانتقال إلى أصل إعادة التوجيه، فنانو المقطع."), icon: "Chat/Context Menu/Forward"),
+                Item(title: alkuL("Оформление под себя", "Your Own Look", "个性化外观", "مظهرك الخاص"), text: alkuL("Жидкое стекло, прозрачность пузырей, секунды во времени, точные просмотры.", "Liquid glass, bubble transparency, seconds in time, exact view counts.", "液态玻璃、气泡透明度、时间精确到秒、精确浏览次数。", "زجاج سائل، شفافية الفقاعات، الثواني في الوقت، وأعداد المشاهدات الدقيقة."), icon: "Chat/Context Menu/Customize")
             ]
 
             for i in 0 ..< items.count {
@@ -142,7 +142,7 @@ private final class AlkuGramWelcomeSheetContent: Component {
                 transition: .immediate,
                 component: AnyComponent(BalancedTextComponent(
                     text: .markdown(
-                        text: alkuL("Настройки — значок глаза в шапке списка чатов.\nНовости и обновления — [@Alkugram](alkugram)", "Settings — the eye icon at the top of the chat list.\nNews and updates — [@Alkugram](alkugram)"),
+                        text: alkuL("Настройки — значок глаза в шапке списка чатов.\nНовости и обновления — [@Alkugram](alkugram)", "Settings — the eye icon at the top of the chat list.\nNews and updates — [@Alkugram](alkugram)", "设置 — 聊天列表顶部的眼睛图标。\n新闻与更新 — [@Alkugram](alkugram)", "الإعدادات — أيقونة العين أعلى قائمة المحادثات.\nالأخبار والتحديثات — [@Alkugram](alkugram)"),
                         attributes: MarkdownAttributes(
                             body: MarkdownAttributeSet(font: Font.regular(14.0), textColor: theme.list.itemSecondaryTextColor),
                             bold: MarkdownAttributeSet(font: Font.semibold(14.0), textColor: theme.list.itemSecondaryTextColor),
@@ -264,7 +264,7 @@ private final class AlkuGramWelcomeSheetComponent: CombinedComponent {
                             content: AnyComponentWithIdentity(
                                 id: AnyHashable(0),
                                 component: AnyComponent(ButtonTextContentComponent(
-                                    text: alkuL("Начать", "Start"),
+                                    text: alkuL("Начать", "Start", "开始", "ابدأ"),
                                     badge: 0,
                                     textColor: environment.theme.list.itemCheckColors.foregroundColor,
                                     badgeBackground: environment.theme.list.itemCheckColors.foregroundColor,

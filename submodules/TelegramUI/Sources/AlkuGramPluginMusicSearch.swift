@@ -96,7 +96,7 @@ final class AlkuGramPluginMusicSearchController: ViewController, UITableViewData
 
         let theme = self.presentationData.theme
         self.searchBar.searchBarStyle = .minimal
-        self.searchBar.placeholder = alkuL("Поиск: \(self.provider.name)", "Search \(self.provider.name)")
+        self.searchBar.placeholder = alkuL("Поиск: \(self.provider.name)", "Search \(self.provider.name)", "搜索 \(self.provider.name)", "بحث \(self.provider.name)")
         self.searchBar.text = self.query
         self.searchBar.delegate = self
         self.searchBar.keyboardAppearance = theme.rootController.keyboardColor.keyboardAppearance
@@ -125,7 +125,7 @@ final class AlkuGramPluginMusicSearchController: ViewController, UITableViewData
         self.displayNodeDidLoad()
 
         if self.query.isEmpty && !self.isTab {
-            self.statusLabel.text = alkuL("Введите название трека или исполнителя", "Type a track or an artist")
+            self.statusLabel.text = alkuL("Введите название трека или исполнителя", "Type a track or an artist", "输入曲目或艺人名称", "اكتب مقطعًا أو فنانًا")
         } else {
             self.load(reset: true)
         }
@@ -186,7 +186,7 @@ final class AlkuGramPluginMusicSearchController: ViewController, UITableViewData
             self.tableView.reloadData()
             self.isLoading = false
             self.activity.stopAnimating()
-            self.statusLabel.text = alkuL("Введите название трека или исполнителя", "Type a track or an artist")
+            self.statusLabel.text = alkuL("Введите название трека или исполнителя", "Type a track or an artist", "输入曲目或艺人名称", "اكتب مقطعًا أو فنانًا")
             return
         }
         self.isLoading = true
@@ -206,13 +206,13 @@ final class AlkuGramPluginMusicSearchController: ViewController, UITableViewData
                 self.hasMore = !tracks.isEmpty
                 self.page = page + 1
                 if self.tracks.isEmpty {
-                    self.statusLabel.text = self.query.isEmpty ? alkuL("Введите название трека или исполнителя", "Type a track or an artist") : alkuL("Ничего не найдено", "Nothing found")
+                    self.statusLabel.text = self.query.isEmpty ? alkuL("Введите название трека или исполнителя", "Type a track or an artist", "输入曲目或艺人名称", "اكتب مقطعًا أو فنانًا") : alkuL("Ничего не найдено", "Nothing found", "未找到任何内容", "لم يُعثر على شيء")
                 } else {
                     self.statusLabel.text = nil
                 }
             } else if reset {
                 self.tracks = []
-                self.statusLabel.text = error ?? alkuL("Ошибка поиска", "Search failed")
+                self.statusLabel.text = error ?? alkuL("Ошибка поиска", "Search failed", "搜索失败", "فشل البحث")
             }
             self.tableView.reloadData()
         })
@@ -287,7 +287,7 @@ private final class AlkuGramPluginMusicTrackCell: UITableViewCell {
         self.subtitleLabel.font = Font.regular(14.0)
         self.contentView.addSubview(self.subtitleLabel)
         self.sendButton.setImage(UIImage(systemName: "paperplane", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18.0, weight: .regular)), for: .normal)
-        self.sendButton.accessibilityLabel = alkuL("Отправить в чат", "Send to a chat")
+        self.sendButton.accessibilityLabel = alkuL("Отправить в чат", "Send to a chat", "发送到聊天", "الإرسال إلى محادثة")
         self.sendButton.addTarget(self, action: #selector(self.sendPressed), for: .touchUpInside)
         self.contentView.addSubview(self.sendButton)
     }

@@ -7456,16 +7456,16 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
             if !AlkuGramHints.shared.wasShown(.settingsLarp) {
                 hint = .settingsLarp
                 itemId = AnyHashable(8)
-                text = alkuL("**LARP:** значки, номер и звание в своём профиле — видны только вам, на этом устройстве", "**LARP:** badges, number and title on your own profile — visible only to you, on this device")
+                text = alkuL("**LARP:** значки, номер и звание в своём профиле — видны только вам, на этом устройстве", "**LARP:** badges, number and title on your own profile — visible only to you, on this device", "**LARP：** 个人资料上的徽章、号码与头衔 — 仅在本设备上对你可见", "**LARP:** الشارات والرقم واللقب على ملفك — مرئية لك فقط على هذا الجهاز")
             } else {
                 hint = .settingsStorage
                 itemId = AnyHashable(2)
-                text = alkuL("**Данные и память ▸ Использование памяти:** подробная разбивка и очистка кэша, лимит кэша", "**Data and Storage ▸ Storage Usage:** detailed breakdown, cache cleanup and a cache limit")
+                text = alkuL("**Данные и память ▸ Использование памяти:** подробная разбивка и очистка кэша, лимит кэша", "**Data and Storage ▸ Storage Usage:** detailed breakdown, cache cleanup and a cache limit", "**数据与存储 ▸ 存储用量：** 详细分类、缓存清理与缓存上限", "**البيانات والتخزين ▸ استخدام التخزين:** تفصيل مفصّل وتنظيف ذاكرة التخزين المؤقت وحد لها")
             }
             #else
             hint = .settingsStorage
             itemId = AnyHashable(2)
-            text = alkuL("**Данные и память ▸ Использование памяти:** подробная разбивка и очистка кэша, лимит кэша", "**Data and Storage ▸ Storage Usage:** detailed breakdown, cache cleanup and a cache limit")
+            text = alkuL("**Данные и память ▸ Использование памяти:** подробная разбивка и очистка кэша, лимит кэша", "**Data and Storage ▸ Storage Usage:** detailed breakdown, cache cleanup and a cache limit", "**数据与存储 ▸ 存储用量：** 详细分类、缓存清理与缓存上限", "**البيانات والتخزين ▸ استخدام التخزين:** تفصيل مفصّل وتنظيف ذاكرة التخزين المؤقت وحد لها")
             #endif
             guard AlkuGramHints.shared.canShow(hint), let itemNode = controllerNode.regularSections[AnyHashable(SettingsSection.advanced)]?.itemNodes[itemId], itemNode.isNodeLoaded, isUsable(itemNode.view) else {
                 return
@@ -7500,11 +7500,11 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
         }
         // The mass block hint wins for groups and channels whose ⋯ menu offers it.
         if isGroupOrChannel && controllerNode.alkuGramCanMassBlock(peer: peer, cachedData: data.cachedData) && AlkuGramHints.shared.canShow(.massBlock) {
-            AlkuGramHints.shared.present(.massBlock, context: self.context, in: self, sourceRect: buttonRect, arrow: .top, text: alkuL("**⋯ ▸ Заблокировать всех участников** — в ваш личный чёрный список, с исключениями для контактов и админов", "**⋯ ▸ Block All Members** — into your personal block list, skipping contacts and admins"))
+            AlkuGramHints.shared.present(.massBlock, context: self.context, in: self, sourceRect: buttonRect, arrow: .top, text: alkuL("**⋯ ▸ Заблокировать всех участников** — в ваш личный чёрный список, с исключениями для контактов и админов", "**⋯ ▸ Block All Members** — into your personal block list, skipping contacts and admins", "**⋯ ▸ 屏蔽所有成员** — 加入你的个人黑名单，联系人与管理員除外", "**⋯ ▸ حظر كل الأعضاء** — إلى قائمة حظرك الشخصية، مع تخطي جهات الاتصال والمشرفين"))
             return
         }
         if AlkuGramHints.shared.canShow(.peerMenu) {
-            AlkuGramHints.shared.present(.peerMenu, context: self.context, in: self, sourceRect: buttonRect, arrow: .top, text: alkuL("**⋯ ▸ AlkuGram:** закрыть чат Face ID, скрыть из списка, не отмечать прочитанным", "**⋯ ▸ AlkuGram:** lock the chat with Face ID, hide it, don't mark as read"))
+            AlkuGramHints.shared.present(.peerMenu, context: self.context, in: self, sourceRect: buttonRect, arrow: .top, text: alkuL("**⋯ ▸ AlkuGram:** закрыть чат Face ID, скрыть из списка, не отмечать прочитанным", "**⋯ ▸ AlkuGram:** lock the chat with Face ID, hide it, don't mark as read", "**⋯ ▸ AlkuGram：** 用 Face ID 锁定聊天、从列表隐藏、不标为已读", "**⋯ ▸ AlkuGram:** قفل المحادثة بـ Face ID وإخفاؤها من القائمة وعدم تعليمها مقروءة"))
         }
     }
 

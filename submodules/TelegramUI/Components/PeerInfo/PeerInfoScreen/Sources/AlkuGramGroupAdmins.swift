@@ -26,7 +26,7 @@ extension PeerInfoScreenNode {
             subItems.append(.separator)
             
             guard let participants else {
-                subItems.append(.action(ContextMenuActionItem(text: alkuL("Не удалось загрузить список", "Couldn’t load the list"), textColor: .disabled, icon: { _ in nil }, action: nil as ((ContextControllerProtocol?, @escaping (ContextMenuActionResult) -> Void) -> Void)?)))
+                subItems.append(.action(ContextMenuActionItem(text: alkuL("Не удалось загрузить список", "Couldn’t load the list", "无法加载列表", "تعذّر تحميل القائمة"), textColor: .disabled, icon: { _ in nil }, action: nil as ((ContextControllerProtocol?, @escaping (ContextMenuActionResult) -> Void) -> Void)?)))
                 return ContextController.Items(content: .list(subItems))
             }
             
@@ -50,9 +50,9 @@ extension PeerInfoScreenNode {
                 let name = participant.peer.displayTitle(strings: presentationData.strings, displayOrder: presentationData.nameDisplayOrder)
                 var role: String
                 if case .creator = participant.participant {
-                    role = alkuL("Владелец", "Owner")
+                    role = alkuL("Владелец", "Owner", "所有者", "المالك")
                 } else {
-                    role = alkuL("Администратор", "Admin")
+                    role = alkuL("Администратор", "Admin", "管理员", "مسؤول")
                 }
                 if let rank = participant.participant.rank, !rank.isEmpty {
                     role = rank
@@ -64,7 +64,7 @@ extension PeerInfoScreenNode {
                 })))
             }
             if sorted.isEmpty {
-                subItems.append(.action(ContextMenuActionItem(text: alkuL("Администраторов нет", "No administrators"), textColor: .disabled, icon: { _ in nil }, action: nil as ((ContextControllerProtocol?, @escaping (ContextMenuActionResult) -> Void) -> Void)?)))
+                subItems.append(.action(ContextMenuActionItem(text: alkuL("Администраторов нет", "No administrators", "无管理员", "لا يوجد مشرفون"), textColor: .disabled, icon: { _ in nil }, action: nil as ((ContextControllerProtocol?, @escaping (ContextMenuActionResult) -> Void) -> Void)?)))
             }
             return ContextController.Items(content: .list(subItems))
         }
@@ -78,14 +78,14 @@ extension PeerInfoScreenNode {
         
         var lines: [String] = []
         if let rank = participant.participant.rank, !rank.isEmpty {
-            lines.append("\(alkuL("Должность", "Title")): \(rank)")
+            lines.append("\(alkuL("Должность", "Title", "职位", "المسمى الوظيفي")): \(rank)")
         }
         
         var rights: TelegramChatAdminRightsFlags?
         var promotedBy: EnginePeer?
         switch participant.participant {
         case let .creator(_, adminInfo, _):
-            lines.append(alkuL("Владелец группы: есть все права", "Group owner: holds every right"))
+            lines.append(alkuL("Владелец группы: есть все права", "Group owner: holds every right", "群主：拥有全部权限", "مالك المجموعة: يملك كل الصلاحيات"))
             rights = nil
             _ = adminInfo
         case let .member(_, _, adminInfo, _, _, _):
@@ -95,7 +95,7 @@ extension PeerInfoScreenNode {
             }
         }
         if let promotedBy {
-            lines.append("\(alkuL("Назначил(а)", "Appointed by")): \(promotedBy.displayTitle(strings: strings, displayOrder: presentationData.nameDisplayOrder))")
+            lines.append("\(alkuL("Назначил(а)", "Appointed by", "指定者", "عيّنه")): \(promotedBy.displayTitle(strings: strings, displayOrder: presentationData.nameDisplayOrder))")
         }
         
         if let rights {

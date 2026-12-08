@@ -51,13 +51,13 @@ private enum AlkuGramAudioMetadataEntry: ItemListNodeEntry {
         let arguments = arguments as! AlkuGramAudioMetadataArguments
         switch self {
         case .header:
-            return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("АУДИО", "AUDIO"), sectionId: self.section)
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("АУДИО", "AUDIO", "音频", "الصوت"), sectionId: self.section)
         case let .title(text):
-            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: alkuL("Название", "Title"), textColor: presentationData.theme.list.itemPrimaryTextColor), text: text, placeholder: alkuL("Без названия", "Untitled"), spacing: 10.0, clearType: .always, sectionId: self.section, textUpdated: { value in
+            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: alkuL("Название", "Title", "标题", "العنوان"), textColor: presentationData.theme.list.itemPrimaryTextColor), text: text, placeholder: alkuL("Без названия", "Untitled", "无标题", "بلا عنوان"), spacing: 10.0, clearType: .always, sectionId: self.section, textUpdated: { value in
                 arguments.updateTitle(value)
             }, action: {})
         case let .performer(text):
-            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: alkuL("Исполнитель", "Artist"), textColor: presentationData.theme.list.itemPrimaryTextColor), text: text, placeholder: alkuL("Неизвестен", "Unknown"), spacing: 10.0, clearType: .always, sectionId: self.section, textUpdated: { value in
+            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: alkuL("Исполнитель", "Artist", "艺术家", "الفنان"), textColor: presentationData.theme.list.itemPrimaryTextColor), text: text, placeholder: alkuL("Неизвестен", "Unknown", "未知", "غير معروف"), spacing: 10.0, clearType: .always, sectionId: self.section, textUpdated: { value in
                 arguments.updatePerformer(value)
             }, action: {})
         case let .footer(text):
@@ -105,12 +105,12 @@ public func alkuGramAudioMetadataController(context: AccountContext, title: Stri
             entries.append(.title(state.title))
         }
         entries.append(.performer(state.performer))
-        entries.append(.footer(fileCount <= 1 ? alkuL("Так трек будет подписан в чате и в плеере.", "This is how the track will be labeled in the chat and in the player.") : alkuL("Исполнитель будет указан у всех \(fileCount) треков.", "The artist will be set for all \(fileCount) tracks.")))
+        entries.append(.footer(fileCount <= 1 ? alkuL("Так трек будет подписан в чате и в плеере.", "This is how the track will be labeled in the chat and in the player.", "曲目在聊天和播放器中的显示方式。", "هكذا سيُوسَم المقطع في الدردشة والمشغّل.") : alkuL("Исполнитель будет указан у всех \(fileCount) треков.", "The artist will be set for all \(fileCount) tracks.", "将为全部 \(fileCount) 首曲目设置艺术家。", "سيُعيَّن الفنان لجميع المسارات الـ \(fileCount).")))
 
         let leftButton = ItemListNavigationButton(content: .text(presentationData.strings.Common_Cancel), style: .regular, enabled: true, action: {
             dismissImpl?()
         })
-        let rightButton = ItemListNavigationButton(content: .text(alkuL("Отправить", "Send")), style: .bold, enabled: true, action: {
+        let rightButton = ItemListNavigationButton(content: .text(alkuL("Отправить", "Send", "发送", "إرسال")), style: .bold, enabled: true, action: {
             let state = stateValue.with { $0 }
             func normalized(_ value: String) -> String? {
                 let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -120,7 +120,7 @@ public func alkuGramAudioMetadataController(context: AccountContext, title: Stri
             completion(normalized(state.title), normalized(state.performer))
         })
 
-        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(alkuL("Трек", "Track")), leftNavigationButton: leftButton, rightNavigationButton: rightButton, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: false)
+        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(alkuL("Трек", "Track", "曲目", "المسار")), leftNavigationButton: leftButton, rightNavigationButton: rightButton, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: false)
         let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: entries, style: .blocks, animateChanges: false)
         return (controllerState, (listState, arguments))
     }

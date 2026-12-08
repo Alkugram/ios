@@ -3579,7 +3579,7 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
             
             // AlkuGram: a chat locked with Face ID shows nothing of its content in the list.
             if case let .chat(itemPeer, _, _, _, _, _, _, _, _) = contentData, AlkuGramChatRules.shared.has(.locked, itemPeer.peerId) {
-                attributedText = NSAttributedString(string: "🔒 " + alkuL("Защищённый чат", "Locked chat"), font: textFont, textColor: theme.messageTextColor)
+                attributedText = NSAttributedString(string: "🔒 " + alkuL("Защищённый чат", "Locked chat", "已锁定聊天", "محادثة مقفلة"), font: textFont, textColor: theme.messageTextColor)
                 authorAttributedString = nil
                 contentImageSpecs.removeAll()
                 avatarContentImageSpec = nil

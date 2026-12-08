@@ -35,12 +35,12 @@ public struct AlkuGramCardDesign: Equatable {
     }
 
     public static var all: [AlkuGramCardDesign] { return [
-        AlkuGramCardDesign(id: "midnight", title: alkuGramCardString("Полночь", "Midnight"), colors: [UIColor(rgb: 0x0b1026), UIColor(rgb: 0x1b2450), UIColor(rgb: 0x06070f)], accent: UIColor(rgb: 0xe9c46a), pattern: .lines, isAvailable: true),
-        AlkuGramCardDesign(id: "aurora", title: alkuGramCardString("Аврора", "Aurora"), colors: [UIColor(rgb: 0x0f9b8e), UIColor(rgb: 0x5b3cc4), UIColor(rgb: 0xd94f9b)], accent: UIColor(rgb: 0xffffff), pattern: .glow, isAvailable: true),
-        AlkuGramCardDesign(id: "graphite", title: alkuGramCardString("Графит", "Graphite"), colors: [UIColor(rgb: 0x3a3d42), UIColor(rgb: 0x1d1f23), UIColor(rgb: 0x2c2f34)], accent: UIColor(rgb: 0xc0c4cc), pattern: .waves, isAvailable: true),
-        AlkuGramCardDesign(id: "sunset", title: alkuGramCardString("Закат", "Sunset"), colors: [UIColor(rgb: 0xff7a18), UIColor(rgb: 0xe0315f), UIColor(rgb: 0x7b2ff7)], accent: UIColor(rgb: 0xffffff), pattern: .glow, isAvailable: true),
-        AlkuGramCardDesign(id: "kurumi", title: alkuGramCardString("Куруми", "Kurumi"), colors: [UIColor(rgb: 0xffb3d9), UIColor(rgb: 0xff6fae), UIColor(rgb: 0xd63d86)], accent: UIColor(rgb: 0xffffff), pattern: .glow, isAvailable: true),
-        AlkuGramCardDesign(id: "soon", title: alkuGramCardString("Скоро", "Soon"), colors: [UIColor(rgb: 0x2a2f38), UIColor(rgb: 0x2a2f38)], accent: UIColor(rgb: 0x8a93a3), pattern: .none, isAvailable: false)
+        AlkuGramCardDesign(id: "midnight", title: alkuGramCardString("Полночь", "Midnight", "午夜", "منتصف الليل"), colors: [UIColor(rgb: 0x0b1026), UIColor(rgb: 0x1b2450), UIColor(rgb: 0x06070f)], accent: UIColor(rgb: 0xe9c46a), pattern: .lines, isAvailable: true),
+        AlkuGramCardDesign(id: "aurora", title: alkuGramCardString("Аврора", "Aurora", "极光", "الشفق"), colors: [UIColor(rgb: 0x0f9b8e), UIColor(rgb: 0x5b3cc4), UIColor(rgb: 0xd94f9b)], accent: UIColor(rgb: 0xffffff), pattern: .glow, isAvailable: true),
+        AlkuGramCardDesign(id: "graphite", title: alkuGramCardString("Графит", "Graphite", "石墨", "غرافيت"), colors: [UIColor(rgb: 0x3a3d42), UIColor(rgb: 0x1d1f23), UIColor(rgb: 0x2c2f34)], accent: UIColor(rgb: 0xc0c4cc), pattern: .waves, isAvailable: true),
+        AlkuGramCardDesign(id: "sunset", title: alkuGramCardString("Закат", "Sunset", "日落", "غروب"), colors: [UIColor(rgb: 0xff7a18), UIColor(rgb: 0xe0315f), UIColor(rgb: 0x7b2ff7)], accent: UIColor(rgb: 0xffffff), pattern: .glow, isAvailable: true),
+        AlkuGramCardDesign(id: "kurumi", title: alkuGramCardString("Куруми", "Kurumi", "库鲁米", "كورومي"), colors: [UIColor(rgb: 0xffb3d9), UIColor(rgb: 0xff6fae), UIColor(rgb: 0xd63d86)], accent: UIColor(rgb: 0xffffff), pattern: .glow, isAvailable: true),
+        AlkuGramCardDesign(id: "soon", title: alkuGramCardString("Скоро", "Soon", "即将推出", "قريبًا"), colors: [UIColor(rgb: 0x2a2f38), UIColor(rgb: 0x2a2f38)], accent: UIColor(rgb: 0x8a93a3), pattern: .none, isAvailable: false)
     ] }
 
     public static func with(id: String) -> AlkuGramCardDesign? {
@@ -125,15 +125,33 @@ public struct AlkuGramCardDesign: Equatable {
     }
 }
 
-/// AlkuGram: the app's own language (Telegram's, not the system's), set by the wallet screen.
-public var alkuGramCardLanguageIsRussian: Bool?
+/// AlkuGram: the app's own language (`ru` / `en` / `zh` / `ar`), set by the wallet screen. Nil uses the system language.
+public var alkuGramCardLanguageCode: String?
 
-func alkuGramCardString(_ ru: String, _ en: String) -> String {
-    if let isRussian = alkuGramCardLanguageIsRussian {
-        return isRussian ? ru : en
+func alkuGramCardString(_ ru: String, _ en: String, _ zh: String, _ ar: String) -> String {
+    let code = alkuGramCardLanguageCode ?? {
+        let language = (Locale.preferredLanguages.first ?? "en").lowercased()
+        if language.hasPrefix("zh") {
+            return "zh"
+        }
+        if language.hasPrefix("ar") {
+            return "ar"
+        }
+        if language.hasPrefix("ru") {
+            return "ru"
+        }
+        return "en"
+    }()
+    switch code {
+    case "zh":
+        return zh
+    case "ar":
+        return ar
+    case "ru":
+        return ru
+    default:
+        return en
     }
-    let language = Locale.preferredLanguages.first ?? "en"
-    return language.hasPrefix("ru") ? ru : en
 }
 
 /// The selected card look, kept on the device. The art of an NFT skin is stored next to it as an image,

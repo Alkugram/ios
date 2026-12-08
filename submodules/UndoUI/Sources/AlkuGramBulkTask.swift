@@ -35,9 +35,9 @@ public final class AlkuGramBulkTask {
 
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
         let progressText: (Int) -> String = { done in
-            return alkuL("\(done) из \(count)", "\(done) of \(count)")
+            return alkuL("\(done) из \(count)", "\(done) of \(count)", "\(done) / \(count)", "\(done) من \(count)")
         }
-        let overlay = UndoOverlayController(presentationData: presentationData, content: .progress(progress: 0.0, title: title, text: progressText(0), undoText: alkuL("Отмена", "Cancel")), elevatedLayout: false, action: { [weak task] action in
+        let overlay = UndoOverlayController(presentationData: presentationData, content: .progress(progress: 0.0, title: title, text: progressText(0), undoText: alkuL("Отмена", "Cancel", "取消", "إلغاء")), elevatedLayout: false, action: { [weak task] action in
             if case .undo = action {
                 task?.cancel(context: context, title: title, done: nil)
             }
@@ -55,7 +55,7 @@ public final class AlkuGramBulkTask {
             var signal = step(index)
             |> then(Signal<Never, NoError>.complete() |> deliverOnMainQueue |> afterCompleted {
                 done = index + 1
-                task.overlay?.content = .progress(progress: CGFloat(done) / CGFloat(max(1, count)), title: title, text: progressText(done), undoText: alkuL("Отмена", "Cancel"))
+                task.overlay?.content = .progress(progress: CGFloat(done) / CGFloat(max(1, count)), title: title, text: progressText(done), undoText: alkuL("Отмена", "Cancel", "取消", "إلغاء"))
             })
             if pause > 0.0 && index + 1 < count {
                 signal = signal |> then(Signal<Never, NoError>.complete() |> delay(pause, queue: Queue.concurrentDefaultQueue()))
@@ -93,7 +93,7 @@ public final class AlkuGramBulkTask {
         alkuGramBulkTaskBegan()
 
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
-        let cancelText = alkuL("Отмена", "Cancel")
+        let cancelText = alkuL("Отмена", "Cancel", "取消", "إلغاء")
         let overlay = UndoOverlayController(presentationData: presentationData, content: .progress(progress: 0.0, title: title, text: initialText, undoText: cancelText), elevatedLayout: false, action: { [weak task] action in
             guard let task, case .undo = action else {
                 return false
@@ -106,7 +106,7 @@ public final class AlkuGramBulkTask {
             task.cancelled = true
             task.disposable.set(nil)
             task.finish()
-            context.sharedContext.mainWindow?.present(UndoOverlayController(presentationData: presentationData, content: .info(title: title, text: alkuL("Остановлено", "Stopped"), timeout: nil, customUndoText: nil), elevatedLayout: false, action: { _ in return false }), on: .root)
+            context.sharedContext.mainWindow?.present(UndoOverlayController(presentationData: presentationData, content: .info(title: title, text: alkuL("Остановлено", "Stopped", "已停止", "متوقف"), timeout: nil, customUndoText: nil), elevatedLayout: false, action: { _ in return false }), on: .root)
             return false
         })
         overlay.alkuGramPersistent = true
@@ -161,7 +161,7 @@ public final class AlkuGramBulkTask {
         let done = self.cancelDone?() ?? 0
         self.finish()
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
-        context.sharedContext.mainWindow?.present(UndoOverlayController(presentationData: presentationData, content: .info(title: title, text: alkuL("Остановлено: выполнено \(done)", "Stopped: \(done) done"), timeout: nil, customUndoText: nil), elevatedLayout: false, action: { _ in return false }), on: .root)
+        context.sharedContext.mainWindow?.present(UndoOverlayController(presentationData: presentationData, content: .info(title: title, text: alkuL("Остановлено: выполнено \(done)", "Stopped: \(done) done", "已停止：完成 \(done)", "توقف: اكتمل \(done)"), timeout: nil, customUndoText: nil), elevatedLayout: false, action: { _ in return false }), on: .root)
     }
 
     private func finish() {

@@ -1654,7 +1654,7 @@ public final class StoryItemSetViewListComponent: Component {
                     items: (hasReplies ? [
                         TabSelectorComponent.Item(
                             id: AnyHashable(2),
-                            title: alkuL("Ответы", "Replies")
+                            title: alkuL("Ответы", "Replies", "回复", "الردود")
                         )
                     ] : []) + [
                         TabSelectorComponent.Item(
@@ -2071,7 +2071,7 @@ private final class AlkuStoryRepliesView: UIScrollView {
     private let loadingLabel = UILabel()
     
     func update(component: StoryItemSetViewListComponent, replies: [EngineMessage], sideInset: CGFloat, isLoading: Bool) {
-        self.loadingLabel.text = isLoading ? alkuL("Загрузка ответов…", "Loading replies…") : nil
+        self.loadingLabel.text = isLoading ? alkuL("Загрузка ответов…", "Loading replies…", "正在加载回复…", "جارٍ تحميل الردود…") : nil
         self.loadingLabel.sizeToFit()
         self.loadingLabel.frame.origin = CGPoint(x: floor((self.bounds.width - self.loadingLabel.bounds.width) / 2.0), y: CGFloat(replies.count) * 64.0 + 12.0)
         if self.loadingLabel.superview == nil {
@@ -2105,7 +2105,7 @@ private final class AlkuStoryRepliesView: UIScrollView {
             row.nameLabel.text = peer?.displayTitle(strings: component.strings, displayOrder: .firstLast) ?? ""
             var text = message.text.replacingOccurrences(of: "\n", with: " ")
             if text.isEmpty {
-                text = alkuL("Медиа", "Media")
+                text = alkuL("Медиа", "Media", "媒体", "الوسائط")
             }
             row.textLabel.text = text
             row.timeLabel.text = dateFormatter.string(from: Date(timeIntervalSince1970: TimeInterval(message.timestamp)))

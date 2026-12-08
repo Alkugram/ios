@@ -77,12 +77,14 @@ public struct AlkuGramActivityContentState: Codable, Hashable {
     public var unreadCount: Int?
     /// App language: the widget runs in its own process and can't read it.
     public var isEnglish: Bool?
+    /// `ru` / `en` / `zh` / `ar`. Missing on activities started by an older build.
+    public var uiLanguage: String?
     /// Connection is established (the text itself is localized).
     public var isConnected: Bool?
     /// Latest incoming message (nil when the block is off or nothing new).
     public var message: AlkuGramActivityMessage?
 
-    public init(uploads: AlkuGramActivityTransfer?, downloads: AlkuGramActivityTransfer?, chatActivity: AlkuGramActivityChat?, spyMode: Bool?, ghostMode: Bool?, alwaysOnline: Bool?, connection: String?, backgroundSince: Date?, unreadCount: Int?, isEnglish: Bool? = nil, isConnected: Bool? = nil, message: AlkuGramActivityMessage? = nil) {
+    public init(uploads: AlkuGramActivityTransfer?, downloads: AlkuGramActivityTransfer?, chatActivity: AlkuGramActivityChat?, spyMode: Bool?, ghostMode: Bool?, alwaysOnline: Bool?, connection: String?, backgroundSince: Date?, unreadCount: Int?, isEnglish: Bool? = nil, isConnected: Bool? = nil, message: AlkuGramActivityMessage? = nil, uiLanguage: String? = nil) {
         self.uploads = uploads
         self.downloads = downloads
         self.chatActivity = chatActivity
@@ -95,6 +97,45 @@ public struct AlkuGramActivityContentState: Codable, Hashable {
         self.isEnglish = isEnglish
         self.isConnected = isConnected
         self.message = message
+        self.uiLanguage = uiLanguage
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case uploads, downloads, chatActivity, spyMode, ghostMode, alwaysOnline, connection, backgroundSince, unreadCount, isEnglish, isConnected, message, uiLanguage
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.uploads = try container.decodeIfPresent(AlkuGramActivityTransfer.self, forKey: .uploads)
+        self.downloads = try container.decodeIfPresent(AlkuGramActivityTransfer.self, forKey: .downloads)
+        self.chatActivity = try container.decodeIfPresent(AlkuGramActivityChat.self, forKey: .chatActivity)
+        self.spyMode = try container.decodeIfPresent(Bool.self, forKey: .spyMode)
+        self.ghostMode = try container.decodeIfPresent(Bool.self, forKey: .ghostMode)
+        self.alwaysOnline = try container.decodeIfPresent(Bool.self, forKey: .alwaysOnline)
+        self.connection = try container.decodeIfPresent(String.self, forKey: .connection)
+        self.backgroundSince = try container.decodeIfPresent(Date.self, forKey: .backgroundSince)
+        self.unreadCount = try container.decodeIfPresent(Int.self, forKey: .unreadCount)
+        self.isEnglish = try container.decodeIfPresent(Bool.self, forKey: .isEnglish)
+        self.isConnected = try container.decodeIfPresent(Bool.self, forKey: .isConnected)
+        self.message = try container.decodeIfPresent(AlkuGramActivityMessage.self, forKey: .message)
+        self.uiLanguage = try container.decodeIfPresent(String.self, forKey: .uiLanguage)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(self.uploads, forKey: .uploads)
+        try container.encodeIfPresent(self.downloads, forKey: .downloads)
+        try container.encodeIfPresent(self.chatActivity, forKey: .chatActivity)
+        try container.encodeIfPresent(self.spyMode, forKey: .spyMode)
+        try container.encodeIfPresent(self.ghostMode, forKey: .ghostMode)
+        try container.encodeIfPresent(self.alwaysOnline, forKey: .alwaysOnline)
+        try container.encodeIfPresent(self.connection, forKey: .connection)
+        try container.encodeIfPresent(self.backgroundSince, forKey: .backgroundSince)
+        try container.encodeIfPresent(self.unreadCount, forKey: .unreadCount)
+        try container.encodeIfPresent(self.isEnglish, forKey: .isEnglish)
+        try container.encodeIfPresent(self.isConnected, forKey: .isConnected)
+        try container.encodeIfPresent(self.message, forKey: .message)
+        try container.encodeIfPresent(self.uiLanguage, forKey: .uiLanguage)
     }
 }
 

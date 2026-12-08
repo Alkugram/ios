@@ -2440,16 +2440,16 @@ public class StoryContainerScreen: ViewControllerComponentContainer, KeyShortcut
             }
             let alert = textAlertController(
                 context: self.context,
-                title: alkuL("Смотреть незаметно?", "Watch secretly?"),
-                text: alkuL("Включить Spy-режим? Автор не увидит, что вы смотрели историю.", "Turn on Spy Mode? The author won’t see that you viewed the story."),
+                title: alkuL("Смотреть незаметно?", "Watch secretly?", "隐身观看？", "المشاهدة سرًّا؟"),
+                text: alkuL("Включить Spy-режим? Автор не увидит, что вы смотрели историю.", "Turn on Spy Mode? The author won’t see that you viewed the story.", "开启 Spy 模式？作者不会看到你查看了动态。", "تفعيل وضع Spy؟ لن يرى المؤلف أنك شاهدت القصة."),
                 actions: [
-                    TextAlertAction(type: .defaultAction, title: alkuL("Включить Spy-режим", "Turn on Spy Mode"), action: {
+                    TextAlertAction(type: .defaultAction, title: alkuL("Включить Spy-режим", "Turn on Spy Mode", "开启 Spy 模式", "تفعيل وضع Spy"), action: {
                         answer(true, false)
                     }),
-                    TextAlertAction(type: .genericAction, title: alkuL("Смотреть открыто", "Watch openly"), action: {
+                    TextAlertAction(type: .genericAction, title: alkuL("Смотреть открыто", "Watch openly", "公开观看", "المشاهدة علناً"), action: {
                         answer(false, false)
                     }),
-                    TextAlertAction(type: .genericAction, title: alkuL("Не спрашивать", "Don’t ask again"), action: {
+                    TextAlertAction(type: .genericAction, title: alkuL("Не спрашивать", "Don’t ask again", "不再询问", "لا تسأل مرة أخرى"), action: {
                         answer(false, true)
                     })
                 ],

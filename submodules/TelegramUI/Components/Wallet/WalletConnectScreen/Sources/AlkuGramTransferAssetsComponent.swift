@@ -79,19 +79,19 @@ final class AlkuGramTransferAssetsComponent: Component {
 
             let string = NSMutableAttributedString()
             let title = isDangerous
-                ? alkuL("⚠️ Помимо GRAM будет отправлено", "⚠️ Besides GRAM, this sends")
-                : alkuL("Вызов контракта", "Contract call")
+                ? alkuL("⚠️ Помимо GRAM будет отправлено", "⚠️ Besides GRAM, this sends", "⚠️ 除 GRAM 外还将发送", "⚠️ إلى جانب GRAM، سيُرسل")
+                : alkuL("Вызов контракта", "Contract call", "合约调用", "استدعاء العقد")
             string.append(NSAttributedString(string: title, font: Font.semibold(15.0), textColor: isDangerous ? warningColor : primaryColor))
             for asset in component.assets {
                 string.append(NSAttributedString(string: "\n"))
                 let (line, isAsset) = self.line(for: asset)
                 string.append(NSAttributedString(string: line, font: isAsset ? Font.semibold(15.0) : Font.regular(15.0), textColor: isAsset ? primaryColor : secondaryColor))
                 if let recipient = asset.recipient {
-                    string.append(NSAttributedString(string: "\n" + alkuL("кому: ", "to: ") + recipient, font: Font.monospace(12.0), textColor: secondaryColor))
+                    string.append(NSAttributedString(string: "\n" + alkuL("кому: ", "to: ", "收件人： ", "إلى: ") + recipient, font: Font.monospace(12.0), textColor: secondaryColor))
                 }
             }
             if isDangerous {
-                string.append(NSAttributedString(string: "\n" + alkuL("Подтверждайте, только если вы сами хотите это отправить.", "Confirm only if you mean to send all of it."), font: Font.regular(13.0), textColor: secondaryColor))
+                string.append(NSAttributedString(string: "\n" + alkuL("Подтверждайте, только если вы сами хотите это отправить.", "Confirm only if you mean to send all of it.", "仅在确实要全部发送时才确认。", "أكّد فقط إذا كنت تنوي إرسال الكل."), font: Font.regular(13.0), textColor: secondaryColor))
             }
 
             let insets = UIEdgeInsets(top: 12.0, left: 16.0, bottom: 12.0, right: 16.0)
@@ -123,7 +123,7 @@ final class AlkuGramTransferAssetsComponent: Component {
             case let .jetton(amount, jettonWallet):
                 return (self.jettonText(amount: amount, jetton: self.names.jetton(jettonWallet), fallbackAddress: jettonWallet), true)
             case let .jettonBurn(amount, jettonWallet):
-                return (alkuL("🔥 Сжечь ", "🔥 Burn ") + self.jettonText(amount: amount, jetton: self.names.jetton(jettonWallet), fallbackAddress: jettonWallet), true)
+                return (alkuL("🔥 Сжечь ", "🔥 Burn ", "🔥 销毁 ", "🔥 حرق ") + self.jettonText(amount: amount, jetton: self.names.jetton(jettonWallet), fallbackAddress: jettonWallet), true)
             case let .emulatedJetton(amount, jettonMaster, jettonWallet):
                 let jetton = self.names.jetton(jettonWallet) ?? self.names.jetton(jettonMaster)
                 return (self.jettonText(amount: amount, jetton: jetton, fallbackAddress: jettonMaster ?? jettonWallet ?? ""), true)
@@ -132,18 +132,18 @@ final class AlkuGramTransferAssetsComponent: Component {
                 return ("🖼 NFT " + name, true)
             case let .contractCall(opcode):
                 let op = opcode.map { String(format: " (op 0x%08x)", $0) } ?? ""
-                return (alkuL("Неизвестная операция", "Unknown operation") + op, false)
+                return (alkuL("Неизвестная операция", "Unknown operation", "未知操作", "عملية غير معروفة") + op, false)
             case .deploy:
-                return (alkuL("Развёртывание контракта", "Contract deployment"), false)
+                return (alkuL("Развёртывание контракта", "Contract deployment", "合约部署", "نشر العقد"), false)
             }
         }
 
         private func jettonText(amount: String, jetton: AlkuGramTransferAssetNames.Jetton?, fallbackAddress: String) -> String {
             if let jetton {
-                let verified = jetton.isVerified ? "" : alkuL(" (не проверен)", " (unverified)")
+                let verified = jetton.isVerified ? "" : alkuL(" (не проверен)", " (unverified)", " (未验证)", " (غير موثّق)")
                 return "💸 −\(alkuGramFormatTokenUnits(amount, decimals: jetton.decimals)) \(jetton.symbol)\(verified)"
             }
-            return "💸 −\(amount) " + alkuL("ед. жетона ", "units of jetton ") + alkuGramShortAddress(fallbackAddress)
+            return "💸 −\(amount) " + alkuL("ед. жетона ", "units of jetton ", "units of jetton ", "units of jetton ") + alkuGramShortAddress(fallbackAddress)
         }
     }
 

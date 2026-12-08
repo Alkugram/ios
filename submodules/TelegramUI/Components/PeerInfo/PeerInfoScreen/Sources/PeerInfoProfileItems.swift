@@ -204,7 +204,7 @@ func infoItems(
         items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemUserId, label: "ID", text: userIdDisplay, textColor: .primary, action: { _, _ in
             UIPasteboard.general.string = userIdString
             if let controller = interaction.getController() {
-                controller.present(UndoOverlayController(presentationData: presentationData, content: .copy(text: alkuL("ID скопирован", "ID copied")), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .current)
+                controller.present(UndoOverlayController(presentationData: presentationData, content: .copy(text: alkuL("ID скопирован", "ID copied", "已复制 ID", "تم نسخ المُعرّف")), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .current)
             }
         }, requestLayout: { animated in
             interaction.requestLayout(animated)
@@ -220,25 +220,25 @@ func infoItems(
                     let noteKey = "phone:\(phone.filter(\.isNumber))"
                     switch ownership.verdict(usernames: user.usernames.map(\.username), linkedWallet: data.alkuGramWalletAddress) {
                     case .ownedConfirmed:
-                        label += alkuL(" · ✅ свой", " · ✅ owned")
-                        alkuGramSetCollectibleNote(key: noteKey, text: alkuL("✅ Свой: лежит на кошельке пользователя", "✅ Owned: held on the user’s wallet"), kind: .owned)
+                        label += alkuL(" · ✅ свой", " · ✅ owned", " · ✅ 自有", " · ✅ مملوك")
+                        alkuGramSetCollectibleNote(key: noteKey, text: alkuL("✅ Свой: лежит на кошельке пользователя", "✅ Owned: held on the user’s wallet", "✅ 自有：存放在用户钱包中", "✅ مملوك: محفوظ في محفظة المستخدم"), kind: .owned)
                     case .owned:
-                        label += alkuL(" · свой?", " · owned?")
-                        alkuGramSetCollectibleNote(key: noteKey, text: alkuL("❔ Вероятно свой: обычный кошелёк, но связь с пользователем не подтверждена", "❔ Probably owned: a regular wallet, not confirmed to be the user’s"), kind: .unknown)
+                        label += alkuL(" · свой?", " · owned?", " · 自有？", " · مملوك؟")
+                        alkuGramSetCollectibleNote(key: noteKey, text: alkuL("❔ Вероятно свой: обычный кошелёк, но связь с пользователем не подтверждена", "❔ Probably owned: a regular wallet, not confirmed to be the user’s", "❔ 可能自有：普通钱包，尚未确认属于该用户", "❔ على الأرجح مملوك: محفظة عادية، غير مؤكد أنها للمستخدم"), kind: .unknown)
                     case let .rented(farmCount):
-                        alkuGramSetCollectibleNote(key: noteKey, text: farmCount != nil ? alkuL("⚠️ Аренда: номер на кошельке фермы номеров, коды выдаёт владелец", "⚠️ Rented: the number is on a number farm’s wallet, its owner hands out codes") : alkuL("⚠️ Аренда: номер на контракте аренды, аккаунт могут забрать", "⚠️ Rented: the number is on a rental contract, the account can be taken back"), kind: .rented)
+                        alkuGramSetCollectibleNote(key: noteKey, text: farmCount != nil ? alkuL("⚠️ Аренда: номер на кошельке фермы номеров, коды выдаёт владелец", "⚠️ Rented: the number is on a number farm’s wallet, its owner hands out codes", "⚠️ 租用：号码在号码农场的钱包上，验证码由所有者发放", "⚠️ مؤجر: الرقم على محفظة مزرعة أرقام، يوزّع المالك الرموز") : alkuL("⚠️ Аренда: номер на контракте аренды, аккаунт могут забрать", "⚠️ Rented: the number is on a rental contract, the account can be taken back", "⚠️ 租用：号码在租用合约上，账号可能被收回", "⚠️ مؤجر: الرقم على عقد تأجير، وقد يُسترد الحساب"), kind: .rented)
                         if let farmCount {
                             let count = farmCount >= 1000 ? "1000+" : "\(farmCount)"
-                            label += alkuL(" · ⚠️ аренда · у владельца \(count) номеров", " · ⚠️ rented · owner holds \(count) numbers")
+                            label += alkuL(" · ⚠️ аренда · у владельца \(count) номеров", " · ⚠️ rented · owner holds \(count) numbers", " · ⚠️ 租用 · 所有者持有 \(count) 个号码", " · ⚠️ مؤجّر · المالك يحتفظ بـ \(count) رقمًا")
                         } else {
-                            label += alkuL(" · ⚠️ аренда", " · ⚠️ rented")
+                            label += alkuL(" · ⚠️ аренда", " · ⚠️ rented", " · ⚠️ 租用", " · ⚠️ مؤجَّر")
                         }
                     case let .onSale(venue):
                         alkuGramSetCollectibleNote(key: noteKey, text: venue.alkuNote, kind: .onSale)
                         label += " · 🏷 " + venue.alkuTitle
                     case .marketappListing:
                         alkuGramSetCollectibleNote(key: noteKey, text: alkuGramMarketappListingNote(), kind: .onSale)
-                        label += alkuL(" · 🏷 выставлен на Marketapp", " · 🏷 listed on Marketapp")
+                        label += alkuL(" · 🏷 выставлен на Marketapp", " · 🏷 listed on Marketapp", " · 🏷 已在 Marketapp 上架", " · 🏷 معروض على Marketapp")
                     }
                 }
             } else {
@@ -256,15 +256,15 @@ func infoItems(
                 let ownerLabel: String
                 switch ownership.verdict(usernames: user.usernames.map(\.username), linkedWallet: data.alkuGramWalletAddress) {
                 case .owned, .ownedConfirmed:
-                    ownerLabel = alkuL("кошелёк владельца номера", "number owner wallet")
+                    ownerLabel = alkuL("кошелёк владельца номера", "number owner wallet", "号码持有人的钱包", "محفظة مالك الرقم")
                 case .rented(farmCount: .some):
-                    ownerLabel = alkuL("⚠️ ферма номеров — коды выдаёт владелец", "⚠️ number farm — the owner hands out codes")
+                    ownerLabel = alkuL("⚠️ ферма номеров — коды выдаёт владелец", "⚠️ number farm — the owner hands out codes", "⚠️ 号码农场 — 验证码由所有者发放", "⚠️ مزرعة أرقام — المالك يوزّع الرموز")
                 case .rented(farmCount: nil):
-                    ownerLabel = alkuL("⚠️ контракт аренды — аккаунт могут забрать", "⚠️ rental contract — account can be taken")
+                    ownerLabel = alkuL("⚠️ контракт аренды — аккаунт могут забрать", "⚠️ rental contract — account can be taken", "⚠️ 租用合约 — 账号可能被收回", "⚠️ عقد إيجار — قد يُسحب الحساب")
                 case let .onSale(venue):
-                    ownerLabel = alkuL("🏷 контракт продажи — ", "🏷 sale contract — ") + venue.alkuTitle
+                    ownerLabel = alkuL("🏷 контракт продажи — ", "🏷 sale contract — ", "🏷 销售合约 — ", "🏷 عقد البيع — ") + venue.alkuTitle
                 case .marketappListing:
-                    ownerLabel = alkuL("🏷 витрина Marketapp — сейчас не сдан", "🏷 Marketapp listing — not rented right now")
+                    ownerLabel = alkuL("🏷 витрина Marketapp — сейчас не сдан", "🏷 Marketapp listing — not rented right now", "🏷 Marketapp 挂牌 — 当前未出租", "🏷 إدراج Marketapp — غير مؤجّر حاليًا")
                 }
                 items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemPhoneOwner, label: ownerLabel, text: shortAddress, textColor: .accent, action: { _, _ in
                     // Opened through the gram.org form so the explorer chosen in AlkuGram settings applies.
@@ -272,7 +272,7 @@ func infoItems(
                 }, longTapAction: { _ in
                     UIPasteboard.general.string = address
                     if let controller = interaction.getController() {
-                        controller.present(UndoOverlayController(presentationData: presentationData, content: .copy(text: alkuL("Адрес скопирован", "Address copied")), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .current)
+                        controller.present(UndoOverlayController(presentationData: presentationData, content: .copy(text: alkuL("Адрес скопирован", "Address copied", "地址已复制", "تم نسخ العنوان")), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .current)
                     }
                 }, requestLayout: { animated in
                     interaction.requestLayout(animated)
@@ -339,11 +339,11 @@ func infoItems(
                     switch verdict {
                     case .owned:
                         owned += 1
-                        text = alkuL("✅ Свой: лежит на кошельке пользователя вместе с другими его юзернеймами", "✅ Owned: held on the user’s wallet along with their other usernames")
+                        text = alkuL("✅ Свой: лежит на кошельке пользователя вместе с другими его юзернеймами", "✅ Owned: held on the user’s wallet along with their other usernames", "✅ 自有：存放在用户钱包上，与其他的用户名一起", "✅ مملوك: محفوظ في محفظة المستخدم مع أسماء المستخدم الأخرى")
                         kind = .owned
                     case .rented:
                         rented += 1
-                        text = alkuL("⚠️ Аренда: лежит на отдельном кошельке сервиса аренды, имя могут забрать", "⚠️ Rented: held on a rental service’s separate wallet, the name can be taken back")
+                        text = alkuL("⚠️ Аренда: лежит на отдельном кошельке сервиса аренды, имя могут забрать", "⚠️ Rented: held on a rental service’s separate wallet, the name can be taken back", "⚠️ 租用：存放在租用服务的独立钱包上，名称可能被收回", "⚠️ مؤجر: محفوظ في محفظة منفصلة لخدمة التأجير، وقد يُسترد الاسم")
                         kind = .rented
                     case let .onSale(venue):
                         onSale += 1
@@ -355,26 +355,26 @@ func infoItems(
                         kind = .onSale
                     case .unknown:
                         unknown += 1
-                        text = alkuL("❔ Происхождение неизвестно: кошелёк не связан с другими юзернеймами пользователя", "❔ Origin unknown: the wallet isn’t linked to the user’s other usernames")
+                        text = alkuL("❔ Происхождение неизвестно: кошелёк не связан с другими юзернеймами пользователя", "❔ Origin unknown: the wallet isn’t linked to the user’s other usernames", "❔ 来源未知：钱包未关联该用户的其他用户名", "❔ أصل غير معروف: المحفظة غير مرتبطة بأسماء المستخدم الأخرى")
                         kind = .unknown
                     }
                     alkuGramSetCollectibleNote(key: "username:\(username)", text: text, kind: kind)
                 }
                 var parts: [String] = []
                 if owned > 0 {
-                    parts.append(alkuL("✅ свои: \(owned)", "✅ owned: \(owned)"))
+                    parts.append(alkuL("✅ свои: \(owned)", "✅ owned: \(owned)", "✅ 已拥有：\(owned)", "✅ مملوك: \(owned)"))
                 }
                 if rented > 0 {
-                    parts.append(alkuL("⚠️ аренда: \(rented)", "⚠️ rented: \(rented)"))
+                    parts.append(alkuL("⚠️ аренда: \(rented)", "⚠️ rented: \(rented)", "⚠️ 已租用：\(rented)", "⚠️ مؤجّر: \(rented)"))
                 }
                 if onSale > 0 {
-                    parts.append(alkuL("🏷 на продаже: \(onSale)", "🏷 for sale: \(onSale)"))
+                    parts.append(alkuL("🏷 на продаже: \(onSale)", "🏷 for sale: \(onSale)", "🏷 出售中：\(onSale)", "🏷 للبيع: \(onSale)"))
                 }
                 if unknown > 0 {
-                    parts.append(alkuL("❔ неизвестно: \(unknown)", "❔ unknown: \(unknown)"))
+                    parts.append(alkuL("❔ неизвестно: \(unknown)", "❔ unknown: \(unknown)", "❔ 未知：\(unknown)", "❔ غير معروف: \(unknown)"))
                 }
                 if !parts.isEmpty {
-                    items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemUsernameOrigin, label: alkuL("происхождение юзернеймов", "username origin"), text: parts.joined(separator: " · "), textColor: .primary, textBehavior: .multiLine(maxLines: 3, enabledEntities: []), action: nil, requestLayout: { animated in
+                    items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemUsernameOrigin, label: alkuL("происхождение юзернеймов", "username origin", "用户名的来源", "أصل اسم المستخدم"), text: parts.joined(separator: " · "), textColor: .primary, textBehavior: .multiLine(maxLines: 3, enabledEntities: []), action: nil, requestLayout: { animated in
                         interaction.requestLayout(animated)
                     }))
                 }
@@ -1082,7 +1082,7 @@ func infoItems(
     // AlkuGram: paid-message confirmation for this group — back to "ask every time" or "don't ask".
     if case let .channel(channel) = data.peer, case .group = channel.info, channel.sendPaidMessageStars != nil {
         let peerId = channel.id
-        items[currentPeerInfoSection]!.append(PeerInfoScreenActionItem(id: 20000, text: alkuL("Подтверждение платных сообщений", "Paid Message Confirmation"), color: .accent, action: {
+        items[currentPeerInfoSection]!.append(PeerInfoScreenActionItem(id: 20000, text: alkuL("Подтверждение платных сообщений", "Paid Message Confirmation", "付费消息确认", "تأكيد الرسالة المدفوعة"), color: .accent, action: {
             guard let controller = interaction.getController() else {
                 return
             }
@@ -1091,12 +1091,12 @@ func infoItems(
                 let _ = ApplicationSpecificNotice.setDismissedPaidMessageWarningNamespace(accountManager: context.sharedContext.accountManager, peerId: peerId, amount: amount).start()
             }
             actionSheet.setItemGroups([ActionSheetItemGroup(items: [
-                ActionSheetTextItem(title: alkuL("Показывать окно с ценой перед отправкой сообщения в эту группу? Если выбрать «Не спрашивать», окно снова появится, только когда изменится цена.", "Show the price dialog before sending a message to this group? If you choose “Don’t Ask”, the dialog will appear again only when the price changes.")),
-                ActionSheetButtonItem(title: alkuL("Спрашивать каждый раз", "Ask Every Time"), color: .accent, action: { [weak actionSheet] in
+                ActionSheetTextItem(title: alkuL("Показывать окно с ценой перед отправкой сообщения в эту группу? Если выбрать «Не спрашивать», окно снова появится, только когда изменится цена.", "Show the price dialog before sending a message to this group? If you choose “Don’t Ask”, the dialog will appear again only when the price changes.", "向该群组发送消息前显示价格对话框？若选择「不再询问」，仅当价格变化时才会再次出现。", "إظهار حوار السعر قبل إرسال رسالة إلى هذه المجموعة؟ إن اخترت «لا تسأل»، يظهر مجددًا فقط عند تغيير السعر.")),
+                ActionSheetButtonItem(title: alkuL("Спрашивать каждый раз", "Ask Every Time", "每次询问", "السؤال في كل مرة"), color: .accent, action: { [weak actionSheet] in
                     actionSheet?.dismissAnimated()
                     set(nil)
                 }),
-                ActionSheetButtonItem(title: alkuL("Не спрашивать", "Don’t Ask"), color: .accent, action: { [weak actionSheet] in
+                ActionSheetButtonItem(title: alkuL("Не спрашивать", "Don’t Ask", "不询问", "لا تسأل"), color: .accent, action: { [weak actionSheet] in
                     actionSheet?.dismissAnimated()
                     set(channel.sendPaidMessageStars?.value)
                 })

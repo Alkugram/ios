@@ -39,7 +39,7 @@ private final class ThemeSettingsControllerArguments {
     let openAutoNightTheme: () -> Void
     let openTextSize: () -> Void
     let openBubbleSettings: () -> Void
-    /// AlkuGram: opens the Dynamic Island decoration screen (alkuL("Островок", "Dynamic Island")).
+    /// AlkuGram: opens the Dynamic Island decoration screen (alkuL("Островок", "Dynamic Island", "灵动岛", "الجزيرة الديناميكية")).
     var openAlkuGramIsland: () -> Void = {}
     let openPowerSavingSettings: () -> Void
     let openStickersAndEmoji: () -> Void
@@ -521,7 +521,7 @@ private func themeSettingsControllerEntries(
     }
     entries.append(.textSize(presentationData.theme, strings.Appearance_TextSizeSetting, textSizeValue))
     entries.append(.bubbleSettings(presentationData.theme, strings.Appearance_BubbleCornersSetting, ""))
-    entries.append(.alkuGramIsland(presentationData.theme, alkuL("Островок", "Dynamic Island")))
+    entries.append(.alkuGramIsland(presentationData.theme, alkuL("Островок", "Dynamic Island", "灵动岛", "الجزيرة الديناميكية")))
     entries.append(.powerSaving)
     entries.append(.stickersAndEmoji)
     

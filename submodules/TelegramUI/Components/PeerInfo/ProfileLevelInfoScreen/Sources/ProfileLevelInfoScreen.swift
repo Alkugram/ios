@@ -550,7 +550,7 @@ private func alkuGramRatingPoints(_ transaction: StarsContext.State.Transaction)
         // Only refunds of bought Stars count; bots returning a payment or failed bids don't.
         switch transaction.peer {
         case .appStore, .playMarket, .fragment, .premiumBot:
-            return value > 0 ? (-value * 10, alkuL("возврат покупки звёзд ×10", "refunded Stars purchase ×10")) : nil
+            return value > 0 ? (-value * 10, alkuL("возврат покупки звёзд ×10", "refunded Stars purchase ×10", "退还的 Stars 购买 ×10", "استرداد شراء Stars ×10")) : nil
         default:
             return nil
         }
@@ -558,25 +558,25 @@ private func alkuGramRatingPoints(_ transaction: StarsContext.State.Transaction)
     if value < 0 {
         let spent = -value
         if flags.contains(.isStarGiftResale) || flags.contains(.isStarGiftOffer) {
-            return (spent / 5, alkuL("маркет, 20%", "market, 20%"))
+            return (spent / 5, alkuL("маркет, 20%", "market, 20%", "market, 20%", "market, 20%"))
         }
         if flags.contains(.isStarGiftUpgrade) || flags.contains(.isStarGiftPrepaidUpgrade) {
-            return (spent, alkuL("улучшение подарка", "gift upgrade"))
+            return (spent, alkuL("улучшение подарка", "gift upgrade", "礼物升级", "ترقية الهدية"))
         }
         if transaction.premiumGiftMonths != nil {
             return (spent, "Premium")
         }
         if transaction.starGift != nil {
-            return (spent, alkuL("подарок от Telegram", "gift from Telegram"))
+            return (spent, alkuL("подарок от Telegram", "gift from Telegram", "来自 Telegram 的礼物", "هدية من Telegram"))
         }
         if !transaction.media.isEmpty {
-            return (spent / 5, alkuL("платный пост, 20%", "paid post, 20%"))
+            return (spent / 5, alkuL("платный пост, 20%", "paid post, 20%", "付费帖子，20%", "منشور مدفوع، 20%"))
         }
         return nil
     } else if value > 0, let starGift = transaction.starGift, case let .generic(gift) = starGift, !flags.contains(.isStarGiftResale), !flags.contains(.isStarGiftOffer) {
         // A received gift converted back to Stars: 85% of its price is deducted.
         let price = gift.price > 0 ? gift.price : value
-        return (-(price * 85 / 100), alkuL("обмен подарка на звёзды", "gift converted to Stars"))
+        return (-(price * 85 / 100), alkuL("обмен подарка на звёзды", "gift converted to Stars", "礼物已兑换为 Stars", "هدية حُوِّلت إلى Stars"))
     }
     return nil
 }
@@ -653,28 +653,28 @@ private extension SheetContent.View {
         if let pending = component.pendingStarRating, pending.timestamp > timestamp, pending.rating.stars != rating.stars {
             let date = Date(timeIntervalSince1970: Double(pending.timestamp))
             let dateFormatter = DateFormatter()
-            dateFormatter.locale = Locale(identifier: alkuGramIsEnglish ? "en_US" : "ru_RU")
-            dateFormatter.dateFormat = alkuGramIsEnglish ? "MMMM d, yyyy, HH:mm" : "d MMMM yyyy, HH:mm"
+            dateFormatter.locale = Locale(identifier: alkuGramLocaleIdentifier)
+            dateFormatter.dateFormat = alkuGramLanguage == .en ? "MMMM d, yyyy, HH:mm" : (alkuGramLanguage == .zh ? "y年M月d日 HH:mm" : "d MMMM yyyy, HH:mm")
             let remaining = Int(pending.timestamp - timestamp)
             let days = remaining / 86400
             let hours = (remaining % 86400) / 3600
             let points = pending.rating.stars - rating.stars
             var lines: [String] = []
-            lines.append(alkuL("**Отложенные очки: \(points > 0 ? "+" : "")\(alkuGramFormatStars(points))**", "**Pending points: \(points > 0 ? "+" : "")\(alkuGramFormatStars(points))**"))
+            lines.append(alkuL("**Отложенные очки: \(points > 0 ? "+" : "")\(alkuGramFormatStars(points))**", "**Pending points: \(points > 0 ? "+" : "")\(alkuGramFormatStars(points))**", "**待结算积分：\(points > 0 ? "+" : "")\(alkuGramFormatStars(points))**", "**النقاط المعلقة: \(points > 0 ? "+" : "")\(alkuGramFormatStars(points))**"))
             
             if component.peer.id == component.context.account.peerId {
                 self.alkuGramLoadTransactionsIfNeeded(context: component.context)
             }
             let schedule = alkuGramPendingSchedule(transactions: self.alkuGramTransactions, pendingTimestamp: pending.timestamp, now: timestamp)
             if schedule.isEmpty {
-                lines.append(alkuL("Засчитаются \(dateFormatter.string(from: date)) —\u{00A0}через\u{00A0}\(days)\u{00A0}дн.\u{00A0}\(hours)\u{00A0}ч.", "Will be credited \(dateFormatter.string(from: date)) —\u{00A0}in\u{00A0}\(days)\u{00A0}d.\u{00A0}\(hours)\u{00A0}h."))
+                lines.append(alkuL("Засчитаются \(dateFormatter.string(from: date)) —\u{00A0}через\u{00A0}\(days)\u{00A0}дн.\u{00A0}\(hours)\u{00A0}ч.", "Will be credited \(dateFormatter.string(from: date)) —\u{00A0}in\u{00A0}\(days)\u{00A0}d.\u{00A0}\(hours)\u{00A0}h.", "将于 \(dateFormatter.string(from: date)) —\u{00A0}还有\u{00A0}\(days)\u{00A0}天\u{00A0}\(hours)\u{00A0}小时。", "سيُقيد \(dateFormatter.string(from: date)) —\u{00A0}خلال\u{00A0}\(days)\u{00A0}ي.\u{00A0}\(hours)\u{00A0}س."))
             } else {
                 // AlkuGram: list each counted spending with the date it turns 21 days old. Telegram itself shows
                 // only one date — 21 days after the latest spending — which is why it always says ~20 days.
-                lines.append(alkuL("Telegram показывает одну дату: 21 день после последней траты (\(dateFormatter.string(from: date))). Траты по отдельности:", "Telegram shows one date: 21 days after the latest spending (\(dateFormatter.string(from: date))). Spending one by one:"))
+                lines.append(alkuL("Telegram показывает одну дату: 21 день после последней траты (\(dateFormatter.string(from: date))). Траты по отдельности:", "Telegram shows one date: 21 days after the latest spending (\(dateFormatter.string(from: date))). Spending one by one:", "Telegram 显示单一日期：最近支出后 21 天（\(dateFormatter.string(from: date))）。逐项支出：", "يعرض Telegram تاريخًا واحدًا: 21 يومًا بعد آخر إنفاق (\(dateFormatter.string(from: date))). الإنفاق واحدًا واحدًا:"))
                 let dayFormatter = DateFormatter()
-                dayFormatter.locale = Locale(identifier: alkuGramIsEnglish ? "en_US" : "ru_RU")
-                dayFormatter.dateFormat = alkuGramIsEnglish ? "MMM d, HH:mm" : "d MMM, HH:mm"
+                dayFormatter.locale = Locale(identifier: alkuGramLocaleIdentifier)
+                dayFormatter.dateFormat = alkuGramLanguage == .en ? "MMM d, HH:mm" : (alkuGramLanguage == .zh ? "M月d日 HH:mm" : "d MMM, HH:mm")
                 var scheduledTotal: Int64 = 0
                 for (index, item) in schedule.enumerated() {
                     scheduledTotal += item.points
@@ -684,24 +684,24 @@ private extension SheetContent.View {
                     let left = Int(item.date - timestamp)
                     let leftText: String
                     if left >= 86400 {
-                        leftText = alkuL("через\u{00A0}\(left / 86400)\u{00A0}дн.", "in\u{00A0}\(left / 86400)\u{00A0}d.")
+                        leftText = alkuL("через\u{00A0}\(left / 86400)\u{00A0}дн.", "in\u{00A0}\(left / 86400)\u{00A0}d.", "\(left / 86400)\u{00A0}天后", "خلال\u{00A0}\(left / 86400)\u{00A0} ي.")
                     } else {
-                        leftText = alkuL("через\u{00A0}\(max(1, left / 3600))\u{00A0}ч.", "in\u{00A0}\(max(1, left / 3600))\u{00A0}h.")
+                        leftText = alkuL("через\u{00A0}\(max(1, left / 3600))\u{00A0}ч.", "in\u{00A0}\(max(1, left / 3600))\u{00A0}h.", "\(max(1, left / 3600))\u{00A0}小时后", "خلال\u{00A0}\(max(1, left / 3600))\u{00A0} س.")
                     }
                     lines.append("\(dayFormatter.string(from: Date(timeIntervalSince1970: Double(item.date)))) — \(item.points > 0 ? "+" : "")\(alkuGramFormatStars(item.points)) · \(item.reason) (\(leftText))")
                 }
                 if schedule.count > 8 {
                     let rest = schedule.dropFirst(8).reduce(Int64(0)) { $0 + $1.points }
-                    lines.append(alkuL("…и ещё \(schedule.count - 8): \(rest > 0 ? "+" : "")\(alkuGramFormatStars(rest))", "…and \(schedule.count - 8) more: \(rest > 0 ? "+" : "")\(alkuGramFormatStars(rest))"))
+                    lines.append(alkuL("…и ещё \(schedule.count - 8): \(rest > 0 ? "+" : "")\(alkuGramFormatStars(rest))", "…and \(schedule.count - 8) more: \(rest > 0 ? "+" : "")\(alkuGramFormatStars(rest))", "…另有 \(schedule.count - 8) 项：\(rest > 0 ? "+" : "")\(alkuGramFormatStars(rest))", "…و\(schedule.count - 8) أخرى: \(rest > 0 ? "+" : "")\(alkuGramFormatStars(rest))"))
                 }
                 let other = points - scheduledTotal
                 if other != 0 {
-                    lines.append(alkuL("Расхождение с сервером: \(other > 0 ? "+" : "")\(alkuGramFormatStars(other)) (траты, которых нет в истории, или другие правила округления)", "Difference from the server: \(other > 0 ? "+" : "")\(alkuGramFormatStars(other)) (spending missing from the history or different rounding)"))
+                    lines.append(alkuL("Расхождение с сервером: \(other > 0 ? "+" : "")\(alkuGramFormatStars(other)) (траты, которых нет в истории, или другие правила округления)", "Difference from the server: \(other > 0 ? "+" : "")\(alkuGramFormatStars(other)) (spending missing from the history or different rounding)", "与服务器差异：\(other > 0 ? "+" : "")\(alkuGramFormatStars(other))（历史中缺失的支出或不同的舍入规则）", "الفرق عن الخادم: \(other > 0 ? "+" : "")\(alkuGramFormatStars(other)) (إنفاق غير موجود في السجل أو تقريب مختلف)"))
                 }
             }
-            var afterLine = alkuL("После начисления: \(alkuGramFormatStars(pending.rating.stars)) ⭐, уровень \(pending.rating.level)", "After crediting: \(alkuGramFormatStars(pending.rating.stars)) ⭐, level \(pending.rating.level)")
+            var afterLine = alkuL("После начисления: \(alkuGramFormatStars(pending.rating.stars)) ⭐, уровень \(pending.rating.level)", "After crediting: \(alkuGramFormatStars(pending.rating.stars)) ⭐, level \(pending.rating.level)", "入账后：\(alkuGramFormatStars(pending.rating.stars)) ⭐，等级 \(pending.rating.level)", "بعد الإضافة: \(alkuGramFormatStars(pending.rating.stars)) ⭐، المستوى \(pending.rating.level)")
             if let next = pending.rating.nextLevelStars, next > pending.rating.stars {
-                afterLine += alkuL(", до \(pending.rating.level + 1)-го ещё \(alkuGramFormatStars(next - pending.rating.stars))", ", \(alkuGramFormatStars(next - pending.rating.stars)) more to level \(pending.rating.level + 1)")
+                afterLine += alkuL(", до \(pending.rating.level + 1)-го ещё \(alkuGramFormatStars(next - pending.rating.stars))", ", \(alkuGramFormatStars(next - pending.rating.stars)) more to level \(pending.rating.level + 1)", "，距 \(pending.rating.level + 1) 级还需 \(alkuGramFormatStars(next - pending.rating.stars))", "، \(alkuGramFormatStars(next - pending.rating.stars)) إضافية للمستوى \(pending.rating.level + 1)")
             }
             lines.append(afterLine)
             
@@ -743,7 +743,7 @@ private extension SheetContent.View {
         
         // Toggle for the upcoming levels list.
         contentHeight += 20.0
-        let buttonTitle = self.isShowingLevels ? alkuL("Скрыть предстоящие уровни", "Hide Upcoming Levels") : alkuL("Предстоящие уровни", "Upcoming Levels")
+        let buttonTitle = self.isShowingLevels ? alkuL("Скрыть предстоящие уровни", "Hide Upcoming Levels", "隐藏即将到来的等级", "إخفاء المستويات القادمة") : alkuL("Предстоящие уровни", "Upcoming Levels", "即将解锁的等级", "المستويات القادمة")
         let buttonSize = self.levelsButton.update(
             transition: .immediate,
             component: AnyComponent(PlainButtonComponent(
@@ -791,7 +791,7 @@ private extension SheetContent.View {
                 let rightText = NSMutableAttributedString(string: "\(alkuGramFormatStars(threshold)) ⭐", font: Font.regular(15.0), textColor: theme.list.itemPrimaryTextColor)
                 let missing = threshold - rating.stars
                 if missing > 0 {
-                    rightText.append(NSAttributedString(string: alkuL("  ещё \(alkuGramFormatStars(missing))", "  \(alkuGramFormatStars(missing)) more"), font: Font.regular(13.0), textColor: theme.list.itemSecondaryTextColor))
+                    rightText.append(NSAttributedString(string: alkuL("  ещё \(alkuGramFormatStars(missing))", "  \(alkuGramFormatStars(missing)) more", "  还需 \(alkuGramFormatStars(missing))", "  \(alkuGramFormatStars(missing)) إضافي"), font: Font.regular(13.0), textColor: theme.list.itemSecondaryTextColor))
                 }
                 let rightSize = row.1.update(
                     transition: .immediate,

@@ -293,7 +293,7 @@ final class AlkuGramPluginManager {
         }
         if !source.contains(AlkuGramPluginManager.shareWatermark) {
             let comment = info.isPython ? "#" : "//"
-            source = "\(comment) \(AlkuGramPluginManager.shareWatermark) — https://alkugram.lol\n\(comment) Плагин для AlkuGram: откройте файл в чате → «Установить плагин».\n" + source
+            source = "\(comment) \(AlkuGramPluginManager.shareWatermark) — https://alkugram.lol\n\(comment) \(alkuL("Плагин для AlkuGram: откройте файл в чате → «Установить плагин».", "AlkuGram plugin: open the file in a chat → “Install Plugin”.", "AlkuGram 插件：在聊天中打开文件 →「安装插件」。", "إضافة AlkuGram: افتح الملف في الدردشة ← «تثبيت الإضافة»."))\n" + source
         }
         let forbidden = CharacterSet(charactersIn: "/\\:?%*|\"<>\n\r\t")
         var baseName = info.name.components(separatedBy: forbidden).joined(separator: " ").trimmingCharacters(in: .whitespaces)
@@ -398,7 +398,7 @@ final class AlkuGramPluginManager {
         let context = plugin.context
         let id = plugin.info.id
         context.exceptionHandler = { [weak self] _, exception in
-            let text = exception?.toString() ?? alkuL("Ошибка", "Error")
+            let text = exception?.toString() ?? alkuL("Ошибка", "Error", "错误", "خطأ")
             self?.errors[id] = text
             Logger.shared.log("AlkuGramPlugins", "\(id): \(text)")
         }
@@ -835,11 +835,11 @@ final class AlkuGramPluginManager {
         }
         let onError: @convention(block) (JSValue) -> Void = { error in
             let text = error.isUndefined ? "" : (error.objectForKeyedSubscript("message")?.toString() ?? error.toString() ?? "")
-            finish(.failure(alkuL("\(name): ошибка — \(text). Текст возвращён в поле ввода.", "\(name): error — \(text). The text is back in the composer.")))
+            finish(.failure(alkuL("\(name): ошибка — \(text). Текст возвращён в поле ввода.", "\(name): error — \(text). The text is back in the composer.", "\(name)：错误 — \(text)。文本已回到输入框。", "\(name): خطأ — \(text). عاد النص إلى حقل الإدخال.")))
         }
         promise.invokeMethod("then", withArguments: [JSValue(object: onValue, in: plugin.context) as Any, JSValue(object: onError, in: plugin.context) as Any])
         self.jsQueue.asyncAfter(deadline: .now() + timeout) {
-            finish(.failure(alkuL("\(name) не ответил за \(Int(timeout)) с. Текст возвращён в поле ввода.", "\(name) did not answer in \(Int(timeout)) s. The text is back in the composer.")))
+            finish(.failure(alkuL("\(name) не ответил за \(Int(timeout)) с. Текст возвращён в поле ввода.", "\(name) did not answer in \(Int(timeout)) s. The text is back in the composer.", "\(name) 在 \(Int(timeout)) 秒内未回复。文本已回到输入框。", "لم يرد \(name) خلال \(Int(timeout)) ث. عاد النص إلى حقل الإدخال.")))
         }
     }
 
@@ -1476,7 +1476,7 @@ private let alkuGramPluginPrelude = """
 /// Plugin examples shown in the plugins menu.
 var alkuGramPluginExamples: [(title: String, source: String)] {
     return [
-    (alkuL("Исправление текста (.rdc)", "Text fixer (.rdc)"), """
+    (alkuL("Исправление текста (.rdc)", "Text fixer (.rdc)", "文本修正 (.rdc)", "تصحيح النص (.rdc)"), """
     // @name Исправление текста
     // @id text-fixer
     // @version 1.0
@@ -1507,7 +1507,7 @@ var alkuGramPluginExamples: [(title: String, source: String)] {
       return fixed;
     }, { timeout: 20000 });
     """),
-    (alkuL("Команды", "Commands"), """
+    (alkuL("Команды", "Commands", "命令", "الأوامر"), """
     // @name Команды
     // @id commands
     // @version 1.0
@@ -1526,7 +1526,7 @@ var alkuGramPluginExamples: [(title: String, source: String)] {
       return text;
     });
     """),
-    (alkuL("Ключевые слова", "Keywords"), """
+    (alkuL("Ключевые слова", "Keywords", "关键词", "الكلمات المفتاحية"), """
     // @name Ключевые слова
     // @id keywords
     // @version 1.0
@@ -1551,7 +1551,7 @@ var alkuGramPluginExamples: [(title: String, source: String)] {
       AlkuGram.toast(text.length + " символов, " + words + " слов");
     });
     """),
-    (alkuL("exteraGram .plugin", "exteraGram .plugin"), #"""
+    (alkuL("exteraGram .plugin", "exteraGram .plugin", "exteraGram .plugin", "exteraGram .plugin"), #"""
     __id__ = "alkugram_text_tools"
     __name__ = "Text Tools (.plugin)"
     __description__ = ".up текст, .rev текст, .cancel; пункт «Посчитать слова»"

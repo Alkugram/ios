@@ -7,7 +7,8 @@ import SwiftSignalKit
 /// registers a Web Push endpoint (token_type 10) on the relay, and the relay forwards the still-encrypted
 /// payload to APNs. The payload is encrypted (RFC 8291) to the key pair below, which never leaves the device.
 ///
-/// Endpoint: `<relay>/push/<s|p>/<apnsTokenHex>/<accountRecordId>`. The relay is stateless: it forwards the
+/// Endpoint: `<relay>/push/<s|p>/<apnsTokenHex>/<accountRecordId>`, plus `/<bundleId>` for a build re-signed under
+/// another bundle id (the relay then pushes with that signer's APNs key, if it has one). The relay is stateless: it forwards the
 /// body to the APNs token in the path (sandbox or production) as
 /// `{"aps": {..., "mutable-content": 1}, "wp": {"a": <accountRecordId>, "e": <encoding>, "b": <body>, "s": <salt>, "k": <dh>}}`
 /// and the Notification Service Extension decrypts it with `decryptedPayload(_:)`.
@@ -18,6 +19,23 @@ public final class AlkuGramWebPush {
 
     /// The relay used when the user hasn't entered another one in settings.
     public static let defaultRelayUrl = "https://push.alkugram.lol"
+
+    /// The bundle id AlkuGram's own builds have; the relay's default APNs key is for it.
+    public static let defaultBundleId = "com.alkugram.ios"
+
+    /// The app's bundle id (also when running in an extension), the APNs topic pushes to this build need.
+    public static let appBundleId: String = {
+        var bundleId = Bundle.main.bundleIdentifier ?? ""
+        if Bundle.main.bundlePath.hasSuffix(".appex"), let range = bundleId.range(of: ".", options: .backwards) {
+            bundleId = String(bundleId[..<range.lowerBound])
+        }
+        return bundleId
+    }()
+
+    /// True for a build re-signed under someone else's bundle id.
+    public static var isResigned: Bool {
+        return !appBundleId.isEmpty && appBundleId != defaultBundleId
+    }
 
     private enum Key {
         static let relayUrl = "alkugram.webPush.relayUrl"
@@ -36,10 +54,7 @@ public final class AlkuGramWebPush {
     private let lock = NSLock()
 
     private init() {
-        var bundleId = Bundle.main.bundleIdentifier ?? ""
-        if Bundle.main.bundlePath.hasSuffix(".appex"), let range = bundleId.range(of: ".", options: .backwards) {
-            bundleId = String(bundleId[..<range.lowerBound])
-        }
+        let bundleId = AlkuGramWebPush.appBundleId
         if let groupDefaults = UserDefaults(suiteName: "group.\(bundleId)"), FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.\(bundleId)") != nil {
             self.defaults = groupDefaults
             // Builds before the app group kept the subscription in the app's own defaults.
@@ -190,7 +205,40 @@ public final class AlkuGramWebPush {
         }
         let token = apsToken.map { String(format: "%02x", $0) }.joined()
         let publicKey = self.privateKey.publicKey.x963Representation
-        return ("\(base)/push/\(sandbox ? "s" : "p")/\(token)/\(accountRecordId)", alkuGramBase64Url(publicKey), alkuGramBase64Url(self.authSecret))
+        var endpoint = "\(base)/push/\(sandbox ? "s" : "p")/\(token)/\(accountRecordId)"
+        if AlkuGramWebPush.isResigned {
+            endpoint += "/\(AlkuGramWebPush.appBundleId)"
+        }
+        return (endpoint, alkuGramBase64Url(publicKey), alkuGramBase64Url(self.authSecret))
+    }
+
+    /// Whether the relay has an APNs key for this build's bundle id: true, false, or nil when the relay didn't
+    /// answer (or is an older one without `/topics`).
+    public func relaySupportsThisBuild() -> Signal<Bool?, NoError> {
+        var base = self.relayUrl
+        while base.hasSuffix("/") {
+            base.removeLast()
+        }
+        guard base.hasPrefix("https://"), let url = URL(string: "\(base)/topics/\(AlkuGramWebPush.appBundleId)") else {
+            return .single(nil)
+        }
+        return Signal { subscriber in
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 10.0
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            let task = URLSession.shared.dataTask(with: request, completionHandler: { data, response, _ in
+                var result: Bool?
+                if let response = response as? HTTPURLResponse, response.statusCode == 200 || response.statusCode == 404, let data, let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let supported = object["supported"] as? Bool {
+                    result = supported
+                }
+                subscriber.putNext(result)
+                subscriber.putCompletion()
+            })
+            task.resume()
+            return ActionDisposable {
+                task.cancel()
+            }
+        }
     }
 
     /// Tells the relay to answer 410 for this account's endpoint (`revoked`), so Telegram drops the subscription —

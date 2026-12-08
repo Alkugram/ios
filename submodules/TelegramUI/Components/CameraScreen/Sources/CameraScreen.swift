@@ -4865,7 +4865,7 @@ public class CameraScreenImpl: ViewController, CameraScreen {
                     in: controller,
                     sourceRect: sourceRect,
                     arrow: .bottom,
-                    text: alkuL("**Разведите два пальца** на экране — зум до **0.5×** (широкий угол). Появится шкала — её можно двигать пальцем", "**Pinch out** on the preview to zoom to **0.5×** (ultra-wide). A dial appears — drag it to fine-tune")
+                    text: alkuL("**Разведите два пальца** на экране — зум до **0.5×** (широкий угол). Появится шкала — её можно двигать пальцем", "**Pinch out** on the preview to zoom to **0.5×** (ultra-wide). A dial appears — drag it to fine-tune", "**在预览上双指张开**可缩放至 **0.5×**（超广角）。会出现刻度盘——拖动可微调", "**قرّب بإصبعين** على المعاينة للتكبير إلى **0.5×** (زاوية واسعة جدًا). يظهر مقياس — اسحبه للضبط الدقيق")
                 )
             })
         }

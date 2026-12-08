@@ -12,6 +12,7 @@ import EmojiTextAttachmentView
 import GiftItemComponent
 import PeerInfoCoverComponent
 import WalletCardComponent
+import TelegramUIPreferences
 
 /// AlkuGram: a collectible Telegram gift as the wallet card uses it. Only ids and colours are kept;
 /// the files are resolved again from their ids.
@@ -702,7 +703,6 @@ final class AlkuGramWalletGiftsGridView: UIView {
     }
 
     func update(context: AccountContext, theme: PresentationTheme, strings: PresentationStrings, gifts: [StarGift.UniqueGift], onCardIds: Set<Int64>, backdropId: Int64?, isLoading: Bool, width: CGFloat) -> CGFloat {
-        let isRussian = strings.baseLanguageCode == "ru"
         let itemWidth = floor((width - Self.spacing * CGFloat(Self.columns - 1)) / CGFloat(Self.columns))
 
         if gifts.isEmpty {
@@ -715,9 +715,9 @@ final class AlkuGramWalletGiftsGridView: UIView {
             self.hintText.view?.removeFromSuperview()
             let text: String
             if isLoading {
-                text = isRussian ? "Загрузка подарков…" : "Loading gifts…"
+                text = alkuL("Загрузка подарков…", "Loading gifts…", "正在加载礼物…", "جارٍ تحميل الهدايا…")
             } else {
-                text = isRussian ? "Здесь появятся ваши уникальные подарки Telegram. Их можно поместить на карту." : "Your collectible Telegram gifts will appear here. You can put them on the card."
+                text = alkuL("Здесь появятся ваши уникальные подарки Telegram. Их можно поместить на карту.", "Your collectible Telegram gifts will appear here. You can put them on the card.", "你的 Telegram 收藏礼物会显示在这里，可以放到卡片上。", "ستظهر هدايا Telegram المميزة هنا. يمكنك وضعها على البطاقة.")
             }
             let textSize = self.emptyText.update(
                 transition: .immediate,
@@ -735,7 +735,7 @@ final class AlkuGramWalletGiftsGridView: UIView {
         }
         self.emptyText.view?.removeFromSuperview()
 
-        let hint = isRussian ? "Нажмите — на карту, удерживайте — выбрать фон.\nНа карте подарок можно перетащить, удерживая его." : "Tap to put on the card, hold to choose the background.\nOn the card, hold a gift to move it."
+        let hint = alkuL("Нажмите — на карту, удерживайте — выбрать фон.\nНа карте подарок можно перетащить, удерживая его.", "Tap to put on the card, hold to choose the background.\nOn the card, hold a gift to move it.", "点按放到卡片上，长按选择背景。\n在卡片上长按礼物可以移动它。", "اضغط للوضع على البطاقة، وأبقِ الضغط لاختيار الخلفية.\nعلى البطاقة، أبقِ الضغط على الهدية لتحريكها.")
         let hintSize = self.hintText.update(
             transition: .immediate,
             component: AnyComponent(MultilineTextComponentShim(text: hint, color: theme.list.freeTextColor, width: width - 16.0)),
@@ -768,7 +768,6 @@ final class AlkuGramWalletGiftsGridView: UIView {
         guard let params = self.params else {
             return
         }
-        let isRussian = params.strings.baseLanguageCode == "ru"
         let itemWidth = params.itemWidth
         let visibleRect = (self.visibleRect ?? CGRect(x: 0.0, y: 0.0, width: self.bounds.width, height: 800.0)).insetBy(dx: 0.0, dy: -itemWidth * 1.5)
 
@@ -804,9 +803,9 @@ final class AlkuGramWalletGiftsGridView: UIView {
                 }
                 let ribbonText: String
                 if isOnCard {
-                    ribbonText = isRussian ? "на карте" : "on card"
+                    ribbonText = alkuL("на карте", "on card", "在卡片上", "على البطاقة")
                 } else if isBackdrop {
-                    ribbonText = isRussian ? "фон" : "background"
+                    ribbonText = alkuL("фон", "background", "背景", "خلفية")
                 } else {
                     ribbonText = "#\(gift.number)"
                 }

@@ -117,7 +117,7 @@ extension ChatControllerImpl {
                 UIPasteboard.general.string = address
                 self.present(UndoOverlayController(presentationData: self.presentationData, content: .copy(text: self.presentationData.strings.Wallet_AddressCopied), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .current)
             })))
-            items.append(.action(ContextMenuActionItem(text: alkuL("Открыть Tonsite", "Visit Tonsite"), icon: { theme in
+            items.append(.action(ContextMenuActionItem(text: alkuL("Открыть Tonsite", "Visit Tonsite", "访问 Tonsite", "زيارة Tonsite"), icon: { theme in
                 return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Browser"), color: theme.contextMenu.primaryColor)
             }, action: { [weak self] _, dismiss in
                 dismiss(.default)
@@ -151,7 +151,7 @@ extension ChatControllerImpl {
                 })))
             } else {
                 let emptyAction: ((ContextMenuActionItem.Action) -> Void)? = nil
-                items.append(.action(ContextMenuActionItem(text: alkuL("У этого адреса нет привязанного аккаунта Telegram.", "This address has no linked Telegram account."), textLayout: .multiline, textFont: .small, icon: { _ in return nil }, action: emptyAction)))
+                items.append(.action(ContextMenuActionItem(text: alkuL("У этого адреса нет привязанного аккаунта Telegram.", "This address has no linked Telegram account.", "此地址未关联 Telegram 账号。", "هذا العنوان غير مرتبط بحساب Telegram."), textLayout: .multiline, textFont: .small, icon: { _ in return nil }, action: emptyAction)))
             }
 
             let controller = makeContextController(presentationData: self.presentationData, source: source, items: .single(ContextController.Items(content: .list(items))), recognizer: params.gesture, gesture: nil, disableScreenshots: false)

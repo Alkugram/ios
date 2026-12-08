@@ -96,7 +96,7 @@ final class AlkuGramStatsPinger {
             "build": info?["CFBundleVersion"] as? String ?? "",
             "os": "iOS \(UIDevice.current.systemVersion)",
             "device": device,
-            "lang": alkuGramIsEnglish ? "en" : "ru",
+            "lang": alkuGramLanguage.rawValue,
             "accounts": accounts
         ]
         self.pingDisposable.set(shopRequest("POST", "/v1/stats/ping", body: body).start(completed: {
@@ -104,3 +104,602 @@ final class AlkuGramStatsPinger {
         }))
     }
 }
+
+
+// The admin panel (developer accounts only) is not part of App Store builds.
+#if !ALKUGRAM_APPSTORE
+private let adminKeyDefaultsKey = "alkugram.adminKey"
+
+private struct AdminState: Equatable {
+    var keyInput: String = ""
+    var hasKey: Bool = UserDefaults.standard.string(forKey: adminKeyDefaultsKey)?.isEmpty == false
+    var loading: Bool = false
+    var error: String?
+    var summary: NSDictionary?
+    var fragmentUsdt: Bool?
+    var release: NSDictionary?
+    var releaseUrl: String = UserDefaults.standard.string(forKey: "alkugram.admin.releaseUrl") ?? ""
+    var releaseNotes: String = ""
+    var publishing: Bool = false
+    var crashes: NSArray?
+    var crashesTotalWeek: Int = 0
+}
+
+private final class AdminArguments {
+    var updateKey: (String) -> Void = { _ in }
+    var saveKey: () -> Void = {}
+    var resetKey: () -> Void = {}
+    var refresh: () -> Void = {}
+    var setFragmentUsdt: (Bool) -> Void = { _ in }
+    var updateReleaseUrl: (String) -> Void = { _ in }
+    var updateReleaseNotes: (String) -> Void = { _ in }
+    var publishRelease: () -> Void = {}
+    var openCrash: (Int) -> Void = { _ in }
+}
+
+private enum AdminEntry: ItemListNodeEntry {
+    case keyHeader
+    case keyInput(String)
+    case keySave(Bool)
+    case keyFooter
+    case header(Int32, String)
+    case row(Int32, Int32, String, String)
+    case chart(Int32, String)
+    case footer(Int32, String)
+    case fragmentHeader
+    case fragmentSwitch(Bool)
+    case fragmentFooter
+    case releaseHeader
+    case releaseRow(String)
+    case releaseUrl(String)
+    case releaseNotes(String)
+    case releasePublish(String, Bool)
+    case releaseFooter
+    case crashHeader
+    case crash(Int32, String, String)
+    case crashFooter(String)
+    case refresh(Bool)
+    case resetKey
+
+    var section: ItemListSectionId {
+        switch self {
+        case .keyHeader, .keyInput, .keySave, .keyFooter:
+            return 0
+        case .fragmentHeader, .fragmentSwitch, .fragmentFooter:
+            return 1
+        case .releaseHeader, .releaseRow, .releaseUrl, .releaseNotes, .releasePublish, .releaseFooter:
+            return 2
+        case .crashHeader, .crash, .crashFooter:
+            return 3
+        case let .header(section, _), let .row(section, _, _, _), let .chart(section, _), let .footer(section, _):
+            return 10 + section
+        case .refresh, .resetKey:
+            return 100
+        }
+    }
+
+    var stableId: Int32 {
+        switch self {
+        case .keyHeader: return 0
+        case .keyInput: return 1
+        case .keySave: return 2
+        case .keyFooter: return 3
+        case .fragmentHeader: return 10
+        case .fragmentSwitch: return 11
+        case .fragmentFooter: return 12
+        case .releaseHeader: return 20
+        case .releaseRow: return 21
+        case .releaseUrl: return 22
+        case .releaseNotes: return 23
+        case .releasePublish: return 24
+        case .releaseFooter: return 25
+        case .crashHeader: return 30
+        case let .crash(index, _, _): return 31 + index
+        case .crashFooter: return 999
+        case let .header(section, _): return 1000 + section * 1000
+        case let .chart(section, _): return 1000 + section * 1000 + 1
+        case let .row(section, index, _, _): return 1000 + section * 1000 + 2 + index
+        case let .footer(section, _): return 1000 + section * 1000 + 999
+        case .refresh: return 100_000
+        case .resetKey: return 100_001
+        }
+    }
+
+    static func <(lhs: AdminEntry, rhs: AdminEntry) -> Bool {
+        return lhs.stableId < rhs.stableId
+    }
+
+    func item(presentationData: ItemListPresentationData, arguments: Any) -> ListViewItem {
+        let arguments = arguments as! AdminArguments
+        switch self {
+        case .keyHeader:
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("КЛЮЧ АДМИНИСТРАТОРА", "ADMIN KEY", "管理员密钥", "مفتاح المشرف"), sectionId: self.section)
+        case let .keyInput(text):
+            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: "🔑", textColor: presentationData.theme.list.itemPrimaryTextColor), text: text, placeholder: alkuL("ALKUGRAM_ADMIN_KEY с сервера", "ALKUGRAM_ADMIN_KEY from the server", "来自服务器的 ALKUGRAM_ADMIN_KEY", "ALKUGRAM_ADMIN_KEY من الخادم"), type: .password, spacing: 10.0, sectionId: self.section, textUpdated: { value in
+                arguments.updateKey(value)
+            }, action: {
+                arguments.saveKey()
+            })
+        case let .keySave(enabled):
+            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Войти", "Sign In", "登录", "تسجيل الدخول"), kind: enabled ? .generic : .disabled, alignment: .natural, sectionId: self.section, style: .blocks, action: {
+                arguments.saveKey()
+            })
+        case .keyFooter:
+            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Тот же ключ, что в переменной ALKUGRAM_ADMIN_KEY у сервиса магазина на сервере. Хранится только на этом устройстве.", "The same key as ALKUGRAM_ADMIN_KEY of the shop service on the server. Stored only on this device.", "与服务器商店服务中的 ALKUGRAM_ADMIN_KEY 相同。仅保存在本设备。", "نفس مفتاح ALKUGRAM_ADMIN_KEY لخدمة المتجر على الخادم. يُخزَّن على هذا الجهاز فقط.")), sectionId: self.section)
+        case let .header(_, text):
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: text, sectionId: self.section)
+        case let .row(_, _, title, value):
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: title, label: value, sectionId: self.section, style: .blocks, disclosureStyle: .none, action: nil)
+        case let .chart(_, data):
+            return StatsGraphItem(presentationData: presentationData, systemStyle: .glass, graph: .Loaded(token: nil, data: data), type: .lines, sectionId: self.section, style: .blocks)
+        case let .footer(_, text):
+            return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
+        case .fragmentHeader:
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("ОПЛАТА FRAGMENT", "FRAGMENT PAYMENT", "Fragment 付款", "دفع Fragment"), sectionId: self.section)
+        case let .fragmentSwitch(usdt):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: "USDT", text: alkuL("Выключено — звёзды уходят за TON", "Off — stars are paid in TON", "关闭 — 使用 TON 支付星星", "إيقاف — تُدفع النجوم بـ TON"), value: usdt, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.setFragmentUsdt(value)
+            })
+        case .fragmentFooter:
+            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Чем магазин платит Fragment при выдаче звёзд. USDT — это jetton на TON: на кошельке должен быть USDT и немного TON на комиссию сети.", "How the shop pays Fragment when delivering stars. USDT is a jetton on TON: the wallet needs USDT plus a little TON for the network fee.", "商店发放星星时如何向 Fragment 付款。USDT 是 TON 上的 jetton：钱包需有 USDT 及少量 TON 作为网络手续费。", "كيف يدفع المتجر لـ Fragment عند تسليم النجوم. USDT jetton على TON: يحتاج المحفظة USDT وقليل TON لرسوم الشبكة.")), sectionId: self.section)
+        case .releaseHeader:
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("ОБНОВЛЕНИЕ", "UPDATE", "更新", "التحديث"), sectionId: self.section)
+        case let .releaseRow(value):
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Опубликовано у пользователей", "Published to users", "已向用户发布", "نُشر للمستخدمين"), label: value, sectionId: self.section, style: .blocks, disclosureStyle: .none, action: nil)
+        case let .releaseUrl(text):
+            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: alkuL("Ссылка", "Link", "链接", "رابط"), textColor: presentationData.theme.list.itemPrimaryTextColor), text: text, placeholder: "https://t.me/…", type: .regular(capitalization: false, autocorrection: false), spacing: 10.0, sectionId: self.section, textUpdated: { value in
+                arguments.updateReleaseUrl(value)
+            }, action: {})
+        case let .releaseNotes(text):
+            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: alkuL("Что нового", "What's new", "新功能", "ما الجديد"), textColor: presentationData.theme.list.itemPrimaryTextColor), text: text, placeholder: alkuL("Коротко, одной строкой", "Short, one line", "简短，一行", "قصير، سطر واحد"), spacing: 10.0, sectionId: self.section, textUpdated: { value in
+                arguments.updateReleaseNotes(value)
+            }, action: {})
+        case let .releasePublish(title, enabled):
+            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: title, kind: enabled ? .generic : .disabled, alignment: .natural, sectionId: self.section, style: .blocks, action: {
+                arguments.publishRelease()
+            })
+        case .releaseFooter:
+            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("У кого стоит сборка старше опубликованной, AlkuGram покажет «Доступно обновление» с этой ссылкой и текстом. Файл можно загрузить на https://push.alkugram.lol/shop/admin — сайт отдаст ссылку на скачивание.", "Anyone on an older build sees “Update available” with this link and text. Upload the file at https://push.alkugram.lol/shop/admin — the site gives you a download link.", "使用较旧构建的用户会看到「有可用更新」及此链接与文案。可在 https://push.alkugram.lol/shop/admin 上传文件——网站会提供下载链接。", "من على بناء أقدم يرى «يتوفر تحديث» مع هذا الرابط والنص. ارفع الملف على https://push.alkugram.lol/shop/admin — يعطيك الموقع رابط تنزيل.")), sectionId: self.section)
+        case .crashHeader:
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("КРАШИ (30 ДНЕЙ)", "CRASHES (30 DAYS)", "崩溃（30 天）", "الأعطال (30 يوماً)"), sectionId: self.section)
+        case let .crash(index, title, label):
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: title, label: label, sectionId: self.section, style: .blocks, action: {
+                arguments.openCrash(Int(index))
+            })
+        case let .crashFooter(text):
+            return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
+        case let .refresh(loading):
+            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: loading ? alkuL("Загрузка…", "Loading…", "加载中…", "جارٍ التحميل…") : alkuL("Обновить", "Refresh", "刷新", "تحديث"), kind: loading ? .disabled : .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
+                arguments.refresh()
+            })
+        case .resetKey:
+            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Сбросить ключ", "Reset Key", "重置密钥", "إعادة تعيين المفتاح"), kind: .destructive, alignment: .natural, sectionId: self.section, style: .blocks, action: {
+                arguments.resetKey()
+            })
+        }
+    }
+}
+
+private func adminNumber(_ value: Any?) -> String {
+    return "\((value as? NSNumber)?.intValue ?? 0)"
+}
+
+private func adminDeviceName(_ identifier: String) -> String {
+    let names: [String: String] = [
+        "iPhone19,2": "iPhone 18 Pro", "iPhone19,3": "iPhone 18 Pro Max",
+        "iPhone18,1": "iPhone 17 Pro", "iPhone18,2": "iPhone 17 Pro Max", "iPhone18,3": "iPhone 17", "iPhone18,4": "iPhone Air",
+        "iPhone17,1": "iPhone 16 Pro", "iPhone17,2": "iPhone 16 Pro Max", "iPhone17,3": "iPhone 16", "iPhone17,4": "iPhone 16 Plus", "iPhone17,5": "iPhone 16e",
+        "iPhone16,1": "iPhone 15 Pro", "iPhone16,2": "iPhone 15 Pro Max", "iPhone15,4": "iPhone 15", "iPhone15,5": "iPhone 15 Plus",
+        "iPhone15,2": "iPhone 14 Pro", "iPhone15,3": "iPhone 14 Pro Max", "iPhone14,7": "iPhone 14", "iPhone14,8": "iPhone 14 Plus",
+        "iPhone14,2": "iPhone 13 Pro", "iPhone14,3": "iPhone 13 Pro Max", "iPhone14,5": "iPhone 13", "iPhone14,4": "iPhone 13 mini",
+        "arm64": alkuL("Симулятор", "Simulator", "模拟器", "المحاكي"), "x86_64": alkuL("Симулятор", "Simulator", "模拟器", "المحاكي")
+    ]
+    return names[identifier] ?? identifier
+}
+
+private func adminInt(_ value: Any?) -> Int {
+    return (value as? NSNumber)?.intValue ?? 0
+}
+
+/// "12%" of `part` in `whole`, or nil when there is nothing to divide by.
+private func adminPercent(_ part: Int, of whole: Int) -> String? {
+    guard whole > 0 else {
+        return nil
+    }
+    let value = Double(part) * 100.0 / Double(whole)
+    return value >= 10.0 || value == 0.0 ? "\(Int(value.rounded()))%" : String(format: "%.1f%%", value)
+}
+
+private let adminDayFormatter: DateFormatter = {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.timeZone = TimeZone(identifier: "UTC")
+    formatter.dateFormat = "yyyy-MM-dd"
+    return formatter
+}()
+
+/// One day of activity, oldest first, with days nobody opened the app filled in as zeros.
+private struct AdminDay {
+    var date: Date
+    var active: Int
+    var new: Int
+    var platforms: [String: Int]
+}
+
+/// The days of `series` (a longer history, from a server that has it) or else `daily` (the last 14 days).
+private func adminDays(_ summary: NSDictionary) -> [AdminDay] {
+    let raw = (summary["series"] as? [[String: Any]]).flatMap { $0.isEmpty ? nil : $0 } ?? (summary["daily"] as? [[String: Any]]) ?? []
+    var byDate: [Date: AdminDay] = [:]
+    for item in raw {
+        guard let day = item["day"] as? String, let date = adminDayFormatter.date(from: day) else {
+            continue
+        }
+        var platforms: [String: Int] = [:]
+        for (key, value) in (item["platforms"] as? [String: Any]) ?? [:] {
+            platforms[key] = adminInt(value)
+        }
+        byDate[date] = AdminDay(date: date, active: adminInt(item["active"]), new: adminInt(item["new"]), platforms: platforms)
+    }
+    guard let first = byDate.keys.min(), let last = byDate.keys.max() else {
+        return []
+    }
+    var result: [AdminDay] = []
+    var date = first
+    while date <= last {
+        result.append(byDate[date] ?? AdminDay(date: date, active: 0, new: 0, platforms: [:]))
+        date = date.addingTimeInterval(86400.0)
+    }
+    return result
+}
+
+/// Telegram's statistics chart data (the format channel stats graphs come in): a line per series over the days.
+private func adminChartJson(days: [AdminDay], lines: [(name: String, color: String, value: (AdminDay) -> Int)]) -> String? {
+    guard days.count >= 2, !lines.isEmpty else {
+        return nil
+    }
+    var columns: [[Any]] = [["x"] + days.map { Int64($0.date.timeIntervalSince1970 * 1000.0) }]
+    var types: [String: String] = ["x": "x"]
+    var names: [String: String] = [:]
+    var colors: [String: String] = [:]
+    for (index, line) in lines.enumerated() {
+        let id = "y\(index)"
+        columns.append([id] + days.map { line.value($0) })
+        types[id] = "line"
+        names[id] = line.name
+        colors[id] = line.color
+    }
+    let object: [String: Any] = ["columns": columns, "types": types, "names": names, "colors": colors]
+    guard let data = try? JSONSerialization.data(withJSONObject: object), let string = String(data: data, encoding: .utf8) else {
+        return nil
+    }
+    return string
+}
+
+private func adminEntries(_ state: AdminState) -> [AdminEntry] {
+    if !state.hasKey {
+        return [.keyHeader, .keyInput(state.keyInput), .keySave(!state.keyInput.isEmpty), .keyFooter]
+    }
+    var entries: [AdminEntry] = []
+    if let usdt = state.fragmentUsdt {
+        entries.append(.fragmentHeader)
+        entries.append(.fragmentSwitch(usdt))
+        entries.append(.fragmentFooter)
+    }
+    let currentBuild = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+    entries.append(.releaseHeader)
+    if let release = state.release, let build = (release["build"] as? NSNumber)?.intValue, build > 0 {
+        entries.append(.releaseRow(alkuL("сборка \(build)", "build \(build)", "构建 \(build)", "build \(build)")))
+    } else {
+        entries.append(.releaseRow(alkuL("ничего", "nothing", "无", "لا شيء")))
+    }
+    entries.append(.releaseUrl(state.releaseUrl))
+    entries.append(.releaseNotes(state.releaseNotes))
+    entries.append(.releasePublish(state.publishing ? alkuL("Публикуем…", "Publishing…", "正在发布…", "جارٍ النشر…") : alkuL("Опубликовать сборку \(currentBuild)", "Publish build \(currentBuild)", "发布构建 \(currentBuild)", "نشر البناء \(currentBuild)"), !state.publishing && state.releaseUrl.hasPrefix("http")))
+    entries.append(.releaseFooter)
+
+    if let crashes = state.crashes {
+        entries.append(.crashHeader)
+        for (index, item) in crashes.enumerated() {
+            guard let item = item as? [String: Any] else {
+                continue
+            }
+            let kind = item["kind"] as? String ?? "?"
+            let reason = (item["reason"] as? String ?? "").components(separatedBy: "\n").first ?? ""
+            let title = reason.isEmpty ? kind : "\(kind) · \(reason)"
+            entries.append(.crash(Int32(index), String(title.prefix(60)), alkuL("×\(adminNumber(item["count"])) · \(adminNumber(item["installs"])) уст.", "×\(adminNumber(item["count"])) · \(adminNumber(item["installs"])) dev.", "×\(adminNumber(item["count"])) · \(adminNumber(item["installs"])) 台设备", "×\(adminNumber(item["count"])) · \(adminNumber(item["installs"])) جهاز")))
+        }
+        entries.append(.crashFooter(crashes.count == 0 ? alkuL("Крашей нет 🎉", "No crashes 🎉", "无崩溃 🎉", "لا أعطال 🎉") : alkuL("За 7 дней: \(state.crashesTotalWeek). Одинаковые падения собраны в одну строку; нажмите, чтобы посмотреть стек.", "Last 7 days: \(state.crashesTotalWeek). Identical crashes are grouped; tap one to see the stack.", "过去 7 天：\(state.crashesTotalWeek)。相同崩溃已合并为一行；点按可查看堆栈。", "آخر 7 أيام: \(state.crashesTotalWeek). التعطلات المتطابقة مجمّعة؛ انقر واحدة لرؤية المكدس.")))
+    }
+
+    if let error = state.error {
+        entries.append(.header(0, alkuL("ОШИБКА", "ERROR", "错误", "خطأ")))
+        entries.append(.footer(0, "❌ " + error))
+    }
+    if let summary = state.summary {
+        let total = adminInt(summary["total"])
+        let activeDay = adminInt(summary["active_day"])
+        let activeWeek = adminInt(summary["active_week"])
+        let activeMonth = adminInt(summary["active_month"])
+        let days = adminDays(summary)
+
+        entries.append(.header(1, alkuL("ПОЛЬЗОВАТЕЛИ", "USERS", "用户", "المستخدمون")))
+        func withShare(_ value: Int, of whole: Int) -> String {
+            if let percent = adminPercent(value, of: whole), value != whole {
+                return alkuL("\(value) · \(percent) от всех", "\(value) · \(percent) of all", "\(value) · 占全部 \(percent)", "\(value) · \(percent) من الكل")
+            }
+            return "\(value)"
+        }
+        var overview: [(String, String)] = [
+            (alkuL("Всего установок", "Total Installs", "总安装量", "إجمالي التثبيتات"), "\(total)"),
+            (alkuL("Активны за 24 часа", "Active in 24 Hours", "24 小时内活跃", "نشط خلال 24 ساعة"), withShare(activeDay, of: total)),
+            (alkuL("Активны за 7 дней", "Active in 7 Days", "7 日内活跃", "نشط خلال 7 أيام"), withShare(activeWeek, of: total)),
+            (alkuL("Активны за 30 дней", "Active in 30 Days", "30 天内活跃", "نشط خلال 30 يومًا"), withShare(activeMonth, of: total)),
+            (alkuL("Новые за 24 часа", "New in 24 Hours", "24 小时内新增", "جديد خلال 24 ساعة"), "+\(adminInt(summary["new_today"]))"),
+            (alkuL("Новые за 7 дней", "New in 7 Days", "7 日内新增", "جديد خلال 7 أيام"), "+\(adminInt(summary["new_week"]))"),
+            (alkuL("Аккаунтов у активных за 7 дней", "Accounts of Users Active in 7 Days", "7 天内活跃用户数", "حسابات المستخدمين النشطين خلال 7 أيام"), activeWeek > 0 ? alkuL("\(adminInt(summary["accounts_week"])) · ~\(String(format: "%.1f", Double(adminInt(summary["accounts_week"])) / Double(activeWeek))) на устройство", "\(adminInt(summary["accounts_week"])) · ~\(String(format: "%.1f", Double(adminInt(summary["accounts_week"])) / Double(activeWeek))) per device", "\(adminInt(summary["accounts_week"])) · ~\(String(format: "%.1f", Double(adminInt(summary["accounts_week"])) / Double(activeWeek))) 每台设备", "\(adminInt(summary["accounts_week"])) · ~\(String(format: "%.1f", Double(adminInt(summary["accounts_week"])) / Double(activeWeek))) لكل جهاز") : adminNumber(summary["accounts_week"]))
+        ]
+        if let stickiness = adminPercent(activeDay, of: activeMonth) {
+            overview.append((alkuL("Возвращаются каждый день (DAU/MAU)", "Come Back Daily (DAU/MAU)", "每日回访（DAU/MAU）", "العودة يوميًا (DAU/MAU)"), stickiness))
+        }
+        if days.count >= 2 {
+            let today = days[days.count - 1]
+            let yesterday = days[days.count - 2]
+            let delta = today.active - yesterday.active
+            overview.append((alkuL("Сегодня против вчера (UTC)", "Today vs Yesterday (UTC)", "今日与昨日对比 (UTC)", "اليوم مقابل أمس (UTC)"), "\(today.active) / \(yesterday.active) · \(delta >= 0 ? "▲ +" : "▼ ")\(delta)"))
+        }
+        for (index, row) in overview.enumerated() {
+            entries.append(.row(1, Int32(index), row.0, row.1))
+        }
+        entries.append(.footer(1, alkuL("Установка — одно устройство с AlkuGram (переустановка — та же установка, id хранится в связке ключей). Активный — открыл приложение; отметка уходит не чаще раза в 3 часа. DAU/MAU — какая доля тех, кто заходил за месяц, заходит каждый день.", "An install is one device with AlkuGram (a reinstall keeps it: the id lives in the Keychain). Active means the app was opened; a check-in is sent at most once every 3 hours. DAU/MAU is the share of the month's users who open the app daily.", "一次安装即一台装有 AlkuGram 的设备（重新安装仍算同一安装，id 存在钥匙串中）。活跃指打开了应用；签到最多每 3 小时发送一次。DAU/MAU 是当月用户中每天打开应用的比例。", "التثبيت جهاز واحد مع AlkuGram (إعادة التثبيت تحافظ عليه: المعرّف في Keychain). نشط يعني فُتح التطبيق؛ تُرسل علامة الحضور مرة كل 3 ساعات كحد أقصى. DAU/MAU حصة مستخدمي الشهر الذين يفتحون التطبيق يوميًا.")))
+
+        if let json = adminChartJson(days: days, lines: [
+            (alkuL("Активные", "Active", "活跃", "نشط"), "#3497ED", { $0.active }),
+            (alkuL("Новые", "New", "新", "جديد"), "#4BD964", { $0.new })
+        ]) {
+            entries.append(.header(2, alkuL("АКТИВНОСТЬ ПО ДНЯМ (UTC)", "ACTIVITY BY DAY (UTC)", "按日活跃度 (UTC)", "النشاط حسب اليوم (UTC)")))
+            entries.append(.chart(2, json))
+            let peak = days.max(by: { $0.active < $1.active })
+            let newTotal = days.reduce(0, { $0 + $1.new })
+            var footer = alkuL("Активные — сколько устройств открыли AlkuGram за день, новые — сколько поставили его впервые. Внизу — весь период: потяните рамку, чтобы выбрать отрезок; нажмите на график, чтобы увидеть день.", "Active is how many devices opened AlkuGram that day, new is how many installed it for the first time. Below is the whole period: drag the frame to pick a range; tap the chart to see a day.", "活跃为当日打开 AlkuGram 的设备数，新增为首次安装数。下方为整个时段：拖动框选范围；点按图表查看某一天。", "النشط عدد الأجهزة التي فتحت AlkuGram ذلك اليوم، والجديد من ثبّت لأول مرة. أدناه الفترة كاملة: اسحب الإطار لاختيار نطاق؛ انقر الرسم ليوم.")
+            if let peak, peak.active > 0 {
+                footer += alkuL("\n\nЗа \(days.count) дн.: пик \(peak.active) активных (\(adminDayFormatter.string(from: peak.date))), новых всего +\(newTotal).", "\n\nOver \(days.count) days: peak of \(peak.active) active (\(adminDayFormatter.string(from: peak.date))), +\(newTotal) new in all.", "\n\n\(days.count) 天内：活跃峰值 \(peak.active)（\(adminDayFormatter.string(from: peak.date))），新增合计 +\(newTotal)。", "\n\nخلال \(days.count) أيام: ذروة \(peak.active) نشط (\(adminDayFormatter.string(from: peak.date)))، +\(newTotal) جديد إجمالًا.")
+            }
+            entries.append(.footer(2, footer))
+        }
+
+        if let regdates = summary["regdates"] as? [String: Any] {
+            entries.append(.header(7, alkuL("ДАТЫ РЕГИСТРАЦИИ ПО ID", "REGISTRATION DATES BY ID", "按 ID 的注册日期", "تواريخ التسجيل حسب المعرّف")))
+            var rows: [(String, String)] = [
+                (alkuL("Собрано пар", "Pairs Collected", "已收集的对", "الأزواج المجمَّعة"), "\(adminInt(regdates["samples"]))"),
+                (alkuL("Новых за 24 часа", "New in 24 Hours", "24 小时内新增", "جديد خلال 24 ساعة"), "+\(adminInt(regdates["samples_day"]))"),
+                (alkuL("Новых за 7 дней", "New in 7 Days", "7 日内新增", "جديد خلال 7 أيام"), "+\(adminInt(regdates["samples_week"]))"),
+                (alkuL("Диапазонов ID (по 100 000)", "ID Ranges (100,000 each)", "ID 区间（每段 100,000）", "نطاقات المعرّف (100,000 لكل نطاق)"), "\(adminInt(regdates["buckets"]))"),
+                (alkuL("Месяцев покрыто", "Months Covered", "覆盖月数", "الأشهر المشمولة"), "\(adminInt(regdates["months"]))"),
+                (alkuL("Устройств прислали", "Devices Reporting", "上报的设备", "الأجهزة المُبلّغة"), "\(adminInt(regdates["reporters"]))"),
+                (alkuL("Точек в шкале", "Anchors Served", "锚点服务数", "نقاط الربط المقدَّمة"), "\(adminInt(regdates["anchors"]))")
+            ]
+            if let first = regdates["first_month"] as? String, let last = regdates["last_month"] as? String {
+                rows.append((alkuL("Период", "Range", "范围", "النطاق"), "\(first) … \(last)"))
+            }
+            if let maxId = regdates["max_id"] as? NSNumber, maxId.int64Value > 0 {
+                rows.append((alkuL("Самый новый ID", "Newest ID", "最新 ID", "أحدث معرّف"), "\(maxId.int64Value)"))
+            }
+            for (index, row) in rows.enumerated() {
+                entries.append(.row(7, Int32(index), row.0, row.1))
+            }
+            entries.append(.footer(7, alkuL("Пары «ID, округлённый до 100 000 → месяц», которые Telegram показывает в новых чатах и профилях не из контактов. Приходят анонимно, у каждой пары один голос от устройства. Раз в 12 часов клиенты скачивают медиану ID каждого месяца и уточняют по ней оценку в профилях.", "(ID rounded to 100,000 → month) pairs that Telegram shows in new chats and non-contact profiles. They arrive anonymously, one vote per device per pair. Every 12 hours clients download each month's median ID and refine the profile estimate with it.", "Telegram 在新聊天和非联系人资料中显示的（ID 四舍五入到 100,000 → 月份）配对。匿名送达，每对每设备一票。每 12 小时客户端下载各月 ID 中位数并据此细化资料中的估计。", "أزواج (المعرّف مقرّب إلى 100,000 ← الشهر) التي يعرضها Telegram في محادثات جديدة وملفات غير جهات الاتصال. تصل مجهولة المصدر، صوت واحد لكل جهاز لكل زوج. كل 12 ساعة تنزّل العملاء وسيط معرّف كل شهر وتُحسّن التقدير في الملفات.")))
+        }
+
+        let breakdowns: [(Int32, String, String, (String) -> String)] = [
+            (3, "versions", alkuL("СБОРКИ (АКТИВНЫЕ ЗА 7 ДНЕЙ)", "BUILDS (ACTIVE IN 7 DAYS)", "构建版本（7 天内活跃）", "البناءات (نشطة خلال 7 أيام)"), { alkuL("Сборка \($0)", "Build \($0)", "构建 \($0)", "البناء \($0)") }),
+            (4, "devices", alkuL("УСТРОЙСТВА (АКТИВНЫЕ ЗА 7 ДНЕЙ)", "DEVICES (ACTIVE IN 7 DAYS)", "设备（7 天内活跃）", "الأجهزة (نشطة خلال 7 أيام)"), adminDeviceName),
+            (5, "os", alkuL("ВЕРСИИ СИСТЕМЫ (АКТИВНЫЕ ЗА 7 ДНЕЙ)", "OS VERSIONS (ACTIVE IN 7 DAYS)", "系统版本（7 天内活跃）", "إصدارات النظام (نشطة خلال 7 أيام)"), { $0 }),
+            (6, "langs", alkuL("ЯЗЫК", "LANGUAGE", "语言", "اللغة"), { $0 == "en" ? "English" : ($0 == "ru" ? "Русский" : $0) }),
+            (8, "platforms", alkuL("ПЛАТФОРМЫ (АКТИВНЫЕ ЗА 7 ДНЕЙ)", "PLATFORMS (ACTIVE IN 7 DAYS)", "平台（7 天内活跃）", "المنصات (نشطة خلال 7 أيام)"), { $0.lowercased() == "ios" ? "iOS" : ($0.lowercased() == "android" ? "Android" : $0) })
+        ]
+        for (section, key, title, format) in breakdowns {
+            guard let items = summary[key] as? [[String: Any]], !items.isEmpty else {
+                continue
+            }
+            entries.append(.header(section, title))
+            for (index, item) in items.enumerated() {
+                let count = adminInt(item["count"])
+                let label = adminPercent(count, of: activeWeek).map { "\(count) · \($0)" } ?? "\(count)"
+                entries.append(.row(section, Int32(index), format(item["value"] as? String ?? "?"), label))
+            }
+        }
+        let platformNames = Array(Set(days.flatMap { $0.platforms.keys })).sorted()
+        if platformNames.count >= 2, let json = adminChartJson(days: days, lines: platformNames.enumerated().map { index, name -> (name: String, color: String, value: (AdminDay) -> Int) in
+            let colors = ["#3497ED", "#4BD964", "#F5A623", "#FE3C30"]
+            let title = name.lowercased() == "ios" ? "iOS" : (name.lowercased() == "android" ? "Android" : name)
+            return (title, colors[index % colors.count], { $0.platforms[name] ?? 0 })
+        }) {
+            entries.append(.header(9, alkuL("АКТИВНЫЕ ПО ПЛАТФОРМАМ", "ACTIVE BY PLATFORM", "按平台统计活跃", "النشط حسب المنصة")))
+            entries.append(.chart(9, json))
+        }
+    }
+    entries.append(.refresh(state.loading))
+    entries.append(.resetKey)
+    return entries
+}
+
+func alkuGramAdminController(context: AccountContext) -> ViewController {
+    let arguments = AdminArguments()
+    let initialState = AdminState()
+    let statePromise = ValuePromise(initialState, ignoreRepeated: true)
+    let stateValue = Atomic(value: initialState)
+    let updateState: ((inout AdminState) -> Void) -> Void = { f in
+        statePromise.set(stateValue.modify { state in
+            var state = state
+            f(&state)
+            return state
+        })
+    }
+    let loadDisposable = MetaDisposable()
+    let settingsDisposable = MetaDisposable()
+    let extraDisposable = MetaDisposable()
+    let publishDisposable = MetaDisposable()
+    var presentImpl: ((ViewController) -> Void)?
+
+    arguments.refresh = {
+        guard let key = UserDefaults.standard.string(forKey: adminKeyDefaultsKey), !key.isEmpty else {
+            return
+        }
+        updateState { state in
+            state.loading = true
+            state.error = nil
+        }
+        let headers = ["X-Admin-Key": key]
+        loadDisposable.set((combineLatest(
+            shopRequest("GET", "/v1/stats/summary", headers: headers),
+            shopRequest("GET", "/v1/admin/settings", headers: headers)
+        )
+        |> deliverOnMainQueue).start(next: { summary, settings in
+            updateState { state in
+                state.loading = false
+                state.summary = summary as NSDictionary
+                state.fragmentUsdt = (settings["fragment_currency"] as? String) != "ton"
+            }
+        }, error: { error in
+            updateState { state in
+                state.loading = false
+                state.error = error == "forbidden" ? alkuL("Неверный ключ", "Wrong key", "密钥错误", "مفتاح خاطئ") : error
+            }
+        }))
+        // Optional parts: an older server without these endpoints just leaves the sections out.
+        extraDisposable.set(combineLatest(
+            shopRequest("GET", "/v1/app/latest") |> map { value -> [String: Any]? in value } |> `catch` { _ -> Signal<[String: Any]?, NoError> in .single(nil) },
+            shopRequest("GET", "/v1/admin/crashes", headers: headers) |> map { value -> [String: Any]? in value } |> `catch` { _ -> Signal<[String: Any]?, NoError> in .single(nil) }
+        ).start(next: { release, crashes in
+            Queue.mainQueue().async {
+                updateState { state in
+                    state.release = release.map { $0 as NSDictionary }
+                    if let crashes {
+                        state.crashes = (crashes["groups"] as? [[String: Any]] ?? []) as NSArray
+                        state.crashesTotalWeek = (crashes["total_week"] as? NSNumber)?.intValue ?? 0
+                    }
+                }
+            }
+        }))
+    }
+    arguments.updateReleaseUrl = { value in
+        let value = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        UserDefaults.standard.set(value, forKey: "alkugram.admin.releaseUrl")
+        updateState { $0.releaseUrl = value }
+    }
+    arguments.updateReleaseNotes = { value in
+        updateState { $0.releaseNotes = value }
+    }
+    arguments.publishRelease = {
+        guard let key = UserDefaults.standard.string(forKey: adminKeyDefaultsKey), !key.isEmpty else {
+            return
+        }
+        let state = stateValue.with { $0 }
+        let info = Bundle.main.infoDictionary
+        let build = Int(info?["CFBundleVersion"] as? String ?? "") ?? 0
+        let version = info?["CFBundleShortVersionString"] as? String ?? ""
+        updateState { $0.publishing = true }
+        publishDisposable.set((shopRequest("POST", "/v1/admin/release", body: ["build": build, "version": version, "url": state.releaseUrl, "notes": state.releaseNotes], headers: ["X-Admin-Key": key])
+        |> deliverOnMainQueue).start(next: { result in
+            updateState { state in
+                state.publishing = false
+                state.release = result as NSDictionary
+                state.error = nil
+            }
+        }, error: { error in
+            updateState { state in
+                state.publishing = false
+                state.error = error == "forbidden" ? alkuL("Неверный ключ", "Wrong key", "密钥错误", "مفتاح خاطئ") : error
+            }
+        }))
+    }
+    arguments.openCrash = { index in
+        guard let crashes = stateValue.with({ $0.crashes }), index < crashes.count, let item = crashes[index] as? [String: Any] else {
+            return
+        }
+        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+        let kind = item["kind"] as? String ?? "?"
+        let reason = item["reason"] as? String ?? ""
+        let stack = item["stack"] as? String ?? ""
+        let device = adminDeviceName(item["device"] as? String ?? "")
+        let lastBuild = adminNumber(item["last_build"])
+        let full = "\(kind)\n\(reason)\nbuild \(lastBuild) · \(device) · \(item["os"] as? String ?? "")\n\n\(stack)"
+        let preview = stack.components(separatedBy: "\n").prefix(12).joined(separator: "\n")
+        let text = "\(reason)\n\(alkuL("Сборка", "Build", "构建", "البناء")) \(lastBuild) · \(device)\n\n\(preview)"
+        presentImpl?(textAlertController(context: context, title: kind, text: text, actions: [
+            TextAlertAction(type: .genericAction, title: alkuL("Скопировать", "Copy", "复制", "نسخ"), action: {
+                UIPasteboard.general.string = full
+            }),
+            TextAlertAction(type: .genericAction, title: alkuL("Исправлено", "Resolved", "已解决", "تم الحل"), action: {
+                guard let key = UserDefaults.standard.string(forKey: adminKeyDefaultsKey), let signature = item["signature"] as? String else {
+                    return
+                }
+                let _ = (shopRequest("POST", "/v1/admin/crashes/resolve", body: ["signature": signature], headers: ["X-Admin-Key": key])
+                |> deliverOnMainQueue).start(completed: {
+                    arguments.refresh()
+                })
+            }),
+            TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_Close, action: {})
+        ], actionLayout: .vertical))
+    }
+    arguments.setFragmentUsdt = { usdt in
+        guard let key = UserDefaults.standard.string(forKey: adminKeyDefaultsKey), !key.isEmpty else {
+            return
+        }
+        let previous = stateValue.with { $0.fragmentUsdt }
+        updateState { $0.fragmentUsdt = usdt }
+        settingsDisposable.set((shopRequest("POST", "/v1/admin/settings", body: ["fragment_currency": usdt ? "usdt_ton" : "ton"], headers: ["X-Admin-Key": key])
+        |> deliverOnMainQueue).start(next: { result in
+            updateState { $0.fragmentUsdt = (result["fragment_currency"] as? String) != "ton" }
+        }, error: { error in
+            updateState { state in
+                state.fragmentUsdt = previous
+                state.error = error == "forbidden" ? alkuL("Неверный ключ", "Wrong key", "密钥错误", "مفتاح خاطئ") : error
+            }
+        }))
+    }
+    arguments.updateKey = { value in
+        updateState { $0.keyInput = value.trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
+    arguments.saveKey = {
+        let key = stateValue.with { $0.keyInput }
+        guard !key.isEmpty else {
+            return
+        }
+        UserDefaults.standard.set(key, forKey: adminKeyDefaultsKey)
+        updateState { state in
+            state.hasKey = true
+            state.keyInput = ""
+        }
+        arguments.refresh()
+    }
+    arguments.resetKey = {
+        UserDefaults.standard.removeObject(forKey: adminKeyDefaultsKey)
+        loadDisposable.set(nil)
+        settingsDisposable.set(nil)
+        updateState { state in
+            state = AdminState()
+        }
+    }
+
+    let signal = combineLatest(queue: .mainQueue(), context.sharedContext.presentationData, statePromise.get())
+    |> map { presentationData, state -> (ItemListControllerState, (ItemListNodeState, Any)) in
+        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(alkuL("Админка", "Admin", "管理", "الإدارة")), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: false)
+        let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: adminEntries(state), style: .blocks)
+        return (controllerState, (listState, arguments))
+    }
+    |> afterDisposed {
+        loadDisposable.dispose()
+        settingsDisposable.dispose()
+        extraDisposable.dispose()
+        publishDisposable.dispose()
+    }
+
+    arguments.refresh()
+    let controller = ItemListController(context: context, state: signal)
+    presentImpl = { [weak controller] c in
+        controller?.present(c, in: .window(.root))
+    }
+    return controller
+}
+#endif

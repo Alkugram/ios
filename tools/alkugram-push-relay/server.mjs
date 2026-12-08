@@ -5,6 +5,9 @@
 //   APNS_KEY_ID    the key's 10-character id
 //   APNS_TEAM_ID   the Apple Developer team id
 //   APNS_TOPIC     the app's bundle id
+//   SIGNERS_PATH   optional JSON with APNs keys of re-signed builds (default /etc/alkugram-push/signers.json):
+//                  { "<bundle id>": { "keyPath": "/etc/alkugram-push/signers/AuthKey_X.p8", "keyId": "X", "teamId": "Y" } }
+//                  Re-read when the file changes (checked at most once a minute) and on SIGHUP.
 //   PORT           local port (default 8090), HOST (default 127.0.0.1)
 
 import http from "node:http";
@@ -32,7 +35,75 @@ for (const [name, value] of Object.entries(config)) {
     process.exit(1);
   }
 }
-const privateKey = crypto.createPrivateKey(fs.readFileSync(config.keyPath, "utf8"));
+// APNs credentials by bundle id (the push's apns-topic). The default app's come from the environment; re-signed
+// builds (someone else's team and bundle id) add theirs to SIGNERS_PATH.
+const SIGNERS_PATH = process.env.SIGNERS_PATH || "/etc/alkugram-push/signers.json";
+const BUNDLE_ID_PATTERN = /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
+const defaultCredentials = {
+  topic: config.topic,
+  keyId: config.keyId,
+  teamId: config.teamId,
+  key: crypto.createPrivateKey(fs.readFileSync(config.keyPath, "utf8")),
+  jwt: null,
+  jwtTime: 0,
+};
+let signers = new Map();
+let signersMtime = -1;
+let signersCheckedAt = 0;
+function loadSigners(force) {
+  const now = Date.now();
+  if (!force && now - signersCheckedAt < 60 * 1000) {
+    return;
+  }
+  signersCheckedAt = now;
+  let mtime = 0;
+  try {
+    mtime = fs.statSync(SIGNERS_PATH).mtimeMs;
+  } catch (e) {
+    mtime = 0;
+  }
+  if (!force && mtime === signersMtime) {
+    return;
+  }
+  signersMtime = mtime;
+  const next = new Map();
+  if (mtime !== 0) {
+    let parsed = {};
+    try {
+      parsed = JSON.parse(fs.readFileSync(SIGNERS_PATH, "utf8"));
+    } catch (e) {
+      console.error("can't read signers", e.message);
+      return;
+    }
+    for (const [topic, entry] of Object.entries(parsed || {})) {
+      if (!BUNDLE_ID_PATTERN.test(topic) || !entry || typeof entry.keyPath !== "string" || !/^[A-Z0-9]{10}$/.test(entry.keyId || "") || !/^[A-Z0-9]{10}$/.test(entry.teamId || "")) {
+        console.error("skipping signer entry", topic);
+        continue;
+      }
+      try {
+        const key = crypto.createPrivateKey(fs.readFileSync(entry.keyPath, "utf8"));
+        const previous = signers.get(topic);
+        const same = previous && previous.keyId === entry.keyId && previous.teamId === entry.teamId;
+        next.set(topic, { topic, keyId: entry.keyId, teamId: entry.teamId, key, jwt: same ? previous.jwt : null, jwtTime: same ? previous.jwtTime : 0 });
+      } catch (e) {
+        console.error("can't load signer key", topic, e.message);
+      }
+    }
+  }
+  signers = next;
+  console.log(JSON.stringify({ time: new Date().toISOString(), signers: next.size }));
+}
+loadSigners(true);
+process.on("SIGHUP", () => loadSigners(true));
+
+// Nil for a bundle id the relay has no key for.
+function credentialsFor(topic) {
+  if (!topic || topic === config.topic) {
+    return defaultCredentials;
+  }
+  loadSigners(false);
+  return signers.get(topic) || null;
+}
 
 // The privacy policy App Store Connect links to (served from the file next to this script).
 let privacyPage = "";
@@ -146,21 +217,18 @@ function secretHash(request) {
   return crypto.createHash("sha256").update(secret).digest("hex");
 }
 
-let cachedJwt = null;
-let cachedJwtTime = 0;
-
-function providerToken() {
+function providerToken(credentials) {
   const now = Math.floor(Date.now() / 1000);
-  if (cachedJwt && now - cachedJwtTime < 30 * 60) {
-    return cachedJwt;
+  if (credentials.jwt && now - credentials.jwtTime < 30 * 60) {
+    return credentials.jwt;
   }
-  const header = Buffer.from(JSON.stringify({ alg: "ES256", kid: config.keyId })).toString("base64url");
-  const claims = Buffer.from(JSON.stringify({ iss: config.teamId, iat: now })).toString("base64url");
+  const header = Buffer.from(JSON.stringify({ alg: "ES256", kid: credentials.keyId })).toString("base64url");
+  const claims = Buffer.from(JSON.stringify({ iss: credentials.teamId, iat: now })).toString("base64url");
   const input = `${header}.${claims}`;
-  const signature = crypto.sign("sha256", Buffer.from(input), { key: privateKey, dsaEncoding: "ieee-p1363" });
-  cachedJwt = `${input}.${signature.toString("base64url")}`;
-  cachedJwtTime = now;
-  return cachedJwt;
+  const signature = crypto.sign("sha256", Buffer.from(input), { key: credentials.key, dsaEncoding: "ieee-p1363" });
+  credentials.jwt = `${input}.${signature.toString("base64url")}`;
+  credentials.jwtTime = now;
+  return credentials.jwt;
 }
 
 // One HTTP/2 session per APNs host, reopened when it closes.
@@ -242,7 +310,14 @@ function readBody(request) {
   });
 }
 
-async function handlePush(request, environment, deviceToken, accountId) {
+async function handlePush(request, environment, deviceToken, accountId, topic) {
+  const credentials = credentialsFor(topic);
+  if (!credentials) {
+    request.resume();
+    console.log(JSON.stringify({ time: new Date().toISOString(), env: environment, account: accountId, topic, unknownTopic: true }));
+    // Telegram drops the subscription; the app subscribes again on its next launch, by then maybe with a key here.
+    return [410, "unknown bundle id"];
+  }
   const body = await readBody(request);
   const encoding = (request.headers["content-encoding"] || "aes128gcm").toLowerCase();
 
@@ -265,8 +340,8 @@ async function handlePush(request, environment, deviceToken, accountId) {
   };
 
   const headers = {
-    authorization: `bearer ${providerToken()}`,
-    "apns-topic": config.topic,
+    authorization: `bearer ${providerToken(credentials)}`,
+    "apns-topic": credentials.topic,
     "apns-push-type": "alert",
     "apns-priority": request.headers["urgency"] === "low" ? "5" : "10",
     "content-type": "application/json",
@@ -282,6 +357,7 @@ async function handlePush(request, environment, deviceToken, accountId) {
     time: new Date().toISOString(),
     env: environment,
     account: accountId,
+    topic: credentials === defaultCredentials ? undefined : credentials.topic,
     bytes: body.length,
     truncated: webPush.b === undefined,
     encoding,
@@ -300,8 +376,10 @@ async function handlePush(request, environment, deviceToken, accountId) {
 
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, "http://relay");
-  const match = url.pathname.match(/^\/push\/([sp])\/([0-9a-fA-F]{64,200})\/(-?\d{1,20})$/);
-  const control = url.pathname.match(/^\/(revoke|restore)\/([sp])\/([0-9a-fA-F]{64,200})\/(-?\d{1,20})$/);
+  // Builds re-signed under another bundle id append it: /push/<s|p>/<token>/<account>/<bundle id>.
+  const match = url.pathname.match(/^\/push\/([sp])\/([0-9a-fA-F]{64,200})\/(-?\d{1,20})(?:\/([A-Za-z0-9.-]{3,155}))?$/);
+  const control = url.pathname.match(/^\/(revoke|restore)\/([sp])\/([0-9a-fA-F]{64,200})\/(-?\d{1,20})(?:\/([A-Za-z0-9.-]{3,155}))?$/);
+  const topicItem = url.pathname.match(/^\/topics\/([A-Za-z0-9.-]{3,155})$/);
   const presenceItem = url.pathname.match(/^\/presence\/([0-9a-f]{64})$/);
   const presenceLegacy = url.pathname.match(/^\/presence\/([0-9a-f]{16})$/);
   const appearanceItem = url.pathname.match(/^\/appearance\/([0-9a-f]{16})$/);
@@ -339,6 +417,13 @@ const server = http.createServer(async (request, response) => {
       response.end();
       return;
     }
+    if (request.method === "GET" && topicItem) {
+      // Whether pushes to this bundle id can be delivered: the app shows it in its relay settings.
+      const supported = BUNDLE_ID_PATTERN.test(topicItem[1]) && credentialsFor(topicItem[1]) !== null;
+      response.writeHead(supported ? 200 : 404, { "content-type": "application/json", "cache-control": "no-store" });
+      response.end(JSON.stringify({ supported }));
+      return;
+    }
     if (request.method === "POST" && control) {
       const key = `${control[2]}/${control[3].toLowerCase()}/${control[4]}`;
       if (control[1] === "revoke") {
@@ -360,7 +445,7 @@ const server = http.createServer(async (request, response) => {
       return;
     }
     if (request.method === "POST" && match) {
-      const [status, text] = await handlePush(request, match[1], match[2].toLowerCase(), match[3]);
+      const [status, text] = await handlePush(request, match[1], match[2].toLowerCase(), match[3], match[4]);
       response.writeHead(status, { "content-type": "text/plain" });
       response.end(text);
       return;

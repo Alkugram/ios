@@ -8,6 +8,7 @@ import TelegramPresentationData
 import ComponentFlow
 import WalletContext
 import WalletCardComponent
+import TelegramUIPreferences
 
 /// AlkuGram: picks the wallet card's look — Telegram's card, an AlkuGram design or a MyTonWallet card
 /// NFT the wallet holds — with a live, tilting preview of the real card.
@@ -50,13 +51,12 @@ final class AlkuGramCardAppearanceScreen: ViewController {
         }
         self.mtwCards = candidates
         self.presentationData = context.sharedContext.currentPresentationData.with { $0 }
-        alkuGramAppearanceIsRussian = self.presentationData.strings.baseLanguageCode == "ru"
-        alkuGramCardLanguageIsRussian = alkuGramAppearanceIsRussian
+        alkuGramCardLanguageCode = alkuGramUILanguage(for: self.presentationData.strings.baseLanguageCode).rawValue
         self.selected = AlkuGramCardSkinStore.shared.current
         self.selectedArt = AlkuGramCardSkinStore.shared.nftArt
 
         super.init(navigationBarPresentationData: NavigationBarPresentationData(presentationData: self.presentationData))
-        self.title = alkuGramAppearanceString("Оформление", "Appearance")
+        self.title = alkuL("Оформление", "Appearance", "外观", "المظهر")
         self.navigationPresentation = .modal
         self.navigationItem.leftBarButtonItem = UIBarButtonItem(title: self.presentationData.strings.Common_Cancel, style: .plain, target: self, action: #selector(self.cancelPressed))
     }
@@ -105,7 +105,7 @@ final class AlkuGramCardAppearanceScreen: ViewController {
                 self.tiles.append((skin, tile))
             }
         }
-        self.emptyMtwLabel.text = alkuGramAppearanceString("На кошельке нет карточек MyTonWallet. Купленная карточка появится здесь автоматически.", "This wallet holds no MyTonWallet cards. A card you buy will appear here automatically.")
+        self.emptyMtwLabel.text = alkuL("На кошельке нет карточек MyTonWallet. Купленная карточка появится здесь автоматически.", "This wallet holds no MyTonWallet cards. A card you buy will appear here automatically.", "这个钱包里没有 MyTonWallet 卡片。购买后会自动出现在这里。", "لا توجد بطاقات MyTonWallet في هذه المحفظة. البطاقة التي تشتريها ستظهر هنا تلقائيًا.")
         self.emptyMtwLabel.font = Font.regular(13.0)
         self.emptyMtwLabel.textColor = theme.list.freeTextColor
         self.emptyMtwLabel.numberOfLines = 0
@@ -114,7 +114,7 @@ final class AlkuGramCardAppearanceScreen: ViewController {
 
         self.applyButton.backgroundColor = theme.list.itemCheckColors.fillColor
         self.applyButton.layer.cornerRadius = 26.0
-        self.applyButton.setTitle(alkuGramAppearanceString("Применить", "Apply"), for: .normal)
+        self.applyButton.setTitle(alkuL("Применить", "Apply", "应用", "تطبيق"), for: .normal)
         self.applyButton.setTitleColor(theme.list.itemCheckColors.foregroundColor, for: .normal)
         self.applyButton.titleLabel?.font = Font.semibold(17.0)
         self.applyButton.addTarget(self, action: #selector(self.applyPressed), for: .touchUpInside)
@@ -125,7 +125,7 @@ final class AlkuGramCardAppearanceScreen: ViewController {
         if #available(iOS 13.0, *) {
             self.coinsRow.layer.cornerCurve = .continuous
         }
-        self.coinsLabel.text = alkuGramAppearanceString("Монеты GRAM на карточке", "GRAM coins on the card")
+        self.coinsLabel.text = alkuL("Монеты GRAM на карточке", "GRAM coins on the card", "卡片上的 GRAM 硬币", "عملات GRAM على البطاقة")
         self.coinsLabel.font = Font.regular(17.0)
         self.coinsLabel.textColor = theme.list.itemPrimaryTextColor
         self.coinsSwitch.onTintColor = theme.list.itemSwitchColors.positiveColor
@@ -331,12 +331,6 @@ final class AlkuGramCardAppearanceScreen: ViewController {
         }
         self.scrollView.contentSize = CGSize(width: width, height: y)
     }
-}
-
-private var alkuGramAppearanceIsRussian = false
-
-private func alkuGramAppearanceString(_ ru: String, _ en: String) -> String {
-    return alkuGramAppearanceIsRussian ? ru : en
 }
 
 struct AlkuGramMtwCardCandidate {

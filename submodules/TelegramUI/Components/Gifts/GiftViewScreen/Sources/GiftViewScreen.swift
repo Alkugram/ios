@@ -2613,7 +2613,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                 if self.canDeleteGift || self.alkuGiftMessageId != nil {
                     var items: [ContextMenuItem] = []
                     if self.alkuGiftMessageId != nil {
-                        items.append(.action(ContextMenuActionItem(text: alkuL("Перейти к подарку", "Go to gift"), icon: { theme in
+                        items.append(.action(ContextMenuActionItem(text: alkuL("Перейти к подарку", "Go to gift", "前往礼物", "الانتقال إلى الهدية"), icon: { theme in
                             return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Message"), color: theme.contextMenu.primaryColor)
                         }, action: { [weak self] c, _ in
                             c?.dismiss(completion: nil)
@@ -2649,7 +2649,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                 let strings = presentationData.strings
                 
                 if self.alkuGiftMessageId != nil {
-                    items.append(.action(ContextMenuActionItem(text: alkuL("Перейти к подарку", "Go to gift"), icon: { theme in
+                    items.append(.action(ContextMenuActionItem(text: alkuL("Перейти к подарку", "Go to gift", "前往礼物", "الانتقال إلى الهدية"), icon: { theme in
                         return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Message"), color: theme.contextMenu.primaryColor)
                     }, action: { [weak self] c, _ in
                         c?.dismiss(completion: nil)
@@ -5871,7 +5871,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                                 if let floor {
                                     let floorText = AnyComponentWithIdentity<Empty>(
                                         id: AnyHashable("floor"),
-                                        component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: alkuL("от ", "from ") + alkuGramFormatTon(floor), font: Font.regular(13.0), textColor: theme.list.itemSecondaryTextColor))))
+                                        component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: alkuL("от ", "from ", "来自 ", "من ") + alkuGramFormatTon(floor), font: Font.regular(13.0), textColor: theme.list.itemSecondaryTextColor))))
                                     )
                                     let floorComponent: AnyComponent<Empty>
                                     if type == .backdrop, let colors = market.backdropColors {
@@ -5975,15 +5975,15 @@ private final class GiftViewSheetContent: CombinedComponent {
                         if let listedPrice = market.listedPrice {
                             marketRows.append(.init(
                                 id: "alkuListed",
-                                title: alkuL("Выставлен", "Listed"),
+                                title: alkuL("Выставлен", "Listed", "已上架", "مُدرَج"),
                                 component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: "Portals · " + alkuGramFormatTon(listedPrice), font: tableFont, textColor: tableTextColor))))
                             ))
                         }
                         if let averageSale = market.averageSale {
                             marketRows.append(.init(
                                 id: "alkuAverageSale",
-                                title: alkuL("Сделки, 7 дн.", "Sales, 7 days"),
-                                component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: alkuL("в среднем ", "average ") + alkuGramFormatTon(averageSale), font: tableFont, textColor: tableTextColor))))
+                                title: alkuL("Сделки, 7 дн.", "Sales, 7 days", "销售，7 天", "مبيعات، 7 أيام"),
+                                component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: alkuL("в среднем ", "average ", "平均 ", "متوسط ") + alkuGramFormatTon(averageSale), font: tableFont, textColor: tableTextColor))))
                             ))
                         }
                         tableItems.insert(contentsOf: marketRows, at: hasOriginalInfo ? tableItems.count - 1 : tableItems.count)
@@ -6795,7 +6795,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                         background: buttonBackground,
                         content: AnyComponentWithIdentity(
                             id: AnyHashable("alkuMarket"),
-                            component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: alkuL("Открыть в ", "Open in ") + marketTitle, font: Font.semibold(17.0), textColor: theme.list.itemCheckColors.foregroundColor, paragraphAlignment: .center))))
+                            component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: alkuL("Открыть в ", "Open in ", "在  中打开", "فتح في ") + marketTitle, font: Font.semibold(17.0), textColor: theme.list.itemCheckColors.foregroundColor, paragraphAlignment: .center))))
                         ),
                         isEnabled: true,
                         displaysProgress: false,

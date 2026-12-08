@@ -35,9 +35,26 @@ in `/etc/alkugram-push/AuthKey.p8` (root:alkugram-push, 640). Logs: `journalctl 
 (one line per push: APNs status and reason, never the content). Update:
 
 ```sh
-scp tools/alkugram-push-relay/server.mjs root@<server>:/opt/alkugram-push/server.mjs
-ssh root@<server> systemctl restart alkugram-push
+scp tools/alkugram-push-relay/server.mjs root@81.90.17.154:/opt/alkugram-push/server.mjs
+ssh root@81.90.17.154 systemctl restart alkugram-push
 ```
+
+### Re-signed builds (other bundle ids)
+
+A build re-signed by someone else has their bundle id and team, so APNs accepts its pushes only with
+their key. The app appends its bundle id to the endpoint when it isn't `com.alkugram.ios`:
+`/push/<s|p>/<token>/<account>/<bundleId>`, and asks `GET /topics/<bundleId>` (`{"supported": true|false}`)
+to show in its relay settings whether pushes can arrive. The relay picks the key by that bundle id from
+`/etc/alkugram-push/signers.json` (`SIGNERS_PATH`); an unknown one gets `410` (Telegram drops the
+subscription, the app subscribes again on its next launch):
+
+```json
+{ "com.friend.telegram": { "keyPath": "/etc/alkugram-push/signers/AuthKey_ABCDE12345.p8", "keyId": "ABCDE12345", "teamId": "FGHIJ67890" } }
+```
+
+Keys: `root:alkugram-push`, 640. The file is re-read when it changes (within a minute) or on
+`systemctl kill -s HUP alkugram-push`; no restart needed. Signer instructions: `SIGNERS.md`.
+`worker.js` (Cloudflare) has only the default key.
 
 Telegram sends `aesgcm` (measured: 300–770 byte bodies, `ttl: 2419200`, `urgency: high`).
 POSTs to the stage-1 paths `/push/<deviceId>` get `410 Gone` so Telegram drops those subscriptions.
@@ -47,7 +64,7 @@ POSTs to the stage-1 paths `/push/<deviceId>` get `410 Gone` so Telegram drops t
 ```sh
 cd tools/alkugram-push-relay
 npx wrangler login                                   # opens the browser, sign in to Cloudflare
-npx wrangler secret put APNS_KEY < /path/to/AuthKey.p8
+npx wrangler secret put APNS_KEY < ~/.alkugram-secrets/AuthKey_2457X6L7LH.p8
 npx wrangler deploy                                  # prints https://alkugram-push.<name>.workers.dev
 ```
 

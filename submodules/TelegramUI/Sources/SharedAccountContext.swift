@@ -4212,16 +4212,15 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                     })
                     controller.present(alertController, in: .window(.root))
                 }
-                let isRussian = presentationData.strings.baseLanguageCode == "ru"
                 let actionSheet = ActionSheetController(presentationData: presentationData)
                 actionSheet.setItemGroups([
                     ActionSheetItemGroup(items: [
-                        ActionSheetTextItem(title: isRussian ? "Куда вывести подарок?" : "Where should the gift go?"),
-                        ActionSheetButtonItem(title: isRussian ? "Вывод через Fragment" : "Withdraw via Fragment", color: .accent, action: { [weak actionSheet] in
+                        ActionSheetTextItem(title: alkuL("Куда вывести подарок?", "Where should the gift go?", "礼物要提到哪里？", "إلى أين تُسحب الهدية؟")),
+                        ActionSheetButtonItem(title: alkuL("Вывод через Fragment", "Withdraw via Fragment", "通过 Fragment 提现", "سحب عبر Fragment"), color: .accent, action: { [weak actionSheet] in
                             actionSheet?.dismissAnimated()
                             withdrawViaFragment()
                         }),
-                        ActionSheetButtonItem(title: isRussian ? "Вывод на «Деньги»" : "Withdraw to Money", color: .accent, action: { [weak actionSheet] in
+                        ActionSheetButtonItem(title: alkuL("Вывод на «Деньги»", "Withdraw to Money", "提到「资金」", "سحب إلى «الأموال»"), color: .accent, action: { [weak actionSheet] in
                             actionSheet?.dismissAnimated()
                             moveToMoney()
                         })

@@ -249,9 +249,12 @@ final class ChatListV2ScreenComponent: Component {
             }
             #endif
 
-            let pagerRecognizer = InteractiveTransitionGestureRecognizer(target: self, action: #selector(self.pagerGesture(_:)), allowedDirections: { [weak self] _ in
-                return self?.pagerDirections() ?? []
-            }, edgeWidth: .widthMultiplier(factor: 1.0 / 6.0, min: 22.0, max: 80.0))
+            let pagerRecognizer = InteractiveTransitionGestureRecognizer(target: self, action: #selector(self.pagerGesture(_:)), allowedDirections: { [weak self] point in
+                guard let self else {
+                    return []
+                }
+                return self.pagerDirections(at: point)
+            }, edgeWidth: .widthMultiplier(factor: ChatListV2ScreenComponent.View.pagerEdgeFactor, min: ChatListV2ScreenComponent.View.pagerEdgeMin, max: ChatListV2ScreenComponent.View.pagerEdgeMax))
             pagerRecognizer.delegate = self
             pagerRecognizer.delaysTouchesBegan = false
             pagerRecognizer.cancelsTouchesInView = true
@@ -955,6 +958,24 @@ final class ChatListV2ScreenComponent: Component {
         }
 
         // MARK: The pager (CLCN:559-823)
+
+        private static let pagerEdgeFactor: CGFloat = 1.0 / 6.0
+        private static let pagerEdgeMin: CGFloat = 22.0
+        private static let pagerEdgeMax: CGFloat = 80.0
+
+        /// AlkuGram: the camera's left edge is offered only to a touch that starts in the pager's edge strip. Over the
+        /// rows (which swipe sideways themselves) a recognizer allowing an edge direction gives its centre directions
+        /// to them (`interactiveTransitionDirections`), so offering `.rightEdge` everywhere would cost the first
+        /// folder its swipe towards the next one.
+        private func pagerDirections(at point: CGPoint) -> InteractiveTransitionGestureRecognizerDirections {
+            let directions = self.pagerDirections()
+            if directions == [.leftCenter, .rightEdge] {
+                let width = self.pagesContainer.bounds.width
+                let edgeWidth = max(ChatListV2ScreenComponent.View.pagerEdgeMin, min(width * ChatListV2ScreenComponent.View.pagerEdgeFactor, ChatListV2ScreenComponent.View.pagerEdgeMax))
+                return point.x < edgeWidth ? directions : [.leftCenter]
+            }
+            return directions
+        }
 
         private func pagerDirections() -> InteractiveTransitionGestureRecognizerDirections {
             guard let component = self.component, let page = self.page, self.inlinePage == nil else {

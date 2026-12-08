@@ -322,13 +322,13 @@ final class AlkuGramLiveActivityController {
         if settings.liveActivityConnection, let status = self.inputs.connection {
             switch status {
             case .waitingForNetwork:
-                connection = alkuL("Нет сети", "No Network")
+                connection = alkuL("Нет сети", "No Network", "无网络", "لا يوجد اتصال")
             case .connecting:
-                connection = alkuL("Подключение", "Connecting")
+                connection = alkuL("Подключение", "Connecting", "正在连接", "جارٍ الاتصال")
             case .updating:
-                connection = alkuL("Обновление", "Updating")
+                connection = alkuL("Обновление", "Updating", "正在更新", "جارٍ التحديث")
             case .online:
-                connection = alkuL("В сети", "Online")
+                connection = alkuL("В сети", "Online", "在线", "متصل")
             }
         }
 
@@ -343,8 +343,9 @@ final class AlkuGramLiveActivityController {
             backgroundSince: self.backgroundSince,
             unreadCount: settings.liveActivityUnread ? self.inputs.unreadCount : nil,
             isEnglish: alkuGramIsEnglish,
-            isConnected: connection == alkuL("В сети", "Online"),
-            message: settings.liveActivityMessages ? self.inputs.message : nil
+            isConnected: connection == alkuL("В сети", "Online", "在线", "متصل"),
+            message: settings.liveActivityMessages ? self.inputs.message : nil,
+            uiLanguage: alkuGramLanguage.rawValue
         )
 
         let shouldExist = self.inputs.context != nil && settings.backgroundActivityEnabled && settings.liveActivityEnabled && ActivityAuthorizationInfo().areActivitiesEnabled && (settings.liveActivityAlways || settings.liveActivityMessages || hasWork)
@@ -467,30 +468,30 @@ private func alkuGramNotificationText(_ message: Message) -> String {
     }
     for media in message.media {
         if media is TelegramMediaImage {
-            return alkuL("📷 Фото", "📷 Photo")
+            return alkuL("📷 Фото", "📷 Photo", "📷 照片", "📷 صورة")
         } else if let file = media as? TelegramMediaFile {
             if file.isSticker || file.isAnimatedSticker || file.isVideoSticker {
-                return alkuL("Стикер", "Sticker")
+                return alkuL("Стикер", "Sticker", "贴纸", "ملصق")
             } else if file.isInstantVideo {
-                return alkuL("🎥 Видеосообщение", "🎥 Video message")
+                return alkuL("🎥 Видеосообщение", "🎥 Video message", "🎥 视频消息", "🎥 رسالة فيديو")
             } else if file.isVoice {
-                return alkuL("🎤 Голосовое сообщение", "🎤 Voice message")
+                return alkuL("🎤 Голосовое сообщение", "🎤 Voice message", "🎤 语音消息", "🎤 رسالة صوتية")
             } else if file.isVideo {
-                return alkuL("🎥 Видео", "🎥 Video")
+                return alkuL("🎥 Видео", "🎥 Video", "🎥 视频", "🎥 فيديو")
             } else if file.isMusic {
-                return alkuL("🎵 Музыка", "🎵 Music")
+                return alkuL("🎵 Музыка", "🎵 Music", "🎵 音乐", "🎵 موسيقى")
             } else {
-                return alkuL("📎 Файл", "📎 File")
+                return alkuL("📎 Файл", "📎 File", "📎 文件", "📎 ملف")
             }
         } else if media is TelegramMediaMap {
-            return alkuL("📍 Геопозиция", "📍 Location")
+            return alkuL("📍 Геопозиция", "📍 Location", "📍 位置", "📍 الموقع")
         } else if media is TelegramMediaPoll {
-            return alkuL("📊 Опрос", "📊 Poll")
+            return alkuL("📊 Опрос", "📊 Poll", "📊 投票", "📊 استطلاع")
         } else if media is TelegramMediaContact {
-            return alkuL("👤 Контакт", "👤 Contact")
+            return alkuL("👤 Контакт", "👤 Contact", "👤 联系人", "👤 جهة اتصال")
         }
     }
-    return alkuL("Новое сообщение", "New message")
+    return alkuL("Новое сообщение", "New message", "新消息", "رسالة جديدة")
 }
 
 /// AlkuGram: whether this build may show communication notifications (the sender's avatar instead of the app

@@ -2796,7 +2796,7 @@ private final class WalletSendScreenComponent: Component {
             let showsSendAll = (self.walletBalance ?? 0) > 0 && self.amount != self.walletBalance && self.amountSource == .manual
             var sendAllSize = CGSize()
             if showsSendAll {
-                self.sendAllButton.setAttributedTitle(NSAttributedString(string: environment.strings.baseLanguageCode == "ru" ? "Всё" : "Max", font: Font.semibold(13.0), textColor: theme.list.itemAccentColor), for: .normal)
+                self.sendAllButton.setAttributedTitle(NSAttributedString(string: alkuL("Всё", "Max", "全部", "الكل"), font: Font.semibold(13.0), textColor: theme.list.itemAccentColor), for: .normal)
                 self.sendAllButton.backgroundColor = theme.list.itemAccentColor.withMultipliedAlpha(0.15)
                 self.sendAllButton.contentEdgeInsets = UIEdgeInsets(top: 0.0, left: 9.0, bottom: 0.0, right: 9.0)
                 let fitted = self.sendAllButton.sizeThatFits(CGSize(width: 100.0, height: 22.0))

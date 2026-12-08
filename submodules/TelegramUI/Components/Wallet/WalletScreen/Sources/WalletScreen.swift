@@ -38,6 +38,7 @@ import PasscodeCore
 import Markdown
 import TabSelectorComponent
 import PromptUI
+import TelegramUIPreferences
 
 private let walletSectionOverscan: CGFloat = 100.0
 private let walletCollectibleItemHeight: CGFloat = 58.0 // AlkuGram: Assets and tonapi rows
@@ -1979,7 +1980,6 @@ private final class WalletScreenComponent: Component {
 
         /// Lays out the NFT / Telegram Gifts switch and returns its bottom edge.
         private func alkuGramUpdateCollectionsSelector(component: WalletScreenComponent, theme: PresentationTheme, strings: PresentationStrings, frame: CGRect) -> CGFloat {
-            let isRussian = strings.baseLanguageCode == "ru"
             let size = self.alkuGramCollectionsSelector.update(
                 transition: .immediate,
                 component: AnyComponent(TabSelectorComponent(
@@ -1993,7 +1993,7 @@ private final class WalletScreenComponent: Component {
                     customLayout: TabSelectorComponent.CustomLayout(font: Font.medium(14.0), spacing: 2.0),
                     items: [
                         TabSelectorComponent.Item(id: AnyHashable(AlkuGramCollectionsSubsection.nft.rawValue), title: "NFT"),
-                        TabSelectorComponent.Item(id: AnyHashable(AlkuGramCollectionsSubsection.gifts.rawValue), title: isRussian ? "Подарки Telegram" : "Telegram Gifts")
+                        TabSelectorComponent.Item(id: AnyHashable(AlkuGramCollectionsSubsection.gifts.rawValue), title: alkuL("Подарки Telegram", "Telegram Gifts", "Telegram 礼物", "هدايا Telegram"))
                     ],
                     selectedId: AnyHashable(self.alkuGramCollectionsSubsection.rawValue),
                     reorderItem: nil,
@@ -2061,11 +2061,10 @@ private final class WalletScreenComponent: Component {
                 decorator.remove(giftId: gift.id, targetRect: sourceRect, container: self)
             } else if decorator.stickerCount >= AlkuGramCardGiftStore.maxCount {
                 let presentationData = self.currentPresentationData(for: component).initial
-                let isRussian = presentationData.strings.baseLanguageCode == "ru"
                 self.environment?.controller()?.present(
                     UndoOverlayController(
                         presentationData: presentationData,
-                        content: .info(title: nil, text: isRussian ? "На карте помещается до \(AlkuGramCardGiftStore.maxCount) подарков. Нажмите на подарок с меткой «на карте», чтобы снять его." : "The card holds up to \(AlkuGramCardGiftStore.maxCount) gifts. Tap a gift marked “on card” to take it off.", timeout: nil, customUndoText: nil),
+                        content: .info(title: nil, text: alkuL("На карте помещается до \(AlkuGramCardGiftStore.maxCount) подарков. Нажмите на подарок с меткой «на карте», чтобы снять его.", "The card holds up to \(AlkuGramCardGiftStore.maxCount) gifts. Tap a gift marked “on card” to take it off.", "卡片最多放 \(AlkuGramCardGiftStore.maxCount) 个礼物。点带有「在卡片上」标记的礼物即可取下。", "تتسع البطاقة لما يصل إلى \(AlkuGramCardGiftStore.maxCount) هدايا. اضغط على هدية عليها علامة «على البطاقة» لإزالتها."), timeout: nil, customUndoText: nil),
                         position: .bottom,
                         action: { _ in false }
                     ),
@@ -2085,12 +2084,11 @@ private final class WalletScreenComponent: Component {
                 return
             }
             let presentationData = self.currentPresentationData(for: component).initial
-            let isRussian = presentationData.strings.baseLanguageCode == "ru"
             let isOnCard = decorator.isOnCard(gift.id)
             let isBackdrop = decorator.backdropId == gift.id
             var items: [ContextMenuItem] = []
             items.append(.action(ContextMenuActionItem(
-                text: isBackdrop ? (isRussian ? "Убрать фон" : "Remove Background") : (isRussian ? "Сделать фоном карты" : "Use as Card Background"),
+                text: isBackdrop ? alkuL("Убрать фон", "Remove Background", "移除背景", "إزالة الخلفية") : alkuL("Сделать фоном карты", "Use as Card Background", "设为卡片背景", "استخدامها كخلفية للبطاقة"),
                 icon: { theme in
                     return generateTintedImage(image: UIImage(bundleImageName: isBackdrop ? "Chat/Context Menu/Delete" : "Chat/Context Menu/Customize"), color: theme.contextMenu.primaryColor)
                 },
@@ -2104,7 +2102,7 @@ private final class WalletScreenComponent: Component {
                 }
             )))
             items.append(.action(ContextMenuActionItem(
-                text: isOnCard ? (isRussian ? "Снять с карты" : "Take off the Card") : (isRussian ? "Поставить на карту" : "Put on the Card"),
+                text: isOnCard ? alkuL("Снять с карты", "Take off the Card", "从卡片上取下", "إزالة من البطاقة") : alkuL("Поставить на карту", "Put on the Card", "放到卡片上", "وضعها على البطاقة"),
                 icon: { theme in
                     return generateTintedImage(image: UIImage(bundleImageName: isOnCard ? "Chat/Context Menu/RemoveFromFolder" : "Chat/Context Menu/AddSticker"), color: theme.contextMenu.primaryColor)
                 },
@@ -2489,7 +2487,7 @@ private final class WalletScreenComponent: Component {
                         HorizontalTabsComponent.Tab(
                             id: assetsTabId,
                             content: .title(HorizontalTabsComponent.Tab.Title(
-                                text: environment.strings.baseLanguageCode == "ru" ? "Активы" : "Assets",
+                                text: alkuL("Активы", "Assets", "资产", "الأصول"),
                                 entities: [],
                                 enableAnimations: false
                             )),
@@ -3396,14 +3394,13 @@ private final class WalletScreenComponent: Component {
                 return
             }
             let presentationData = component.context.sharedContext.currentPresentationData.with { $0 }
-            let isRu = presentationData.strings.baseLanguageCode == "ru"
             var actions: [TextAlertAction] = []
             if jetton.walletAddress != nil {
-                actions.append(TextAlertAction(type: .defaultAction, title: isRu ? "Отправить" : "Send", action: { [weak self] in
+                actions.append(TextAlertAction(type: .defaultAction, title: alkuL("Отправить", "Send", "发送", "إرسال"), action: { [weak self] in
                     self?.alkuGramSendJettonAskAddress(jetton)
                 }))
             }
-            actions.append(TextAlertAction(type: .genericAction, title: isRu ? "Обозреватель" : "Explorer", action: {
+            actions.append(TextAlertAction(type: .genericAction, title: alkuL("Обозреватель", "Explorer", "区块浏览器", "المستكشف"), action: {
                 component.context.sharedContext.applicationBindings.openUrl("https://tonviewer.com/\(jetton.address)")
             }))
             actions.append(TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}))
@@ -3425,8 +3422,7 @@ private final class WalletScreenComponent: Component {
                         return
                     }
                     guard let resolved = WalletContext.transferAddress(from: address) else {
-                        let isRu = component.context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode == "ru"
-                        self.alkuGramPresentJettonError(isRu ? "Неверный адрес." : "Invalid address.")
+                        self.alkuGramPresentJettonError(alkuL("Неверный адрес.", "Invalid address.", "地址无效。", "عنوان غير صالح."))
                         return
                     }
                     let name = peer.map { $0.compactDisplayTitle }
@@ -3443,19 +3439,18 @@ private final class WalletScreenComponent: Component {
             guard let component = self.component, let controller = self.environment?.controller() else {
                 return
             }
-            let isRu = component.context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode == "ru"
             let available = alkuGramDecimalAmountText(raw: jetton.rawBalance, decimals: jetton.decimals)
             let to = recipientName ?? alkuGramShortAddress(address)
-            controller.present(promptController(context: component.context, text: isRu ? "Сколько \(jetton.symbol) отправить: \(to)?" : "How much \(jetton.symbol) to send to \(to)?", subtitle: isRu ? "Доступно: \(available)" : "Available: \(available)", value: nil, placeholder: "0", characterLimit: 40, apply: { [weak self] text in
+            controller.present(promptController(context: component.context, text: alkuL("Сколько \(jetton.symbol) отправить: \(to)?", "How much \(jetton.symbol) to send to \(to)?", "向 \(to) 发送多少 \(jetton.symbol)？", "كم \(jetton.symbol) تريد إرسالها إلى \(to)؟"), subtitle: alkuL("Доступно: \(available)", "Available: \(available)", "可用：\(available)", "المتوفر: \(available)"), value: nil, placeholder: "0", characterLimit: 40, apply: { [weak self] text in
                 guard let self, let text, !text.isEmpty else {
                     return
                 }
                 guard let raw = alkuGramRawTokenAmount(text, decimals: jetton.decimals), raw != "0" else {
-                    self.alkuGramPresentJettonError(isRu ? "Неверная сумма." : "Invalid amount.")
+                    self.alkuGramPresentJettonError(alkuL("Неверная сумма.", "Invalid amount.", "金额无效。", "مبلغ غير صالح."))
                     return
                 }
                 guard alkuGramCompareDecimalStrings(raw, jetton.rawBalance) <= 0 else {
-                    self.alkuGramPresentJettonError(isRu ? "Недостаточно \(jetton.symbol)." : "Not enough \(jetton.symbol).")
+                    self.alkuGramPresentJettonError(alkuL("Недостаточно \(jetton.symbol).", "Not enough \(jetton.symbol).", "\(jetton.symbol) 不足。", "لا يكفي \(jetton.symbol)."))
                     return
                 }
                 self.alkuGramSendJettonAskComment(jetton, address: address, recipientName: recipientName, rawAmount: raw)
@@ -3466,8 +3461,7 @@ private final class WalletScreenComponent: Component {
             guard let component = self.component, let controller = self.environment?.controller() else {
                 return
             }
-            let isRu = component.context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode == "ru"
-            controller.present(promptController(context: component.context, text: isRu ? "Комментарий (необязательно)" : "Comment (optional)", value: nil, placeholder: isRu ? "Комментарий" : "Comment", characterLimit: 500, apply: { [weak self] text in
+            controller.present(promptController(context: component.context, text: alkuL("Комментарий (необязательно)", "Comment (optional)", "备注（可选）", "تعليق (اختياري)"), value: nil, placeholder: alkuL("Комментарий", "Comment", "备注", "تعليق"), characterLimit: 500, apply: { [weak self] text in
                 guard let self, text != nil else {
                     return
                 }
@@ -3482,7 +3476,6 @@ private final class WalletScreenComponent: Component {
                 return
             }
             let walletContext = component.walletContext
-            let isRu = component.context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode == "ru"
             self.alkuGramJettonTransferDisposable.set((walletContext.alkuGramPrepareJettonTransfer(jettonWalletAddress: jettonWallet, address: address, amount: rawAmount, comment: comment)
             |> deliverOnMainQueue).start(next: { [weak self] prepared in
                 guard let self, let component = self.component, let controller = self.environment?.controller() else {
@@ -3493,19 +3486,17 @@ private final class WalletScreenComponent: Component {
                 let amountText = "\(alkuGramDecimalAmountText(raw: rawAmount, decimals: jetton.decimals)) \(jetton.symbol)"
                 let gram = String(format: "%.4f", Double(prepared.fee + prepared.amount) / 1_000_000_000.0)
                 let shortAddress = recipientName.map { "\($0) (\(alkuGramShortAddress(address)))" } ?? alkuGramShortAddress(address)
-                let text = isRu
-                    ? "Отправить \(amountText) на \(shortAddress)?\n\nСписание с баланса до \(gram) TON на комиссию, неизрасходованное вернётся."
-                    : "Send \(amountText) to \(shortAddress)?\n\nUp to \(gram) TON is taken for fees; what is not used comes back."
-                controller.present(textAlertController(context: component.context, title: isRu ? "Подтвердите перевод" : "Confirm Transfer", text: text, actions: [
+                let text = alkuL("Отправить \(amountText) на \(shortAddress)?\n\nСписание с баланса до \(gram) TON на комиссию, неизрасходованное вернётся.", "Send \(amountText) to \(shortAddress)?\n\nUp to \(gram) TON is taken for fees; what is not used comes back.", "向 \(shortAddress) 发送 \(amountText)？\n\n将从余额扣除最多 \(gram) TON 作为手续费，未使用的部分会退回。", "إرسال \(amountText) إلى \(shortAddress)؟\n\nيُخصم من الرصيد ما يصل إلى \(gram) TON كرسوم، ويعود ما لم يُستخدم.")
+                controller.present(textAlertController(context: component.context, title: alkuL("Подтвердите перевод", "Confirm Transfer", "确认转账", "تأكيد التحويل"), text: text, actions: [
                     TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {
                         _ = walletContext.discardPreparedTransfer(prepared).start()
                     }),
-                    TextAlertAction(type: .defaultAction, title: isRu ? "Отправить" : "Send", action: { [weak self] in
+                    TextAlertAction(type: .defaultAction, title: alkuL("Отправить", "Send", "发送", "إرسال"), action: { [weak self] in
                         self?.alkuGramSubmitJettonTransfer(prepared, amountText: amountText)
                     })
                 ]), in: .window(.root))
             }, error: { [weak self] error in
-                self?.alkuGramPresentJettonError(isRu ? "Не удалось подготовить перевод: \(error)" : "Could not prepare the transfer: \(error)")
+                self?.alkuGramPresentJettonError(alkuL("Не удалось подготовить перевод: \(error)", "Could not prepare the transfer: \(error)", "无法准备转账：\(error)", "تعذر تجهيز التحويل: \(error)"))
             }))
         }
 
@@ -3513,18 +3504,17 @@ private final class WalletScreenComponent: Component {
             guard let component = self.component else {
                 return
             }
-            let isRu = component.context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode == "ru"
             self.alkuGramJettonTransferDisposable.set((component.walletContext.submitTransfer(prepared)
             |> deliverOnMainQueue).start(next: { [weak self] _ in
                 guard let self, let component = self.component, let controller = self.environment?.controller() else {
                     return
                 }
                 let presentationData = component.context.sharedContext.currentPresentationData.with { $0 }
-                controller.present(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: isRu ? "\(amountText) отправлено" : "\(amountText) sent", timeout: nil, customUndoText: nil), elevatedLayout: false, action: { _ in return false }), in: .current)
+                controller.present(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: alkuL("\(amountText) отправлено", "\(amountText) sent", "已发送 \(amountText)", "تم إرسال \(amountText)"), timeout: nil, customUndoText: nil), elevatedLayout: false, action: { _ in return false }), in: .current)
                 self.alkuGramJettonsAddress = nil
                 self.componentState?.updated(transition: .immediate)
             }, error: { [weak self] error in
-                self?.alkuGramPresentJettonError(isRu ? "Перевод не отправлен: \(error)" : "The transfer was not sent: \(error)")
+                self?.alkuGramPresentJettonError(alkuL("Перевод не отправлен: \(error)", "The transfer was not sent: \(error)", "转账未发送：\(error)", "لم يُرسل التحويل: \(error)"))
             }))
         }
 
@@ -3950,7 +3940,7 @@ private final class WalletScreenComponent: Component {
                     }
                 )),
                 .action(ContextMenuActionItem(
-                    text: presentationData.strings.baseLanguageCode == "ru" ? "Оформление" : "Appearance",
+                    text: alkuL("Оформление", "Appearance", "外观", "المظهر"),
                     icon: { theme in
                         return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Customize"), color: theme.contextMenu.primaryColor)
                     },
@@ -3960,8 +3950,8 @@ private final class WalletScreenComponent: Component {
                     }
                 )),
                 .action(ContextMenuActionItem(
-                    text: presentationData.strings.baseLanguageCode == "ru" ? "На карте" : "On the Card",
-                    textLayout: .secondLineWithValue(AlkuGramCardDecorationStore.shared.current == .stickers ? (presentationData.strings.baseLanguageCode == "ru" ? "Стикеры" : "Stickers") : (presentationData.strings.baseLanguageCode == "ru" ? "Анимированные подарки" : "Animated Gifts")),
+                    text: alkuL("На карте", "On the Card", "在卡片上", "على البطاقة"),
+                    textLayout: .secondLineWithValue(AlkuGramCardDecorationStore.shared.current == .stickers ? alkuL("Стикеры", "Stickers", "贴纸", "ملصقات") : alkuL("Анимированные подарки", "Animated Gifts", "动态礼物", "هدايا متحركة")),
                     icon: { theme in
                         return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Sticker"), color: theme.contextMenu.primaryColor)
                     },
@@ -3994,8 +3984,8 @@ private final class WalletScreenComponent: Component {
                                 }
                             )),
                             .separator,
-                            option(.stickers, presentationData.strings.baseLanguageCode == "ru" ? "Стикеры" : "Stickers"),
-                            option(.animatedGifts, presentationData.strings.baseLanguageCode == "ru" ? "Анимированные подарки" : "Animated Gifts")
+                            option(.stickers, alkuL("Стикеры", "Stickers", "贴纸", "ملصقات")),
+                            option(.animatedGifts, alkuL("Анимированные подарки", "Animated Gifts", "动态礼物", "هدايا متحركة"))
                         ]
                         contextController?.pushItems(items: .single(ContextController.Items(content: .list(items))))
                     }
@@ -5092,7 +5082,7 @@ private final class WalletScreenComponent: Component {
                                 return AnyComponent(ListActionItemComponent(
                                     theme: itemTheme,
                                     style: .glass,
-                                    title: AnyComponent(AlkuGramAssetItemComponent(theme: itemTheme, icon: nil, iconUrl: nil, title: Locale.preferredLanguages.first?.hasPrefix("ru") == true ? "Нет NFT" : "No NFTs", subtitle: Locale.preferredLanguages.first?.hasPrefix("ru") == true ? "Подарки, юзернеймы и номера появятся здесь" : "Gifts, usernames and numbers will appear here", value: "", valueSubtitle: nil)),
+                                    title: AnyComponent(AlkuGramAssetItemComponent(theme: itemTheme, icon: nil, iconUrl: nil, title: alkuL("Нет NFT", "No NFTs", "没有 NFT", "لا توجد NFT"), subtitle: alkuL("Подарки, юзернеймы и номера появятся здесь", "Gifts, usernames and numbers will appear here", "礼物、用户名和号码会显示在这里", "ستظهر الهدايا وأسماء المستخدمين والأرقام هنا"), value: "", valueSubtitle: nil)),
                                     contentInsets: UIEdgeInsets(top: 9.0, left: 0.0, bottom: 9.0, right: 0.0),
                                     separatorInset: 60.0,
                                     icon: nil,

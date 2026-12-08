@@ -590,7 +590,7 @@ public final class ChatMessageWidgetBubbleContentNode: ChatMessageBubbleContentN
                     statusApply = nil
                 }
                 let presentationData = item.presentationData
-                let pillStrings = alkuGramBotWidgetsDisabled() && !failedToStart ? UnsupportedContentPillStrings(title: alkuL("Виджет отключён", "Widget Disabled"), text: alkuL("Виджеты ботов отключены в настройках AlkuGram.", "Bot widgets are turned off in AlkuGram settings."), action: alkuL("Понятно", "OK")) : UnsupportedContentPillStrings(strings: presentationData.strings)
+                let pillStrings = alkuGramBotWidgetsDisabled() && !failedToStart ? UnsupportedContentPillStrings(title: alkuL("Виджет отключён", "Widget Disabled", "小组件已禁用", "تم تعطيل الودجت"), text: alkuL("Виджеты ботов отключены в настройках AlkuGram.", "Bot widgets are turned off in AlkuGram settings.", "AlkuGram 设置中已关闭机器人小组件。", "تم إيقاف أدوات البوت في إعدادات AlkuGram."), action: alkuL("Понятно", "OK", "知道了", "حسناً")) : UnsupportedContentPillStrings(strings: presentationData.strings)
                 let pillColors = UnsupportedContentPillColors(
                     fill: selectDateFillStaticColor(theme: presentationData.theme.theme, wallpaper: presentationData.theme.wallpaper),
                     primaryText: serviceMessageColorComponents(theme: presentationData.theme.theme, wallpaper: presentationData.theme.wallpaper).primaryText,

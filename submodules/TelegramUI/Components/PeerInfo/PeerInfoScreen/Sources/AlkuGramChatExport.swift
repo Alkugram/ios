@@ -316,7 +316,7 @@ private func alkuGramExportHTML(context: AccountContext, peer: EnginePeer, messa
         isGroup = false
     }
 
-    let locale = Locale(identifier: alkuL("ru_RU", "en_US"))
+    let locale = Locale(identifier: alkuL("ru_RU", "en_US", "en_US", "en_US"))
     let dayFormatter = DateFormatter()
     dayFormatter.locale = locale
     dayFormatter.dateFormat = "d MMMM yyyy"
@@ -364,14 +364,14 @@ private func alkuGramExportHTML(context: AccountContext, peer: EnginePeer, messa
             bubble += "<div class=\"author\" style=\"color:\(alkuGramAuthorColor(author.id))\">\(alkuGramHTMLEscape(author.displayTitle(strings: strings, displayOrder: nameOrder)))</div>"
         }
         if let forwardInfo = message.forwardInfo {
-            let source = forwardInfo.author.flatMap { EnginePeer($0).displayTitle(strings: strings, displayOrder: nameOrder) } ?? forwardInfo.authorSignature ?? alkuL("скрытый пользователь", "a hidden user")
-            bubble += "<div class=\"forward\">\(alkuL("Переслано от", "Forwarded from")) <b>\(alkuGramHTMLEscape(source))</b></div>"
+            let source = forwardInfo.author.flatMap { EnginePeer($0).displayTitle(strings: strings, displayOrder: nameOrder) } ?? forwardInfo.authorSignature ?? alkuL("скрытый пользователь", "a hidden user", "隐藏用户", "مستخدم مخفي")
+            bubble += "<div class=\"forward\">\(alkuL("Переслано от", "Forwarded from", "转发自", "أُعيد توجيهه من")) <b>\(alkuGramHTMLEscape(source))</b></div>"
         }
         for attribute in message.attributes {
             if let reply = attribute as? ReplyMessageAttribute {
                 let target = messageById[reply.messageId] ?? message.associatedMessages[reply.messageId].flatMap(EngineMessage.init)
                 var replyAuthor = ""
-                var replyText = alkuL("Сообщение", "Message")
+                var replyText = alkuL("Сообщение", "Message", "消息", "رسالة")
                 if let target {
                     replyAuthor = target.author?.displayTitle(strings: strings, displayOrder: nameOrder) ?? ""
                     let description = descriptionStringForMessage(contentSettings: contentSettings, message: target, strings: strings, nameDisplayOrder: nameOrder, dateTimeFormat: presentationData.dateTimeFormat, accountPeerId: accountPeerId).0.string
@@ -389,7 +389,7 @@ private func alkuGramExportHTML(context: AccountContext, peer: EnginePeer, messa
                 if let photo = photos[message.id] {
                     mediaHTML += "<img class=\"photo\" loading=\"lazy\" src=\"\(photo)\" onclick=\"zoom(this)\">"
                 } else {
-                    mediaHTML += "<div class=\"file\">🖼 \(alkuL("Фото", "Photo"))</div>"
+                    mediaHTML += "<div class=\"file\">🖼 \(alkuL("Фото", "Photo", "照片", "صورة"))</div>"
                 }
             } else if let file = media as? TelegramMediaFile {
                 if file.isSticker || file.isAnimatedSticker || file.isVideoSticker {
@@ -401,19 +401,19 @@ private func alkuGramExportHTML(context: AccountContext, peer: EnginePeer, messa
                     }
                     mediaHTML += "<div class=\"sticker\">\(alkuGramHTMLEscape(emoji))</div>"
                 } else if file.isInstantVideo {
-                    mediaHTML += "<div class=\"file\">⏺ \(alkuL("Видеосообщение", "Video message")) · \(alkuGramDurationString(file.duration))</div>"
+                    mediaHTML += "<div class=\"file\">⏺ \(alkuL("Видеосообщение", "Video message", "视频消息", "رسالة فيديو")) · \(alkuGramDurationString(file.duration))</div>"
                 } else if file.isVoice {
-                    mediaHTML += "<div class=\"file\">🎤 \(alkuL("Голосовое сообщение", "Voice message")) · \(alkuGramDurationString(file.duration))</div>"
+                    mediaHTML += "<div class=\"file\">🎤 \(alkuL("Голосовое сообщение", "Voice message", "语音消息", "رسالة صوتية")) · \(alkuGramDurationString(file.duration))</div>"
                 } else if file.isVideo || file.isAnimated {
                     if let preview = photos[message.id] {
                         mediaHTML += "<div class=\"video\"><img class=\"photo\" loading=\"lazy\" src=\"\(preview)\"><span>▶ \(file.isAnimated ? "GIF" : alkuGramDurationString(file.duration))</span></div>"
                     } else {
-                        mediaHTML += "<div class=\"file\">🎬 \(file.isAnimated ? "GIF" : alkuL("Видео", "Video")) · \(alkuGramDurationString(file.duration))</div>"
+                        mediaHTML += "<div class=\"file\">🎬 \(file.isAnimated ? "GIF" : alkuL("Видео", "Video", "视频", "فيديو")) · \(alkuGramDurationString(file.duration))</div>"
                     }
                 } else if file.isMusic {
-                    mediaHTML += "<div class=\"file\">🎵 \(alkuGramHTMLEscape(file.fileName ?? alkuL("Аудио", "Audio"))) · \(alkuGramDurationString(file.duration))</div>"
+                    mediaHTML += "<div class=\"file\">🎵 \(alkuGramHTMLEscape(file.fileName ?? alkuL("Аудио", "Audio", "音频", "صوت"))) · \(alkuGramDurationString(file.duration))</div>"
                 } else {
-                    mediaHTML += "<div class=\"file\">📄 \(alkuGramHTMLEscape(file.fileName ?? alkuL("Файл", "File"))) <small>\(alkuGramSizeString(file.size))</small></div>"
+                    mediaHTML += "<div class=\"file\">📄 \(alkuGramHTMLEscape(file.fileName ?? alkuL("Файл", "File", "文件", "ملف"))) <small>\(alkuGramSizeString(file.size))</small></div>"
                 }
             } else if !(media is TelegramMediaWebpage) {
                 let description = descriptionStringForMessage(contentSettings: contentSettings, message: message, strings: strings, nameDisplayOrder: nameOrder, dateTimeFormat: presentationData.dateTimeFormat, accountPeerId: accountPeerId).0.string
@@ -436,7 +436,7 @@ private func alkuGramExportHTML(context: AccountContext, peer: EnginePeer, messa
 
         var meta = timeFormatter.string(from: date)
         if message.attributes.contains(where: { $0 is EditedMessageAttribute }) {
-            meta = alkuL("изм. ", "edited ") + meta
+            meta = alkuL("изм. ", "edited ", "已编辑 ", "معدّل ") + meta
         }
         bubble += "<div class=\"meta\" title=\"\(alkuGramHTMLEscape(fullFormatter.string(from: date)))\">\(meta)</div>"
 
@@ -451,11 +451,11 @@ private func alkuGramExportHTML(context: AccountContext, peer: EnginePeer, messa
         backgroundCSS = ""
     }
 
-    let subtitle = alkuL("Экспорт AlkuGram · \(messages.count) сообщений · \(fullFormatter.string(from: Date()))", "AlkuGram export · \(messages.count) messages · \(fullFormatter.string(from: Date()))")
+    let subtitle = alkuL("Экспорт AlkuGram · \(messages.count) сообщений · \(fullFormatter.string(from: Date()))", "AlkuGram export · \(messages.count) messages · \(fullFormatter.string(from: Date()))", "AlkuGram 导出 · \(messages.count) 条消息 · \(fullFormatter.string(from: Date()))", "تصدير AlkuGram · \(messages.count) رسالة · \(fullFormatter.string(from: Date()))")
 
     return """
     <!doctype html>
-    <html lang="\(alkuL("ru", "en"))">
+    <html lang="\(alkuL("ru", "en", "en", "en"))">
     <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -545,12 +545,12 @@ extension PeerInfoScreenNode {
         }
         actionSheet.setItemGroups([
             ActionSheetItemGroup(items: [
-                ActionSheetTextItem(title: alkuL("Вся переписка одной HTML-страницей: открывается в любом браузере, фон закреплён и повторяется.", "The whole conversation as one HTML page: it opens in any browser, over a fixed repeating background.")),
-                ActionSheetButtonItem(title: alkuL("С фотографиями", "With Photos"), color: .accent, action: { [weak actionSheet] in
+                ActionSheetTextItem(title: alkuL("Вся переписка одной HTML-страницей: открывается в любом браузере, фон закреплён и повторяется.", "The whole conversation as one HTML page: it opens in any browser, over a fixed repeating background.", "整段对话导出为单一 HTML 页面：可在任意浏览器打开，固定重复背景。", "المحادثة كاملة كصفحة HTML واحدة: تفتح في أي متصفح، بخلفية ثابتة متكررة.")),
+                ActionSheetButtonItem(title: alkuL("С фотографиями", "With Photos", "含照片", "مع صور"), color: .accent, action: { [weak actionSheet] in
                     actionSheet?.dismissAnimated()
                     start(true)
                 }),
-                ActionSheetButtonItem(title: alkuL("Только текст", "Text Only"), color: .accent, action: { [weak actionSheet] in
+                ActionSheetButtonItem(title: alkuL("Только текст", "Text Only", "仅文本", "نص فقط"), color: .accent, action: { [weak actionSheet] in
                     actionSheet?.dismissAnimated()
                     start(false)
                 })
@@ -594,16 +594,16 @@ private func alkuGramStartChatExport(context: AccountContext, peerId: EnginePeer
                 return .single(nil)
             }
             return alkuGramExportLoadHistory(context: context, peerId: peerId, progress: { loaded, total in
-                report(historyShare * Double(loaded) / Double(max(1, total)), alkuL("Сообщения: \(loaded) из \(total)", "Messages: \(loaded) of \(total)"))
+                report(historyShare * Double(loaded) / Double(max(1, total)), alkuL("Сообщения: \(loaded) из \(total)", "Messages: \(loaded) of \(total)", "消息：\(loaded) / \(total)", "الرسائل: \(loaded) من \(total)"))
             })
             |> mapToSignal { messages -> Signal<(EnginePeer, String)?, NoError> in
                 let photos: Signal<[EngineMessage.Id: String], NoError> = includePhotos ? alkuGramExportPhotos(context: context, messages: messages, progress: { done, total in
-                    report(historyShare + 0.45 * Double(done) / Double(max(1, total)), alkuL("Фото: \(done) из \(total)", "Photos: \(done) of \(total)"))
+                    report(historyShare + 0.45 * Double(done) / Double(max(1, total)), alkuL("Фото: \(done) из \(total)", "Photos: \(done) of \(total)", "照片：\(done) / \(total)", "الصور: \(done) من \(total)"))
                 }) : .single([:])
                 return photos
                 |> deliverOn(Queue.concurrentDefaultQueue())
                 |> map { photos -> (EnginePeer, String)? in
-                    report(0.96, alkuL("Собираю страницу…", "Building the page…"), force: true)
+                    report(0.96, alkuL("Собираю страницу…", "Building the page…", "正在构建页面…", "جارٍ إنشاء الصفحة…"), force: true)
                     return (peer, alkuGramExportHTML(context: context, peer: peer, messages: messages, photos: photos, presentationData: presentationData, background: background))
                 }
             }
@@ -611,7 +611,7 @@ private func alkuGramStartChatExport(context: AccountContext, peerId: EnginePeer
 
         disposable.set(work.start(next: { result in
             guard let (peer, html) = result else {
-                subscriber.putNext(.failed(text: alkuL("Не удалось загрузить переписку.", "Couldn't load the conversation.")))
+                subscriber.putNext(.failed(text: alkuL("Не удалось загрузить переписку.", "Couldn't load the conversation.", "无法加载对话。", "تعذّر تحميل المحادثة.")))
                 subscriber.putCompletion()
                 return
             }
@@ -622,7 +622,7 @@ private func alkuGramStartChatExport(context: AccountContext, peerId: EnginePeer
             do {
                 try html.data(using: .utf8)?.write(to: url, options: .atomic)
             } catch {
-                subscriber.putNext(.failed(text: alkuL("Не удалось сохранить файл.", "Couldn't save the file.")))
+                subscriber.putNext(.failed(text: alkuL("Не удалось сохранить файл.", "Couldn't save the file.", "无法保存文件。", "تعذّر حفظ الملف.")))
                 subscriber.putCompletion()
                 return
             }
@@ -630,14 +630,14 @@ private func alkuGramStartChatExport(context: AccountContext, peerId: EnginePeer
             let fileSize = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int64) ?? nil
             let fileId = Int64.random(in: Int64.min ... Int64.max)
             let file = TelegramMediaFile(fileId: EngineMedia.Id(namespace: Namespaces.Media.LocalFile, id: fileId), partialReference: nil, resource: LocalFileReferenceMediaResource(localFilePath: url.path, randomId: fileId), previewRepresentations: [], videoThumbnails: [], immediateThumbnailData: nil, mimeType: "text/html", size: fileSize, attributes: [.FileName(fileName: url.lastPathComponent)], alternativeRepresentations: [])
-            let message: EnqueueMessage = .message(text: alkuL("Экспорт чата «\(title)»", "Chat export “\(title)”"), attributes: [], inlineStickers: [:], mediaReference: .standalone(media: file), threadId: nil, replyToMessageId: nil, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: [])
+            let message: EnqueueMessage = .message(text: alkuL("Экспорт чата «\(title)»", "Chat export “\(title)”", "聊天导出「\(title)」", "تصدير الدردشة «\(title)»"), attributes: [], inlineStickers: [:], mediaReference: .standalone(media: file), threadId: nil, replyToMessageId: nil, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: [])
             let _ = enqueueMessages(account: context.account, peerId: context.account.peerId, messages: [message]).startStandalone()
-            subscriber.putNext(.finished(text: alkuL("«\(title)» отправлен в Избранное", "“\(title)” sent to Saved Messages"), actionTitle: alkuL("Открыть", "Open"), action: {
+            subscriber.putNext(.finished(text: alkuL("«\(title)» отправлен в Избранное", "“\(title)” sent to Saved Messages", "「\(title)」已发送到收藏", "تم إرسال «\(title)» إلى الرسائل المحفوظة"), actionTitle: alkuL("Открыть", "Open", "打开", "فتح"), action: {
                 context.sharedContext.navigateToChat(accountId: context.account.id, peerId: context.account.peerId, messageId: nil)
             }))
             subscriber.putCompletion()
         }))
         return disposable
     }
-    AlkuGramBulkTask.runBackground(context: context, title: alkuL("Экспорт чата", "Chat export"), initialText: alkuL("Загружаю сообщения…", "Loading messages…"), signal: signal)
+    AlkuGramBulkTask.runBackground(context: context, title: alkuL("Экспорт чата", "Chat export", "聊天导出", "تصدير المحادثة"), initialText: alkuL("Загружаю сообщения…", "Loading messages…", "正在加载消息…", "جارٍ تحميل الرسائل…"), signal: signal)
 }

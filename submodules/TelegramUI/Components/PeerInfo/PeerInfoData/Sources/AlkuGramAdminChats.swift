@@ -4,6 +4,7 @@ import TelegramCore
 import AccountContext
 import PeerInfoPaneNode
 import TelegramPresentationData
+import TelegramUIPreferences
 
 /// AlkuGram: what the peer list pane shows. Groups in Common and "Мои чаты" (chats you administer that the user is in)
 /// share the pane; `labels` is an optional subtitle per peer.
@@ -142,7 +143,7 @@ private func alkuGramCheckMembership(engine: TelegramEngine, chat: EnginePeer, u
         } else {
             isBroadcast = false
         }
-        let kind = isBroadcast ? "Канал" : "Группа"
+        let kind = isBroadcast ? alkuL("Канал", "Channel", "频道", "قناة") : alkuL("Группа", "Group", "群组", "مجموعة")
         return engine.peers.fetchChannelParticipant(peerId: chat.id, participantId: userId)
         |> map { participant -> (EnginePeer, String)? in
             guard let participant else {
@@ -151,18 +152,18 @@ private func alkuGramCheckMembership(engine: TelegramEngine, chat: EnginePeer, u
             let role: String
             switch participant {
             case .creator:
-                role = "владелец"
+                role = alkuL("владелец", "owner", "所有者", "مالك")
             case let .member(_, _, adminInfo, banInfo, _, _):
                 if let banInfo {
                     if !banInfo.isMember || banInfo.rights.flags.contains(.banReadMessages) {
-                        role = "заблокирован"
+                        role = alkuL("заблокирован", "banned", "已封禁", "محظور")
                     } else {
-                        role = "ограничен"
+                        role = alkuL("ограничен", "restricted", "已限制", "مقيّد")
                     }
                 } else if adminInfo != nil {
-                    role = "админ"
+                    role = alkuL("админ", "admin", "管理员", "مشرف")
                 } else {
-                    role = isBroadcast ? "подписчик" : "участник"
+                    role = isBroadcast ? alkuL("подписчик", "subscriber", "订阅者", "مشترك") : alkuL("участник", "member", "成员", "عضو")
                 }
             }
             return (chat, "\(kind) · \(role)")
@@ -186,13 +187,13 @@ private func alkuGramCheckMembership(engine: TelegramEngine, chat: EnginePeer, u
             let role: String
             switch participant {
             case .creator:
-                role = "владелец"
+                role = alkuL("владелец", "owner", "所有者", "مالك")
             case .admin:
-                role = "админ"
+                role = alkuL("админ", "admin", "管理员", "مشرف")
             case .member:
-                role = "участник"
+                role = alkuL("участник", "member", "成员", "عضو")
             }
-            return (chat, "Группа · \(role)")
+            return (chat, "\(alkuL("Группа", "Group", "群组", "مجموعة")) · \(role)")
         }
     default:
         return .single(nil)

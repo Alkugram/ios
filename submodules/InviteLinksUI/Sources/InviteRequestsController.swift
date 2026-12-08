@@ -155,8 +155,8 @@ private func inviteRequestsControllerEntries(presentationData: PresentationData,
         }
         entries.append(.header(presentationData.theme, helpText))
         // AlkuGram: answer every pending request at once.
-        entries.append(.bulk(true, alkuL("Принять все заявки (\(count))", "Approve All Requests (\(count))")))
-        entries.append(.bulk(false, alkuL("Отклонить все заявки", "Decline All Requests")))
+        entries.append(.bulk(true, alkuL("Принять все заявки (\(count))", "Approve All Requests (\(count))", "全部同意申请（\(count)）", "الموافقة على كل الطلبات (\(count))")))
+        entries.append(.bulk(false, alkuL("Отклонить все заявки", "Decline All Requests", "拒绝所有申请", "رفض جميع الطلبات")))
     
         entries.append(.requestsHeader(presentationData.theme, presentationData.strings.MemberRequests_PeopleRequested(count).uppercased()))
         
@@ -373,11 +373,11 @@ public func inviteRequestsController(context: AccountContext, updatedPresentatio
     let controller = ItemListController(context: context, state: signal)
     arguments.updateAll = { [weak controller] approve in
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
-        let title = approve ? alkuL("Принять все заявки?", "Approve all requests?") : alkuL("Отклонить все заявки?", "Decline all requests?")
-        let text = approve ? alkuL("Все, кто подал заявку, станут участниками.", "Everyone who requested to join will become a member.") : alkuL("Все заявки на вступление будут отклонены.", "All join requests will be declined.")
+        let title = approve ? alkuL("Принять все заявки?", "Approve all requests?", "接受所有申请？", "الموافقة على جميع الطلبات؟") : alkuL("Отклонить все заявки?", "Decline all requests?", "拒绝所有申请？", "رفض جميع الطلبات؟")
+        let text = approve ? alkuL("Все, кто подал заявку, станут участниками.", "Everyone who requested to join will become a member.", "所有申请加入的人将成为成员。", "كل من طلب الانضمام سيصبح عضوًا.") : alkuL("Все заявки на вступление будут отклонены.", "All join requests will be declined.", "所有加入申请将被拒绝。", "سيتم رفض جميع طلبات الانضمام.")
         controller?.present(textAlertController(context: context, title: title, text: text, actions: [
             TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),
-            TextAlertAction(type: approve ? .defaultAction : .destructiveAction, title: approve ? alkuL("Принять", "Approve") : alkuL("Отклонить", "Decline"), action: {
+            TextAlertAction(type: approve ? .defaultAction : .destructiveAction, title: approve ? alkuL("Принять", "Approve", "批准", "موافقة") : alkuL("Отклонить", "Decline", "拒绝", "رفض"), action: {
                 // Telegram answers all pending requests in one server call; the progress toast lives on its own,
                 // so leaving this screen doesn't interrupt it.
                 let count = latestRequestCount.with { $0 }
@@ -387,7 +387,7 @@ public func inviteRequestsController(context: AccountContext, updatedPresentatio
                     })
                     return EmptyDisposable
                 }
-                AlkuGramBulkTask.runSingle(context: context, title: approve ? alkuL("Принимаем заявки", "Approving requests") : alkuL("Отклоняем заявки", "Declining requests"), text: alkuL("Заявок: \(count)", "Requests: \(count)"), signal: signal, doneText: approve ? alkuL("Принято заявок: \(count)", "Requests approved: \(count)") : alkuL("Отклонено заявок: \(count)", "Requests declined: \(count)"))
+                AlkuGramBulkTask.runSingle(context: context, title: approve ? alkuL("Принимаем заявки", "Approving requests", "正在批准申请", "جارٍ الموافقة على الطلبات") : alkuL("Отклоняем заявки", "Declining requests", "正在拒绝申请", "جارٍ رفض الطلبات"), text: alkuL("Заявок: \(count)", "Requests: \(count)", "申请：\(count)", "الطلبات: \(count)"), signal: signal, doneText: approve ? alkuL("Принято заявок: \(count)", "Requests approved: \(count)", "已通过的申请：\(count)", "طلبات مقبولة: \(count)") : alkuL("Отклонено заявок: \(count)", "Requests declined: \(count)", "已拒绝的申请：\(count)", "طلبات مرفوضة: \(count)"))
             })
         ]), in: .window(.root))
     }

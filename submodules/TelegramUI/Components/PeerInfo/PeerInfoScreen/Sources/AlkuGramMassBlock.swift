@@ -178,14 +178,14 @@ extension PeerInfoScreenNode {
                 return
             }
             if targets.isEmpty {
-                self.controller?.present(textAlertController(context: context, title: nil, text: block ? alkuL("Некого блокировать: все участники уже заблокированы или попадают в исключения.", "Nobody to block: all members are already blocked or excluded.") : alkuL("Некого разблокировать среди участников этого чата.", "Nobody to unblock among this chat’s members."), actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), in: .window(.root))
+                self.controller?.present(textAlertController(context: context, title: nil, text: block ? alkuL("Некого блокировать: все участники уже заблокированы или попадают в исключения.", "Nobody to block: all members are already blocked or excluded.", "没有可屏蔽的人：所有成员已被屏蔽或在例外列表中。", "لا أحد لحظره: كل الأعضاء محظورون بالفعل أو مستثنون.") : alkuL("Некого разблокировать среди участников этого чата.", "Nobody to unblock among this chat’s members.", "此聊天的成员中没有可解除屏蔽的人。", "لا أحد لإلغاء حظره بين أعضاء هذه المحادثة."), actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), in: .window(.root))
                 return
             }
-            let title = block ? alkuL("Заблокировать \(targets.count) участников?", "Block \(targets.count) members?") : alkuL("Разблокировать \(targets.count) участников?", "Unblock \(targets.count) members?")
-            let text = block ? alkuL("Они попадут в ваш личный чёрный список: не смогут писать вам и звонить. Это не бан в группе.", "They’ll be added to your personal block list: they won’t be able to message or call you. This is not a ban in the group.") : alkuL("Участники этого чата будут убраны из вашего чёрного списка.", "This chat’s members will be removed from your block list.")
+            let title = block ? alkuL("Заблокировать \(targets.count) участников?", "Block \(targets.count) members?", "封禁 \(targets.count) 名成员？", "حظر \(targets.count) عضوًا؟") : alkuL("Разблокировать \(targets.count) участников?", "Unblock \(targets.count) members?", "解除封禁 \(targets.count) 名成员？", "إلغاء حظر \(targets.count) عضوًا؟")
+            let text = block ? alkuL("Они попадут в ваш личный чёрный список: не смогут писать вам и звонить. Это не бан в группе.", "They’ll be added to your personal block list: they won’t be able to message or call you. This is not a ban in the group.", "他们将加入你的个人黑名单：无法给你发消息或打电话。这不是群组封禁。", "سيُضافون إلى قائمة حظرك الشخصية: لن يتمكنوا من مراسلتك أو الاتصال بك. هذا ليس حظرًا في المجموعة.") : alkuL("Участники этого чата будут убраны из вашего чёрного списка.", "This chat’s members will be removed from your block list.", "此聊天中的成员将从你的黑名单中移除。", "ستُزال أعضاء هذه المحادثة من قائمة الحظر.")
             self.controller?.present(textAlertController(context: context, title: title, text: text, actions: [
                 TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),
-                TextAlertAction(type: block ? .destructiveAction : .defaultAction, title: block ? alkuL("Заблокировать", "Block") : alkuL("Разблокировать", "Unblock"), action: { [weak self] in
+                TextAlertAction(type: block ? .destructiveAction : .defaultAction, title: block ? alkuL("Заблокировать", "Block", "屏蔽", "حظر") : alkuL("Разблокировать", "Unblock", "取消屏蔽", "إلغاء الحظر"), action: { [weak self] in
                     self?.alkuGramRunMassBlock(targets: targets, block: block)
                 })
             ]), in: .window(.root))
@@ -195,11 +195,11 @@ extension PeerInfoScreenNode {
     private func alkuGramRunMassBlock(targets: [EnginePeer], block: Bool) {
         let context = self.context
         // Runs on its own: leaving the profile doesn't stop it. One at a time with a pause, so Telegram doesn't answer with FLOOD_WAIT.
-        AlkuGramBulkTask.run(context: context, title: block ? alkuL("Блокировка участников", "Blocking members") : alkuL("Разблокировка участников", "Unblocking members"), count: targets.count, pause: 0.35, step: { index in
+        AlkuGramBulkTask.run(context: context, title: block ? alkuL("Блокировка участников", "Blocking members", "封禁成员", "حظر الأعضاء") : alkuL("Разблокировка участников", "Unblocking members", "解除成员封禁", "إلغاء حظر الأعضاء"), count: targets.count, pause: 0.35, step: { index in
             return context.engine.privacy.requestUpdatePeerIsBlocked(peerId: targets[index].id, isBlocked: block)
             |> ignoreValues
         }, doneText: { done in
-            return block ? alkuL("Заблокировано участников: \(done)", "Members blocked: \(done)") : alkuL("Разблокировано участников: \(done)", "Members unblocked: \(done)")
+            return block ? alkuL("Заблокировано участников: \(done)", "Members blocked: \(done)", "已封禁成员：\(done)", "أعضاء محظورون: \(done)") : alkuL("Разблокировано участников: \(done)", "Members unblocked: \(done)", "已解除封禁成员：\(done)", "أعضاء أُلغي حظرهم: \(done)")
         })
     }
 }

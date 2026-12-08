@@ -39,7 +39,7 @@ public final class AlkuGramEqualizerController: ViewController {
         self.context = context
         self.presentationData = context.sharedContext.currentPresentationData.with { $0 }
         super.init(navigationBarPresentationData: NavigationBarPresentationData(presentationData: self.presentationData))
-        self.title = alkuL("Эквалайзер", "Equalizer")
+        self.title = alkuL("Эквалайзер", "Equalizer", "均衡器", "المعادل")
         self.navigationPresentation = .default
 
         self.presentationDataDisposable = (context.sharedContext.presentationData
@@ -78,9 +78,9 @@ public final class AlkuGramEqualizerController: ViewController {
             self.scrollView.addSubview(card)
         }
 
-        self.switchTitle.text = alkuL("Эквалайзер", "Equalizer")
+        self.switchTitle.text = alkuL("Эквалайзер", "Equalizer", "均衡器", "المعادل")
         self.switchTitle.font = UIFont.systemFont(ofSize: 17.0)
-        self.switchSubtitle.text = alkuL("Для музыки и видео. Голосовые и кружки не меняются", "For music and video. Voice and video messages are not changed")
+        self.switchSubtitle.text = alkuL("Для музыки и видео. Голосовые и кружки не меняются", "For music and video. Voice and video messages are not changed", "适用于音乐和视频。语音消息和圆形视频不变", "للموسيقى والفيديو. لا تتغير الرسائل الصوتية والفيديو الدائرية")
         self.switchSubtitle.font = UIFont.systemFont(ofSize: 13.0)
         self.switchSubtitle.numberOfLines = 0
         self.enabledSwitch.isOn = equalizer.isEnabled
@@ -93,15 +93,14 @@ public final class AlkuGramEqualizerController: ViewController {
         self.switchCard.addSubview(self.switchSubtitle)
         self.switchCard.addSubview(self.enabledSwitch)
 
-        self.presetsTitle.text = alkuL("ПРЕСЕТЫ", "PRESETS")
+        self.presetsTitle.text = alkuL("ПРЕСЕТЫ", "PRESETS", "预设", "الإعدادات المسبقة")
         self.presetsTitle.font = UIFont.systemFont(ofSize: 13.0)
         self.scrollView.addSubview(self.presetsTitle)
         self.presetsScroll.showsHorizontalScrollIndicator = false
         self.presetsScroll.alwaysBounceHorizontal = true
         self.scrollView.addSubview(self.presetsScroll)
-        let isRussian = alkuL("ru", "en") == "ru"
-        var presetItems: [(String, String)] = AlkuGramEqualizer.presets.map { ($0.id, isRussian ? $0.titleRu : $0.titleEn) }
-        presetItems.append((AlkuGramEqualizer.customPresetId, alkuL("Свой", "Custom")))
+        var presetItems: [(String, String)] = AlkuGramEqualizer.presets.map { ($0.id, alkuL($0.titleRu, $0.titleEn, $0.titleZh, $0.titleAr)) }
+        presetItems.append((AlkuGramEqualizer.customPresetId, alkuL("Свой", "Custom", "自定义", "مخصص")))
         for (id, title) in presetItems {
             let button = UIButton(type: .system)
             button.setTitle(title, for: .normal)
@@ -165,7 +164,7 @@ public final class AlkuGramEqualizerController: ViewController {
             self.gainLabels.append(gainLabel)
         }
 
-        self.footerLabel.text = alkuL("Полосы, Гц. Двигайте ползунки, чтобы сделать свой звук — изменения слышны сразу. Эквалайзер работает в плеере AlkuGram, наушники и динамик — любые.", "Bands, Hz. Move the sliders to shape your own sound; changes are heard at once. The equalizer works in AlkuGram's player with any headphones or speaker.")
+        self.footerLabel.text = alkuL("Полосы, Гц. Двигайте ползунки, чтобы сделать свой звук — изменения слышны сразу. Эквалайзер работает в плеере AlkuGram, наушники и динамик — любые.", "Bands, Hz. Move the sliders to shape your own sound; changes are heard at once. The equalizer works in AlkuGram's player with any headphones or speaker.", "频段，Hz。拖动滑块自定义音效，更改立即可听。均衡器适用于 AlkuGram 播放器，耳机或扬声器均可。", "نطاقات، Hz. حرّك المنزلقات لتشكيل صوتك؛ التغييرات تُسمع فورًا. يعمل المعادل في مشغل AlkuGram مع أي سماعات أو مكبّر.")
         self.footerLabel.font = UIFont.systemFont(ofSize: 13.0)
         self.footerLabel.numberOfLines = 0
         self.scrollView.addSubview(self.footerLabel)

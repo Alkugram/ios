@@ -19,9 +19,48 @@ private func formatSeconds(_ value: Int) -> String {
     return String(format: "%d:%02d", value / 60, value % 60)
 }
 
-private func filesText(_ count: Int, en: Bool) -> String {
-    if en {
+private enum AlkuLiveLanguage {
+    case ru, en, zh, ar
+
+    init(state: AlkuGramActivityContentState) {
+        switch state.uiLanguage {
+        case "en":
+            self = .en
+        case "zh":
+            self = .zh
+        case "ar":
+            self = .ar
+        case "ru":
+            self = .ru
+        default:
+            self = (state.isEnglish ?? false) ? .en : .ru
+        }
+    }
+
+    func text(_ ru: String, _ en: String, _ zh: String, _ ar: String) -> String {
+        switch self {
+        case .en:
+            return en
+        case .zh:
+            return zh
+        case .ar:
+            return ar
+        case .ru:
+            return ru
+        }
+    }
+}
+
+private func filesText(_ count: Int, language: AlkuLiveLanguage) -> String {
+    switch language {
+    case .en:
         return count == 1 ? "1 file" : "\(count) files"
+    case .zh:
+        return "\(count) 个文件"
+    case .ar:
+        return count == 1 ? "ملف واحد" : "\(count) ملفات"
+    case .ru:
+        break
     }
     let mod10 = count % 10
     let mod100 = count % 100
@@ -40,13 +79,13 @@ private struct TransferRow: View {
     let title: String
     let transfer: AlkuGramActivityTransfer
     let cancel: URL?
-    let en: Bool
+    let language: AlkuLiveLanguage
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 Image(systemName: icon).foregroundColor(accent)
-                Text("\(title): \(filesText(self.transfer.count, en: self.en))").font(.system(size: 14, weight: .semibold))
+                Text("\(title): \(filesText(self.transfer.count, language: self.language))").font(.system(size: 14, weight: .semibold))
                 Spacer(minLength: 4)
                 Text("\(Int((self.transfer.progress * 100.0).rounded()))%").font(.system(size: 14, weight: .semibold).monospacedDigit())
                 if let cancel {
@@ -58,10 +97,10 @@ private struct TransferRow: View {
             ProgressView(value: min(1.0, max(0.0, self.transfer.progress))).tint(accent)
             HStack(spacing: 8) {
                 if let speed = self.transfer.bytesPerSecond, speed > 0 {
-                    Text(self.en ? "\(formatBytes(speed))/s" : "\(formatBytes(speed))/с")
+                    Text(self.language.text("\(formatBytes(speed))/с", "\(formatBytes(speed))/s", "\(formatBytes(speed))/秒", "\(formatBytes(speed))/ث"))
                 }
                 if let secondsLeft = self.transfer.secondsLeft {
-                    Text(self.en ? "~\(formatSeconds(secondsLeft)) left" : "осталось ~\(formatSeconds(secondsLeft))")
+                    Text(self.language.text("осталось ~\(formatSeconds(secondsLeft))", "~\(formatSeconds(secondsLeft)) left", "剩余 ~\(formatSeconds(secondsLeft))", "متبقٍ ~\(formatSeconds(secondsLeft))"))
                 }
             }
             .font(.system(size: 12).monospacedDigit())
@@ -73,14 +112,14 @@ private struct TransferRow: View {
 @available(iOS 16.2, *)
 private struct ChatActivityRow: View {
     let activity: AlkuGramActivityChat
-    let en: Bool
+    let language: AlkuLiveLanguage
 
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "keyboard").foregroundColor(accent)
             VStack(alignment: .leading, spacing: 1) {
                 Text(self.activity.text).font(.system(size: 14, weight: .semibold))
-                Text(self.activity.additionalCount > 0 ? (self.en ? "\(self.activity.chatTitle) and \(self.activity.additionalCount) more" : "\(self.activity.chatTitle) и ещё \(self.activity.additionalCount)") : self.activity.chatTitle)
+                Text(self.activity.additionalCount > 0 ? self.language.text("\(self.activity.chatTitle) и ещё \(self.activity.additionalCount)", "\(self.activity.chatTitle) and \(self.activity.additionalCount) more", "\(self.activity.chatTitle) 及其他 \(self.activity.additionalCount) 个", "\(self.activity.chatTitle) و\(self.activity.additionalCount) أخرى") : self.activity.chatTitle)
                     .font(.system(size: 12)).foregroundColor(.secondary).lineLimit(1)
             }
             Spacer(minLength: 4)
@@ -95,7 +134,7 @@ private struct ChatActivityRow: View {
 @available(iOS 16.2, *)
 private struct MessageRow: View {
     let message: AlkuGramActivityMessage
-    let en: Bool
+    let language: AlkuLiveLanguage
 
     var body: some View {
         Link(destination: self.message.url) {
@@ -109,7 +148,7 @@ private struct MessageRow: View {
                     }
                     Text(self.message.text).font(.system(size: 14)).lineLimit(2)
                     if self.message.count > 1 {
-                        Text(self.en ? "+\(self.message.count - 1) more" : "ещё \(self.message.count - 1)")
+                        Text(self.language.text("ещё \(self.message.count - 1)", "+\(self.message.count - 1) more", "还有 \(self.message.count - 1) 条", "و\(self.message.count - 1) أخرى"))
                             .font(.system(size: 12)).foregroundColor(.secondary)
                     }
                 }
@@ -144,9 +183,10 @@ private struct TogglesRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
+            let language = AlkuLiveLanguage(state: self.state)
             TogglePill(title: "Spy", isOn: self.state.spyMode ?? false, link: .toggleSpy)
-            TogglePill(title: (self.state.isEnglish ?? false) ? "Ghost" : "Невидимка", isOn: self.state.ghostMode ?? false, link: .toggleGhost)
-            TogglePill(title: (self.state.isEnglish ?? false) ? "Online" : "В сети", isOn: self.state.alwaysOnline ?? false, link: .toggleOnline)
+            TogglePill(title: language.text("Невидимка", "Ghost", "隐身", "شبح"), isOn: self.state.ghostMode ?? false, link: .toggleGhost)
+            TogglePill(title: language.text("В сети", "Online", "在线", "متصل"), isOn: self.state.alwaysOnline ?? false, link: .toggleOnline)
         }
     }
 }
@@ -165,7 +205,7 @@ private struct StatusRow: View {
             }
             if let since = self.state.backgroundSince, self.state.connection != nil {
                 HStack(spacing: 3) {
-                    Text((self.state.isEnglish ?? false) ? "in background" : "в фоне")
+                    Text(AlkuLiveLanguage(state: self.state).text("в фоне", "in background", "在后台", "في الخلفية"))
                     Text(since, style: .timer).monospacedDigit()
                 }
             }
@@ -188,17 +228,18 @@ private struct BlocksView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            let language = AlkuLiveLanguage(state: self.state)
             if let message = self.state.message {
-                MessageRow(message: message, en: self.state.isEnglish ?? false)
+                MessageRow(message: message, language: language)
             }
             if let uploads = self.state.uploads {
-                TransferRow(icon: "arrow.up.circle.fill", title: (self.state.isEnglish ?? false) ? "Uploading" : "Отправка", transfer: uploads, cancel: AlkuGramActivityLink.cancelUploads.url, en: self.state.isEnglish ?? false)
+                TransferRow(icon: "arrow.up.circle.fill", title: language.text("Отправка", "Uploading", "正在发送", "جارٍ الإرسال"), transfer: uploads, cancel: AlkuGramActivityLink.cancelUploads.url, language: language)
             }
             if let downloads = self.state.downloads {
-                TransferRow(icon: "arrow.down.circle.fill", title: (self.state.isEnglish ?? false) ? "Downloading" : "Загрузка", transfer: downloads, cancel: nil, en: self.state.isEnglish ?? false)
+                TransferRow(icon: "arrow.down.circle.fill", title: language.text("Загрузка", "Downloading", "正在下载", "جارٍ التنزيل"), transfer: downloads, cancel: nil, language: language)
             }
             if let activity = self.state.chatActivity {
-                ChatActivityRow(activity: activity, en: self.state.isEnglish ?? false)
+                ChatActivityRow(activity: activity, language: language)
             }
             if self.state.connection != nil || (self.state.unreadCount ?? 0) > 0 {
                 StatusRow(state: self.state)

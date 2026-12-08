@@ -609,7 +609,7 @@ final class ChatSendMessageContextScreenComponent: Component {
                     if let repeatSend = sendMessage.repeatSend {
                         items.append(.action(ContextMenuActionItem(
                             id: AnyHashable("alkugramRepeat"),
-                            text: alkuL("Отправить несколько раз", "Send Several Times"),
+                            text: alkuL("Отправить несколько раз", "Send Several Times", "发送多次", "الإرسال عدة مرات"),
                             icon: { theme in
                                 return generateTintedImage(image: UIImage(systemName: "repeat", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18.0, weight: .regular)), color: theme.contextMenu.primaryColor)
                             }, action: { [weak self] _, _ in
@@ -648,7 +648,7 @@ final class ChatSendMessageContextScreenComponent: Component {
                 if let hiddenMode = sendMessage.hiddenMode {
                     items.append(.action(ContextMenuActionItem(
                         id: AnyHashable("alkugramHidden"),
-                        text: hiddenMode.isOn ? alkuL("Выключить скрытый режим", "Turn Off Hidden Mode") : alkuL("Скрытое сообщение", "Hidden Message"),
+                        text: hiddenMode.isOn ? alkuL("Выключить скрытый режим", "Turn Off Hidden Mode", "关闭隐藏模式", "إيقاف الوضع المخفي") : alkuL("Скрытое сообщение", "Hidden Message", "隐藏消息", "رسالة مخفية"),
                         icon: { theme in
                             return generateTintedImage(image: UIImage(systemName: hiddenMode.isOn ? "eye" : "eye.slash", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18.0, weight: .regular)), color: theme.contextMenu.primaryColor)
                         }, action: { [weak self] _, _ in

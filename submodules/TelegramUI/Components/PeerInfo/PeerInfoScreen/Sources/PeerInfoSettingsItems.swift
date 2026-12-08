@@ -296,7 +296,7 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
         interaction.openSettings(.powerSaving)
     }))
     // AlkuGram: background activity, keep-alive and Live Activity (Dynamic Island) settings.
-    items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 7, label: .text(AlkuGramSettingsStore.shared.current.backgroundActivityEnabled ? alkuL("Вкл", "On") : alkuL("Выкл", "Off")), text: alkuL("Фоновая активность", "Background Activity"), icon: alkuGramBackgroundSettingsIcon, action: {
+    items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 7, label: .text(AlkuGramSettingsStore.shared.current.backgroundActivityEnabled ? alkuL("Вкл", "On", "开", "تشغيل") : alkuL("Выкл", "Off", "关", "إيقاف")), text: alkuL("Фоновая активность", "Background Activity", "后台活动", "النشاط في الخلفية"), icon: alkuGramBackgroundSettingsIcon, action: {
         interaction.openSettings(.alkuGramBackground)
     }))
     // AlkuGram: LARP — visual-only badges and phone number on your own profile.
@@ -305,10 +305,10 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
         interaction.openSettings(.alkuGramLarp)
     }))
     #endif
-    items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 9, text: alkuL("Нижняя панель", "Bottom Bar"), icon: alkuGramTabBarSettingsIcon, action: {
+    items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 9, text: alkuL("Нижняя панель", "Bottom Bar", "底部栏", "الشريط السفلي"), icon: alkuGramTabBarSettingsIcon, action: {
         interaction.openSettings(.alkuGramTabBar)
     }))
-    items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 10, text: alkuL("Восстановить переписки", "Restore Conversations"), icon: alkuGramRestoreSettingsIcon, action: {
+    items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 10, text: alkuL("Восстановить переписки", "Restore Conversations", "恢复聊天记录", "استعادة المحادثات"), icon: alkuGramRestoreSettingsIcon, action: {
         interaction.openSettings(.alkuGramRestore)
     }))
     
@@ -318,7 +318,7 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
     }))
     
     // AlkuGram: camera quality — resolution, frame rate, round videos.
-    items[.camera]!.append(PeerInfoScreenDisclosureItem(id: 0, text: alkuL("Управление камерой", "Camera Control"), icon: alkuGramCameraSettingsIcon, action: {
+    items[.camera]!.append(PeerInfoScreenDisclosureItem(id: 0, text: alkuL("Управление камерой", "Camera Control", "相机控制", "التحكم بالكاميرا"), icon: alkuGramCameraSettingsIcon, action: {
         interaction.openSettings(.alkuGramCamera)
     }))
     

@@ -72,30 +72,30 @@ public final class AlkuGramHidden {
 
         public var title: String {
             switch self {
-            case .question: return alkuL("На вопрос", "Question")
-            case .laugh: return alkuL("На смешное", "Something funny")
-            case .agree: return alkuL("Согласие", "Agreeing")
-            case .refuse: return alkuL("Отказ", "Refusing")
-            case .greeting: return alkuL("Приветствие", "Greeting")
-            case .farewell: return alkuL("Прощание", "Goodbye")
-            case .thanks: return alkuL("Благодарность", "Thanks")
-            case .long: return alkuL("Длинный текст", "Long text")
-            case .neutral: return alkuL("Остальное", "Everything else")
+            case .question: return alkuL("На вопрос", "Question", "问题", "سؤال")
+            case .laugh: return alkuL("На смешное", "Something funny", "搞笑的", "شيء مضحك")
+            case .agree: return alkuL("Согласие", "Agreeing", "同意", "موافقة")
+            case .refuse: return alkuL("Отказ", "Refusing", "拒绝", "رفض")
+            case .greeting: return alkuL("Приветствие", "Greeting", "问候", "تحية")
+            case .farewell: return alkuL("Прощание", "Goodbye", "告别", "وداع")
+            case .thanks: return alkuL("Благодарность", "Thanks", "感谢", "شكراً")
+            case .long: return alkuL("Длинный текст", "Long text", "长文本", "نص طويل")
+            case .neutral: return alkuL("Остальное", "Everything else", "其他", "كل ما عدا ذلك")
             }
         }
 
         public var defaultWords: [String] {
             let words: String
             switch self {
-            case .question: words = alkuL("хм|🤔|не знаю|сейчас гляну|а что?|дай подумать", "hmm|🤔|not sure|let me check|why?|let me think")
-            case .laugh: words = alkuL("😂|ахах|🤣|ну ты даёшь|смешно", "😂|haha|🤣|lol|funny")
-            case .agree: words = alkuL("👍|ок|да|ага|договорились|хорошо", "👍|ok|yes|yeah|deal|sure")
-            case .refuse: words = alkuL("не|неа|не сейчас|посмотрим|потом", "no|nah|not now|we'll see|later")
-            case .greeting: words = alkuL("привет|хай|👋|здарова|приветик", "hi|hey|👋|hello|yo")
-            case .farewell: words = alkuL("пока|до связи|👋|спокойной|давай", "bye|talk later|👋|night|see ya")
-            case .thanks: words = alkuL("спасибо|🙏|благодарю|спс", "thanks|🙏|thank you|thx")
-            case .long: words = alkuL("потом расскажу|долго объяснять|понял|ладно", "tell you later|long story|got it|alright")
-            case .neutral: words = alkuL("ок|понял|ладно|норм|ага|хорошо", "ok|got it|alright|fine|yeah|sure")
+            case .question: words = alkuL("хм|🤔|не знаю|сейчас гляну|а что?|дай подумать", "hmm|🤔|not sure|let me check|why?|let me think", "嗯|🤔|不确定|我看看|为什么？|让我想想", "همم|🤔|مو متأكد|خلني أشوف|ليش؟|خلني أفكر")
+            case .laugh: words = alkuL("😂|ахах|🤣|ну ты даёшь|смешно", "😂|haha|🤣|lol|funny", "😂|哈哈|🤣|绝了|好笑", "😂|ههه|🤣|لول|مضحك")
+            case .agree: words = alkuL("👍|ок|да|ага|договорились|хорошо", "👍|ok|yes|yeah|deal|sure", "👍|行|好|嗯|成交|没问题", "👍|تمام|نعم|آه|اتفقنا|أكيد")
+            case .refuse: words = alkuL("не|неа|не сейчас|посмотрим|потом", "no|nah|not now|we'll see|later", "不|不了|现在不行|再看看|以后", "لا|لأ|ليس الآن|نشوف|لاحقًا")
+            case .greeting: words = alkuL("привет|хай|👋|здарова|приветик", "hi|hey|👋|hello|yo", "嗨|嘿|👋|你好|哟", "مرحبا|أهلا|👋|سلام|يا")
+            case .farewell: words = alkuL("пока|до связи|👋|спокойной|давай", "bye|talk later|👋|night|see ya", "拜|回头聊|👋|晚安|再见", "باي|نتواصل|👋|تصبح على خير|يلا")
+            case .thanks: words = alkuL("спасибо|🙏|благодарю|спс", "thanks|🙏|thank you|thx", "谢谢|🙏|感谢|谢了", "شكرًا|🙏|أشكرك|ثانكس")
+            case .long: words = alkuL("потом расскажу|долго объяснять|понял|ладно", "tell you later|long story|got it|alright", "回头说|说来话长|懂了|好吧", "أقول لك لاحقًا|قصة طويلة|فهمت|تمام")
+            case .neutral: words = alkuL("ок|понял|ладно|норм|ага|хорошо", "ok|got it|alright|fine|yeah|sure", "行|懂了|好吧|还行|嗯|没问题", "تمام|فهمت|حسنًا|ماشي|آه|أكيد")
             }
             return words.components(separatedBy: "|")
         }
@@ -112,26 +112,26 @@ public final class AlkuGramHidden {
             func has(_ list: [String]) -> Bool {
                 return list.contains(where: { lower.contains($0) })
             }
-            if starts(["привет", "приветик", "здравствуй", "здравствуйте", "здарова", "здорово", "хай", "салют", "добрый день", "добрый вечер", "доброе утро", "hi", "hello", "hey", "yo", "good morning", "good evening"]) {
+            if starts(["привет", "приветик", "здравствуй", "здравствуйте", "здарова", "здорово", "хай", "салют", "добрый день", "добрый вечер", "доброе утро", "hi", "hello", "hey", "yo", "good morning", "good evening"]) || has(["你好", "您好", "مرحبا", "أهلا", "السلام"]) {
                 return .greeting
             }
-            if has(["спокойной ночи", "до завтра", "до встречи", "до связи", "good night", "see you", "goodbye"]) || starts(["пока", "споки", "bye"]) {
+            if has(["спокойной ночи", "до завтра", "до встречи", "до связи", "good night", "see you", "goodbye", "再见", "晚安", "مع السلامة", "إلى اللقاء"]) || starts(["пока", "споки", "bye"]) {
                 return .farewell
             }
-            if has(["спасиб", "благодар", "thank", "thx"]) || starts(["спс"]) {
+            if has(["спасиб", "благодар", "thank", "thx", "谢谢", "感谢", "شكرا"]) || starts(["спс"]) {
                 return .thanks
             }
             // Short slang only as whole words: "ору" is inside "которую", "ржу" inside "держу", "lol" inside "lollipop".
-            if has(["😂", "🤣", "😆", "😹", "ахах", "хаха", "аха-ха"]) || words.contains(where: { ["lol", "lmao", "ржу", "ору", "ржака", "орнул", "угар"].contains($0) }) {
+            if has(["😂", "🤣", "😆", "😹", "ахах", "хаха", "аха-ха", "哈哈", "هههه"]) || words.contains(where: { ["lol", "lmao", "ржу", "ору", "ржака", "орнул", "угар"].contains($0) }) {
                 return .laugh
             }
-            if lower.contains("?") || starts(["кто", "что", "чё", "че", "где", "когда", "почему", "зачем", "как", "сколько", "какой", "какая", "какое", "какие", "чей", "куда", "откуда", "можно", "who", "what", "where", "when", "why", "how", "can", "could", "would", "should", "do", "does", "did", "is", "are"]) {
+            if lower.contains("?") || lower.contains("？") || lower.contains("؟") || lower.contains("吗") || starts(["кто", "что", "чё", "че", "где", "когда", "почему", "зачем", "как", "сколько", "какой", "какая", "какое", "какие", "чей", "куда", "откуда", "можно", "who", "what", "where", "when", "why", "how", "can", "could", "would", "should", "do", "does", "did", "is", "are"]) {
                 return .question
             }
-            if starts(["нет", "неа", "no", "nope", "nah"]) || has(["не могу", "не буду", "не хочу", "не получится", "can't", "cannot", "won't"]) {
+            if starts(["нет", "неа", "no", "nope", "nah"]) || has(["не могу", "не буду", "не хочу", "не получится", "can't", "cannot", "won't", "不行", "不要", "لا أريد", "لن"]) {
                 return .refuse
             }
-            if starts(["да", "ок", "окей", "ага", "угу", "конечно", "согласен", "согласна", "давай", "го", "хорошо", "yes", "yeah", "yep", "ok", "okay", "sure", "deal"]) || has(["👍", "👌"]) {
+            if starts(["да", "ок", "окей", "ага", "угу", "конечно", "согласен", "согласна", "давай", "го", "хорошо", "yes", "yeah", "yep", "ok", "okay", "sure", "deal"]) || has(["👍", "👌", "好的", "可以", "نعم", "حاضر"]) {
                 return .agree
             }
             if text.count > 160 {

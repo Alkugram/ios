@@ -392,11 +392,11 @@ extension ChatControllerImpl {
                         actionSheet.setItemGroups([
                             ActionSheetItemGroup(items: [
                                 ActionSheetTextItem(title: peer.compactDisplayTitle),
-                                ActionSheetButtonItem(title: alkuL("В канал", "To the Channel"), action: { [weak actionSheet, weak strongController] in
+                                ActionSheetButtonItem(title: alkuL("В канал", "To the Channel", "前往频道", "إلى القناة"), action: { [weak actionSheet, weak strongController] in
                                     actionSheet?.dismissAnimated()
                                     strongController?.peerSelected?(peer, alkuGramChannelItselfThreadId)
                                 }),
-                                ActionSheetButtonItem(title: alkuL("В комментарии к посту", "To a Post's Comments"), action: { [weak actionSheet] in
+                                ActionSheetButtonItem(title: alkuL("В комментарии к посту", "To a Post's Comments", "帖子的评论区", "إلى تعليقات المنشور"), action: { [weak actionSheet] in
                                     actionSheet?.dismissAnimated()
                                     toComments()
                                 })
@@ -611,7 +611,7 @@ extension ChatControllerImpl {
 
         let presentationData = self.presentationData
         Queue.mainQueue().after(0.5) { [weak chatController] in
-            chatController?.present(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: alkuL("Откройте комментарии к посту — сообщение будет готово к отправке там.", "Open a post's comments: the message will be ready to send there."), timeout: 6.0, customUndoText: nil), elevatedLayout: false, action: { _ in return false }), in: .current)
+            chatController?.present(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: alkuL("Откройте комментарии к посту — сообщение будет готово к отправке там.", "Open a post's comments: the message will be ready to send there.", "打开帖子的评论——消息将在那里准备好发送。", "افتح تعليقات المنشور: ستكون الرسالة جاهزة للإرسال هناك."), timeout: 6.0, customUndoText: nil), elevatedLayout: false, action: { _ in return false }), in: .current)
         }
     }
 
@@ -640,7 +640,7 @@ extension ChatControllerImpl {
             guard let self else {
                 return
             }
-            self.present(textAlertController(context: self.context, title: alkuL("Пересылка в комментарии", "Forwarding to Comments"), text: alkuL("Сообщение уйдёт без автора — как ваше собственное. Переслать в комментарии с именем автора Telegram не позволяет, поэтому оно отправляется копией в ответ на пост.", "The message goes out without its author, as your own. Telegram does not allow a forward with the author's name in comments, so it is sent as a copy answering the post."), actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), in: .window(.root))
+            self.present(textAlertController(context: self.context, title: alkuL("Пересылка в комментарии", "Forwarding to Comments", "转发到评论", "إعادة التوجيه إلى التعليقات"), text: alkuL("Сообщение уйдёт без автора — как ваше собственное. Переслать в комментарии с именем автора Telegram не позволяет, поэтому оно отправляется копией в ответ на пост.", "The message goes out without its author, as your own. Telegram does not allow a forward with the author's name in comments, so it is sent as a copy answering the post.", "消息将以你自己的名义发出，不显示原作者。Telegram 不允许在评论中带作者名转发，因此以回复帖子的副本形式发送。", "تخرج الرسالة بلا مؤلف كأنها منك. لا يسمح Telegram بإعادة توجيه باسم المؤلف في التعليقات، فتُرسل نسخة ردًا على المنشور."), actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), in: .window(.root))
         }
     }
 }

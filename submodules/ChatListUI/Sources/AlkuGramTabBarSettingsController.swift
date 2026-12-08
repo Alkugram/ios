@@ -221,7 +221,7 @@ private enum TabBarSettingsEntry: ItemListNodeEntry {
                 arguments.reorder(tokens)
             })
         case .previewFooter:
-            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Удерживайте вкладку на панели и перетащите её, чтобы поменять порядок.", "Hold a tab on the bar and drag it to change the order.")), sectionId: self.section)
+            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Удерживайте вкладку на панели и перетащите её, чтобы поменять порядок.", "Hold a tab on the bar and drag it to change the order.", "按住栏上的标签页并拖动以更改顺序。", "اضغط مطولًا على علامة تبويب في الشريط واسحبها لتغيير الترتيب.")), sectionId: self.section)
         case let .tabsHeader(text):
             return ItemListSectionHeaderItem(presentationData: presentationData, text: text, sectionId: self.section)
         case let .calls(on, canTurnOn):
@@ -249,26 +249,26 @@ private enum TabBarSettingsEntry: ItemListNodeEntry {
                 arguments.toggle(service.token, true)
             })
         case .tabsFooter:
-            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Чаты и Настройки всегда на панели. Всего на ней помещается пять вкладок.", "Chats and Settings always stay on the bar. It holds five tabs in total.")), sectionId: self.section)
+            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Чаты и Настройки всегда на панели. Всего на ней помещается пять вкладок.", "Chats and Settings always stay on the bar. It holds five tabs in total.", "聊天和设置始终留在栏上。栏上最多可容纳五个标签页。", "تبقى المحادثات والإعدادات دائمًا على الشريط. يتسع لخمس علامات تبويب.")), sectionId: self.section)
         case .chatsHeader:
-            return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("ЧАТЫ НА ПАНЕЛИ", "CHATS ON THE BAR"), sectionId: self.section)
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("ЧАТЫ НА ПАНЕЛИ", "CHATS ON THE BAR", "栏上的聊天", "المحادثات على الشريط"), sectionId: self.section)
         case let .chat(_, token):
             let peer = arguments.peers[token]
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: nil, context: arguments.context, iconPeer: peer, title: peer?.compactDisplayTitle ?? "…", label: alkuL("Убрать", "Remove"), sectionId: self.section, style: .blocks, disclosureStyle: .none, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: nil, context: arguments.context, iconPeer: peer, title: peer?.compactDisplayTitle ?? "…", label: alkuL("Убрать", "Remove", "移除", "إزالة"), sectionId: self.section, style: .blocks, disclosureStyle: .none, action: {
                 arguments.remove(token)
             })
         case let .addChat(enabled):
-            return ItemListPeerActionItem(presentationData: presentationData, systemStyle: .glass, icon: PresentationResourcesItemList.plusIconImage(presentationData.theme), title: alkuL("Добавить чат", "Add Chat"), sectionId: self.section, height: .generic, color: enabled ? .accent : .disabled, editing: false, action: {
+            return ItemListPeerActionItem(presentationData: presentationData, systemStyle: .glass, icon: PresentationResourcesItemList.plusIconImage(presentationData.theme), title: alkuL("Добавить чат", "Add Chat", "添加聊天", "إضافة محادثة"), sectionId: self.section, height: .generic, color: enabled ? .accent : .disabled, editing: false, action: {
                 arguments.addChat()
             })
         case .chatsFooter:
-            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Чат на панели открывается одним нажатием.", "A chat on the bar opens with one tap.")), sectionId: self.section)
+            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Чат на панели открывается одним нажатием.", "A chat on the bar opens with one tap.", "栏上的聊天点一下即可打开。", "تُفتح دردشة على الشريط بلمسة واحدة.")), sectionId: self.section)
         case let .searchButton(on):
-            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: tabBarTemplateIcon("Navigation/Search", color: presentationData.theme.list.itemAccentColor), title: alkuL("Кнопка поиска", "Search Button"), value: on, sectionId: self.section, style: .blocks, updated: { value in
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: tabBarTemplateIcon("Navigation/Search", color: presentationData.theme.list.itemAccentColor), title: alkuL("Кнопка поиска", "Search Button", "搜索按钮", "زر البحث"), value: on, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.toggleSearch(value)
             })
         case .searchFooter:
-            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Лупа справа от вкладок. Без неё поиск остаётся вверху экранов.", "The magnifier beside the tabs. Without it, search stays at the top of the screens.")), sectionId: self.section)
+            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Лупа справа от вкладок. Без неё поиск остаётся вверху экранов.", "The magnifier beside the tabs. Without it, search stays at the top of the screens.", "标签页右侧的放大镜。没有它时，搜索仍留在屏幕顶部。", "العدسة بجانب علامات التبويب. بدونها يبقى البحث أعلى الشاشات.")), sectionId: self.section)
         }
     }
 }
@@ -391,7 +391,7 @@ public func alkuGramTabBarSettingsController(context: AccountContext) -> ViewCon
         arguments.peers = peers
 
         var entries: [TabBarSettingsEntry] = [.preview(TabBarPreviewModel(slots: slots)), .previewFooter]
-        entries.append(.tabsHeader(alkuL("ВКЛАДКИ · \(items.count) ИЗ \(AlkuGramTabBar.slotLimit)", "TABS · \(items.count) OF \(AlkuGramTabBar.slotLimit)")))
+        entries.append(.tabsHeader(alkuL("ВКЛАДКИ · \(items.count) ИЗ \(AlkuGramTabBar.slotLimit)", "TABS · \(items.count) OF \(AlkuGramTabBar.slotLimit)", "标签页 · \(items.count) / \(AlkuGramTabBar.slotLimit)", "علامات التبويب · \(items.count) من \(AlkuGramTabBar.slotLimit)")))
         entries.append(.calls(items.contains(AlkuGramTabBar.calls), room))
         entries.append(.contacts(items.contains(AlkuGramTabBar.contacts), room))
         entries.append(.news(items.contains(AlkuGramTabBar.news), room))
@@ -407,7 +407,7 @@ public func alkuGramTabBarSettingsController(context: AccountContext) -> ViewCon
         entries.append(.chatsFooter)
         entries.append(.searchButton(!settings.hideTabBarSearch))
         entries.append(.searchFooter)
-        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(alkuL("Нижняя панель", "Bottom Bar")), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: true)
+        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(alkuL("Нижняя панель", "Bottom Bar", "底部栏", "الشريط السفلي")), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: true)
         let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: entries, style: .blocks)
         return (controllerState, (listState, arguments))
     }
@@ -448,7 +448,7 @@ public func alkuGramTabBarSettingsController(context: AccountContext) -> ViewCon
                 return
             }
             if AlkuGramTabBar.optionalCount(items) >= AlkuGramTabBar.extraLimit {
-                showToast(alkuL("В панели уже 5 вкладок.", "The bar already has 5 tabs."))
+                showToast(alkuL("В панели уже 5 вкладок.", "The bar already has 5 tabs.", "栏位已有 5 个标签页。", "الشريط يحتوي بالفعل على 5 علامات تبويب."))
                 return
             }
             if let settingsIndex = items.lastIndex(of: AlkuGramTabBar.settings), settingsIndex == items.count - 1 {
@@ -472,7 +472,7 @@ public func alkuGramTabBarSettingsController(context: AccountContext) -> ViewCon
     arguments.addChat = { [weak controller] in
         let items = currentItems()
         if AlkuGramTabBar.optionalCount(items) >= AlkuGramTabBar.extraLimit {
-            showToast(alkuL("В панели уже 5 вкладок.", "The bar already has 5 tabs."))
+            showToast(alkuL("В панели уже 5 вкладок.", "The bar already has 5 tabs.", "栏位已有 5 个标签页。", "الشريط يحتوي بالفعل على 5 علامات تبويب."))
             return
         }
         var excluded = Set<EnginePeer.Id>()
@@ -481,7 +481,7 @@ public func alkuGramTabBarSettingsController(context: AccountContext) -> ViewCon
                 excluded.insert(EnginePeer.Id(value))
             }
         }
-        let selection = context.sharedContext.makePeerSelectionController(PeerSelectionControllerParams(context: context, filter: [.excludeSecretChats], title: alkuL("Чат в панели", "Chat in the Bar"), excludedPeerIds: excluded))
+        let selection = context.sharedContext.makePeerSelectionController(PeerSelectionControllerParams(context: context, filter: [.excludeSecretChats], title: alkuL("Чат в панели", "Chat in the Bar", "栏内聊天", "محادثة في الشريط"), excludedPeerIds: excluded))
         selection.peerSelected = { [weak selection] peer, _ in
             var items = currentItems()
             let token = "p:\(peer.id.toInt64())"
