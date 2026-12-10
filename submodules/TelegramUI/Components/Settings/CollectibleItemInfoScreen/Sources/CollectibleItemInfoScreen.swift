@@ -18,6 +18,7 @@ import PhoneNumberFormat
 import BundleIconComponent
 import UndoUI
 import LottieComponent
+import TelegramUIPreferences
 
 private final class PeerBadgeComponent: Component {
     let context: AccountContext
@@ -170,8 +171,21 @@ private final class CollectibleItemInfoScreenContentComponent: Component {
         
         private var currencySymbolIcon: UIImage?
         
+        /// AlkuGram: the coin's dollar rate at the purchase, loaded once (`alkuGramLoadPurchaseRate`).
+        private enum PurchaseRate {
+            case loading
+            case loaded(Double)
+            case unavailable
+        }
+        private var purchaseRate: PurchaseRate?
+        private var purchaseRateTask: URLSessionDataTask?
+        
         override init(frame: CGRect) {
             super.init(frame: frame)
+        }
+        
+        deinit {
+            self.purchaseRateTask?.cancel()
         }
         
         required init?(coder: NSCoder) {
@@ -231,6 +245,40 @@ private final class CollectibleItemInfoScreenContentComponent: Component {
                 transition.setFrame(view: iconView, frame: iconFrame)
             }
             
+            // AlkuGram: what it cost in dollars when it was bought. Telegram's dollar figure is the coin amount at today's
+            // rate, so the main line takes the rate of that hour from the exchange's price history, and a short line
+            // under it names the rate.
+            let purchaseInfo: TelegramCollectibleItemInfo
+            switch component.initialData.subject {
+            case let .username(username):
+                purchaseInfo = username.info
+            case let .phoneNumber(phoneNumber):
+                purchaseInfo = phoneNumber.info
+            }
+            let coin = purchaseInfo.cryptoCurrency.isEmpty ? "TON" : purchaseInfo.cryptoCurrency
+            if self.purchaseRate == nil {
+                if coin == "TON" || coin == "GRAM" {
+                    self.purchaseRate = .loading
+                    self.purchaseRateTask = alkuGramLoadPurchaseRate(timestamp: purchaseInfo.purchaseDate, completion: { [weak self, weak state] rate in
+                        guard let self else {
+                            return
+                        }
+                        self.purchaseRate = rate.flatMap { .loaded($0) } ?? .unavailable
+                        state?.updated(transition: .immediate)
+                    })
+                } else {
+                    self.purchaseRate = .unavailable
+                }
+            }
+            var purchaseCurrencyText: String?
+            var purchaseRateLine: String?
+            if case let .loaded(rate) = self.purchaseRate {
+                let thenCents = Int64((rate * Double(purchaseInfo.cryptoCurrencyAmount) / 1_000_000_000.0 * 100.0).rounded())
+                purchaseCurrencyText = formatTonUsdValue(thenCents, divide: false, rate: 0.01, dateTimeFormat: environment.dateTimeFormat)
+                let rateText = "$" + String(format: rate < 1.0 ? "%.4f" : "%.2f", rate).replacingOccurrences(of: ".", with: environment.dateTimeFormat.decimalSeparator)
+                purchaseRateLine = alkuL("Курс \(coin) тогда: \(rateText)", "\(coin) rate then: \(rateText)", "当时 \(coin) 汇率：\(rateText)", "سعر \(coin) حينها: \(rateText)")
+            }
+            
             let titleText = NSMutableAttributedString()
             let textText = NSMutableAttributedString()
             switch component.initialData.subject {
@@ -247,7 +295,7 @@ private final class CollectibleItemInfoScreenContentComponent: Component {
                 let dateText = stringForDate(timestamp: username.info.purchaseDate, strings: environment.strings)
                 
                 let cryptoCurrencyText = formatTonAmountText(username.info.cryptoCurrencyAmount, dateTimeFormat: environment.dateTimeFormat)
-                let currencyText = formatTonUsdValue(username.info.currencyAmount, divide: false, rate: 0.01, dateTimeFormat: environment.dateTimeFormat)
+                let currencyText = purchaseCurrencyText ?? formatTonUsdValue(username.info.currencyAmount, divide: false, rate: 0.01, dateTimeFormat: environment.dateTimeFormat)
                 
                 let rawTextString = environment.strings.CollectibleItemInfo_UsernameText("@\(username.username)", environment.strings.CollectibleItemInfo_StoreName, dateText, "~\(cryptoCurrencyText)", currencyText)
                 textText.append(NSAttributedString(string: rawTextString.string, font: Font.regular(15.0), textColor: environment.theme.list.itemPrimaryTextColor))
@@ -278,7 +326,7 @@ private final class CollectibleItemInfoScreenContentComponent: Component {
                 let dateText = stringForDate(timestamp: phoneNumber.info.purchaseDate, strings: environment.strings)
                 
                 let cryptoCurrencyText = formatTonAmountText(phoneNumber.info.cryptoCurrencyAmount, dateTimeFormat: environment.dateTimeFormat)
-                let currencyText = formatTonUsdValue(phoneNumber.info.currencyAmount, divide: false, rate: 0.01, dateTimeFormat: environment.dateTimeFormat)
+                let currencyText = purchaseCurrencyText ?? formatTonUsdValue(phoneNumber.info.currencyAmount, divide: false, rate: 0.01, dateTimeFormat: environment.dateTimeFormat)
                 
                 let rawTextString = environment.strings.CollectibleItemInfo_PhoneText("\(formattedPhoneNumber)", environment.strings.CollectibleItemInfo_StoreName, dateText, "~\(cryptoCurrencyText)", currencyText)
                 textText.append(NSAttributedString(string: rawTextString.string, font: Font.regular(15.0), textColor: environment.theme.list.itemPrimaryTextColor))
@@ -294,6 +342,11 @@ private final class CollectibleItemInfoScreenContentComponent: Component {
                         break
                     }
                 }
+            }
+            
+            
+            if let purchaseRateLine {
+                textText.append(NSAttributedString(string: "\n" + purchaseRateLine, font: Font.regular(15.0), textColor: environment.theme.list.itemSecondaryTextColor))
             }
             
             // AlkuGram: who really holds it, as worked out in the profile (own wallet, rental, or unknown).
@@ -783,4 +836,29 @@ public class CollectibleItemInfoScreen: ViewControllerComponentContainer {
         
         self.view.disablesInteractiveModalDismiss = true
     }
+}
+
+/// AlkuGram: the coin's (TON, now GRAM) price in USDT at the hour of `timestamp`, from KuCoin's public candles (its history
+/// reaches back to 2022, unlike the free price APIs). The opening price of that hour; nil when there is none.
+private func alkuGramLoadPurchaseRate(timestamp: Int32, completion: @escaping (Double?) -> Void) -> URLSessionDataTask? {
+    let start = Int(timestamp) - Int(timestamp) % 3600
+    guard let url = URL(string: "https://api.kucoin.com/api/v1/market/candles?type=1hour&symbol=GRAM-USDT&startAt=\(start)&endAt=\(start + 3600)") else {
+        completion(nil)
+        return nil
+    }
+    let task = URLSession.shared.dataTask(with: url, completionHandler: { data, _, _ in
+        var rate: Double?
+        if let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let candles = json["data"] as? [[String]] {
+            // Newest first: [time, open, close, high, low, volume, turnover].
+            let candle = candles.first(where: { Int($0.first ?? "") == start }) ?? candles.last
+            if let candle, candle.count > 1, let open = Double(candle[1]), open > 0.0 {
+                rate = open
+            }
+        }
+        DispatchQueue.main.async {
+            completion(rate)
+        }
+    })
+    task.resume()
+    return task
 }

@@ -315,6 +315,14 @@ extension ChatListV2Screen {
                     })
                 })))
             }
+            // AlkuGram: with All Chats hidden its menu (Edit Folders, and the way back) is the leftmost folder's.
+            if let id, let folders = self.shared.folders, folders.allChatsHidden, folders.order.first == .filter(id) {
+                items.append(contentsOf: alkuGramLeftmostFolderMenuItems(presentationData: self.presentationData, openFilterSettings: { [weak self] in
+                    self?.openFilterSettings()
+                }, showAllChats: { [weak self] in
+                    self?.selectTab(id: .all)
+                }))
+            }
             if id == nil {
                 items.append(.separator)
                 
@@ -559,6 +567,16 @@ extension ChatListV2Screen {
 
     /// Switches to a folder and calls `completion` once it is current (`ChatListContainerNode.switchToFilter`'s).
     func switchToFolder(_ id: ChatListV2FolderId, completion: @escaping () -> Void) {
+        var id = id
+        // AlkuGram: with All Chats hidden, the leftmost other folder stands in for it (a removed folder's fallback).
+        if case .all = id, let folders = self.shared.folders, !folders.order.contains(.all) {
+            guard let other = folders.order.first(where: { $0 != self.shared.selectedFolder }) else {
+                // The last folder of the user's own is going: All Chats comes back with the folders' update.
+                completion()
+                return
+            }
+            id = other
+        }
         if let switchToFolder = self.shared.switchToFolder {
             switchToFolder(id, completion)
         } else {

@@ -3,7 +3,7 @@ import GZip
 import TelegramApi
 import TelegramCore
 
-/// AlkuGram: encodes and decodes Telegram API objects as JSON, from the layer-230 scheme.
+/// AlkuGram: encodes and decodes Telegram API objects as JSON, from the layer-236 scheme (`AlkuGramTLScheme`, a copy of `TelegramApi/swift_scheme.tl`).
 /// A request is `{"_": "messages.sendMessage", "peer": …, "message": "…"}`. Longs are strings when they do not
 /// fit in a 53-bit integer, and are accepted as either strings or numbers.
 enum AlkuGramTL {
@@ -146,7 +146,7 @@ enum AlkuGramTL {
             schema.byResult[constructor.result, default: []].append(constructor)
         }
         if schema.byName["messages.sendMessage"]?.id != -17526942 {
-            Logger.shared.log("AlkuGramTL", "scheme does not match layer 230")
+            Logger.shared.log("AlkuGramTL", "scheme does not match the app's layer")
             return nil
         }
         return schema

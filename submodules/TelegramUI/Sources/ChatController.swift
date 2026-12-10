@@ -1989,7 +1989,9 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         }, openPeer: { [weak self] peer, navigation, fromMessage, source in
             var expandAvatar = false
             if case let .groupParticipant(storyStats, avatarHeaderNode) = source {
-                if let storyStats, storyStats.totalCount != 0, let avatarHeaderNode = avatarHeaderNode as? ChatMessageAvatarHeaderNodeImpl {
+                // AlkuGram: stories only while the sender's name is on screen, which still leads to the profile; a
+                // photo alone has no name, so its avatar keeps opening the profile.
+                if let storyStats, storyStats.totalCount != 0, let avatarHeaderNode = avatarHeaderNode as? ChatMessageAvatarHeaderNodeImpl, self?.alkuAvatarRunShowsAuthorName(peerId: peer.id, messageReference: fromMessage) ?? false {
                     self?.openStories(peerId: peer.id, avatarHeaderNode: avatarHeaderNode, avatarNode: nil)
                     return
                 } else {
@@ -7911,15 +7913,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         self.chatDisplayNode.historyNode.experimentalSnapScrollToItem = false
         // AlkuGram spy mode: keep incoming messages unread while it's enabled.
         // Per-chat rule "don't mark as read" works the same way for this chat only.
-        let alkuGramPeerId = self.chatLocation.peerId
-        self.chatDisplayNode.historyNode.canReadHistory.set(combineLatest(
-            self.computedCanReadHistoryPromise.get(),
-            AlkuGramSettingsStore.shared.settings,
-            AlkuGramChatRules.shared.rules
-        ) |> map { canRead, alkuGramSettings, rules -> Bool in
-            let noRead = alkuGramPeerId.flatMap { rules[$0.toInt64()]?.contains(.noRead) } ?? false
-            return canRead && !alkuGramSettings.spyMode && !noRead
-        })
+        self.chatDisplayNode.historyNode.canReadHistory.set(self.alkuGramCanReadHistory())
         self.isAppeared = true
         self.historyReadsSuspendedWhileCovered = false
         self.updateIsOnScreen()
@@ -8479,9 +8473,24 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         } else if self.historyReadsSuspendedWhileCovered {
             self.historyReadsSuspendedWhileCovered = false
             if self.isAppeared {
-                self.chatDisplayNode.historyNode.canReadHistory.set(self.computedCanReadHistoryPromise.get())
+                self.chatDisplayNode.historyNode.canReadHistory.set(self.alkuGramCanReadHistory())
             }
             self.updateIsOnScreen()
+        }
+    }
+    
+    /// AlkuGram: whether the history may read, with Spy Mode and the chat's "don't mark as read" rule applied. Every
+    /// place that binds a history node's reads uses it: a chat opened from a notification is bound again when it comes
+    /// back into focus, and that rebinding used the plain promise, so it read in Spy Mode.
+    func alkuGramCanReadHistory() -> Signal<Bool, NoError> {
+        let alkuGramPeerId = self.chatLocation.peerId
+        return combineLatest(
+            self.computedCanReadHistoryPromise.get(),
+            AlkuGramSettingsStore.shared.settings,
+            AlkuGramChatRules.shared.rules
+        ) |> map { canRead, alkuGramSettings, rules -> Bool in
+            let noRead = alkuGramPeerId.flatMap { rules[$0.toInt64()]?.contains(.noRead) } ?? false
+            return canRead && !alkuGramSettings.spyMode && !noRead
         }
     }
     
@@ -9903,6 +9912,38 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             scrollPosition = .center(.bottom)
         }
         self.navigateToMessage(from: nil, to: messageLocation, scrollPosition: scrollPosition, rememberInStack: false, forceInCurrentChat: forceInCurrentChat, dropStack: dropStack, animated: animated, completion: completion, customPresentProgress: customPresentProgress)
+    }
+    
+    /// AlkuGram: whether any message of the sender's run beside the tapped avatar shows the sender's name (the run is the
+    /// messages in a row from them that share the avatar).
+    func alkuAvatarRunShowsAuthorName(peerId: EnginePeer.Id, messageReference: MessageReference?) -> Bool {
+        guard let messageReference, case let .message(_, _, anchorId, _, _, _, _) = messageReference.content else {
+            return false
+        }
+        var nodes: [(index: MessageIndex, authorId: EnginePeer.Id?, headerId: ListViewItemNode.HeaderId?, showsName: Bool)] = []
+        self.chatDisplayNode.historyNode.forEachItemNode { node in
+            guard let itemView = node as? ChatMessageItemView, let item = itemView.item else {
+                return
+            }
+            let headerId = item.headers.first(where: { $0 is ChatMessageAvatarHeader })?.id
+            nodes.append((item.content.index, item.effectiveAuthorId ?? item.content.firstMessage.author?.id, headerId, itemView.alkuDisplaysAuthorName))
+        }
+        nodes.sort(by: { $0.index < $1.index })
+        guard let anchor = nodes.firstIndex(where: { $0.index.id == anchorId }), let headerId = nodes[anchor].headerId else {
+            return false
+        }
+        func belongs(_ i: Int) -> Bool {
+            return nodes[i].authorId == peerId && nodes[i].headerId == headerId
+        }
+        var lower = anchor
+        while lower > 0 && belongs(lower - 1) {
+            lower -= 1
+        }
+        var upper = anchor
+        while upper + 1 < nodes.count && belongs(upper + 1) {
+            upper += 1
+        }
+        return nodes[lower ... upper].contains(where: { $0.showsName })
     }
     
     func openStories(peerId: EnginePeer.Id, avatarHeaderNode: ChatMessageAvatarHeaderNodeImpl?, avatarNode: AvatarNode?) {

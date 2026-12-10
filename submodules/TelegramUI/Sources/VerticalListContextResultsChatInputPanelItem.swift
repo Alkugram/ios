@@ -8,6 +8,8 @@ import TelegramPresentationData
 import RadialStatusNode
 import PhotoResources
 import StickerResources
+import UniversalMediaPlayer
+import TelegramAudio
 
 final class VerticalListContextResultsChatInputPanelItem: ListViewItem {
     var neighborDescriptor: AnyEquatable {
@@ -18,13 +20,16 @@ final class VerticalListContextResultsChatInputPanelItem: ListViewItem {
     fileprivate let theme: PresentationTheme
     fileprivate let result: ChatContextResult
     fileprivate let resultSelected: (ChatContextResult, ASDisplayNode, CGRect) -> Bool
+    /// AlkuGram: plays an audio result in place, as the macOS client does; nil leaves every row as it was.
+    fileprivate let audioPreview: ContextResultAudioPreview?
 
     let selectable: Bool = true
 
-    public init(engine: TelegramEngine, theme: PresentationTheme, result: ChatContextResult, resultSelected: @escaping (ChatContextResult, ASDisplayNode, CGRect) -> Bool) {
+    public init(engine: TelegramEngine, theme: PresentationTheme, result: ChatContextResult, audioPreview: ContextResultAudioPreview? = nil, resultSelected: @escaping (ChatContextResult, ASDisplayNode, CGRect) -> Bool) {
         self.engine = engine
         self.theme = theme
         self.result = result
+        self.audioPreview = audioPreview
         self.resultSelected = resultSelected
     }
     
@@ -99,6 +104,11 @@ final class VerticalListContextResultsChatInputPanelItemNode: ListViewItemNode {
     
     private var item: VerticalListContextResultsChatInputPanelItem?
     
+    /// AlkuGram: the play / pause button an audio result shows in place of its picture.
+    private var playButton: HighlightableButtonNode?
+    private var playButtonIsPlaying = false
+    private let playingDisposable = MetaDisposable()
+    
     init() {
         self.titleNode = TextNode()
         self.textNode = TextNode()
@@ -134,6 +144,7 @@ final class VerticalListContextResultsChatInputPanelItemNode: ListViewItemNode {
     
     deinit {
         statusDisposable.dispose()
+        playingDisposable.dispose()
     }
     
     override public func layoutForParams(_ params: ListViewItemLayoutParams, item: ListViewItem, neighbors: ListViewItemNeighbors) {
@@ -215,6 +226,13 @@ final class VerticalListContextResultsChatInputPanelItemNode: ListViewItemNode {
                     let titleText = String(title[..<title.index(after: title.startIndex)].uppercased())
                     iconText = NSAttributedString(string: titleText, font: iconFont, textColor: UIColor.white)
                 }
+            }
+            
+            let audioReference = item.audioPreview != nil ? contextResultAudioReference(item.result) : nil
+            if audioReference != nil {
+                imageResource = nil
+                stickerFile = nil
+                iconText = nil
             }
             
             var iconImageApply: (() -> Void)?
@@ -321,6 +339,10 @@ final class VerticalListContextResultsChatInputPanelItemNode: ListViewItemNode {
                         if strongSelf.iconTextNode.supernode != nil {
                             strongSelf.iconTextNode.removeFromSupernode()
                         }
+                    } else if audioReference != nil {
+                        strongSelf.iconImageNode.removeFromSupernode()
+                        strongSelf.iconTextBackgroundNode.removeFromSupernode()
+                        strongSelf.iconTextNode.removeFromSupernode()
                     } else if strongSelf.iconImageNode.supernode != nil {
                         strongSelf.iconImageNode.removeFromSupernode()
                         
@@ -333,6 +355,8 @@ final class VerticalListContextResultsChatInputPanelItemNode: ListViewItemNode {
                             strongSelf.addSubnode(strongSelf.iconTextNode)
                         }
                     }
+                    
+                    strongSelf.updatePlayButton(item: item, audioReference: audioReference, iconFrame: iconFrame)
                     
                     strongSelf.separatorNode.isHidden = !mergedBottom
                     
@@ -376,6 +400,50 @@ final class VerticalListContextResultsChatInputPanelItemNode: ListViewItemNode {
         }
     }
     
+    private func updatePlayButton(item: VerticalListContextResultsChatInputPanelItem, audioReference: MediaResourceReference?, iconFrame: CGRect) {
+        guard let audioPreview = item.audioPreview, audioReference != nil else {
+            self.playButton?.removeFromSupernode()
+            self.playButton = nil
+            self.playingDisposable.set(nil)
+            return
+        }
+        let playButton: HighlightableButtonNode
+        if let current = self.playButton {
+            playButton = current
+        } else {
+            playButton = HighlightableButtonNode()
+            playButton.addTarget(self, action: #selector(self.playPressed), forControlEvents: .touchUpInside)
+            self.addSubnode(playButton)
+            self.playButton = playButton
+        }
+        let buttonSize: CGFloat = 50.0
+        playButton.frame = CGRect(x: iconFrame.midX - buttonSize / 2.0, y: iconFrame.midY - buttonSize / 2.0, width: buttonSize, height: buttonSize)
+        let color = item.theme.list.itemCheckColors.fillColor
+        let foreground = item.theme.list.itemCheckColors.foregroundColor
+        let update: (Bool) -> Void = { [weak self, weak playButton] isPlaying in
+            guard let self, let playButton else {
+                return
+            }
+            self.playButtonIsPlaying = isPlaying
+            playButton.setImage(contextResultPlayButtonImage(color: color, foreground: foreground, isPlaying: isPlaying, size: buttonSize), for: .normal)
+        }
+        update(false)
+        let resultId = item.result.id
+        self.playingDisposable.set((audioPreview.playingResultId
+        |> map { $0 == resultId }
+        |> distinctUntilChanged
+        |> deliverOnMainQueue).startStrict(next: { isPlaying in
+            update(isPlaying)
+        }))
+    }
+    
+    @objc private func playPressed() {
+        guard let item = self.item, let audioPreview = item.audioPreview, let reference = contextResultAudioReference(item.result) else {
+            return
+        }
+        audioPreview.toggle(resultId: item.result.id, resourceReference: reference)
+    }
+    
     override func setHighlighted(_ highlighted: Bool, at point: CGPoint, animated: Bool) {
         super.setHighlighted(highlighted, at: point, animated: animated)
         
@@ -407,5 +475,113 @@ final class VerticalListContextResultsChatInputPanelItemNode: ListViewItemNode {
             return
         }
         let _ = item.resultSelected(item.result, self, self.bounds)
+    }
+}
+
+/// AlkuGram: the audio a result carries, when it is one: a bot's voice or music file, or a web file of an audio type
+/// (`@sounds` answers with those).
+private func contextResultAudioReference(_ result: ChatContextResult) -> MediaResourceReference? {
+    switch result {
+    case let .internalReference(internalReference):
+        if let file = internalReference.file, file.isVoice || file.isMusic || file.isInstantVideo == false && file.mimeType.hasPrefix("audio/") {
+            return AnyMediaReference.standalone(media: file).resourceReference(file.resource)
+        }
+    case let .externalReference(externalReference):
+        if let content = externalReference.content, externalReference.type == "audio" || externalReference.type == "voice" || content.mimeType.hasPrefix("audio/") {
+            return .standalone(resource: content.resource)
+        }
+    }
+    return nil
+}
+
+private func contextResultPlayButtonImage(color: UIColor, foreground: UIColor, isPlaying: Bool, size: CGFloat) -> UIImage? {
+    return generateImage(CGSize(width: size, height: size), rotatedContext: { canvasSize, context in
+        context.clear(CGRect(origin: CGPoint(), size: canvasSize))
+        context.setFillColor(color.cgColor)
+        context.fillEllipse(in: CGRect(origin: CGPoint(), size: canvasSize))
+        context.setFillColor(foreground.cgColor)
+        let center = CGPoint(x: canvasSize.width / 2.0, y: canvasSize.height / 2.0)
+        if isPlaying {
+            let barWidth: CGFloat = 5.0
+            let barHeight: CGFloat = 18.0
+            let gap: CGFloat = 5.0
+            let left = UIBezierPath(roundedRect: CGRect(x: center.x - gap / 2.0 - barWidth, y: center.y - barHeight / 2.0, width: barWidth, height: barHeight), cornerRadius: 1.5)
+            let right = UIBezierPath(roundedRect: CGRect(x: center.x + gap / 2.0, y: center.y - barHeight / 2.0, width: barWidth, height: barHeight), cornerRadius: 1.5)
+            context.addPath(left.cgPath)
+            context.addPath(right.cgPath)
+            context.fillPath()
+        } else {
+            let height: CGFloat = 20.0
+            let width: CGFloat = 17.0
+            let originX = center.x - width / 2.0 + 2.0
+            context.move(to: CGPoint(x: originX, y: center.y - height / 2.0))
+            context.addLine(to: CGPoint(x: originX + width, y: center.y))
+            context.addLine(to: CGPoint(x: originX, y: center.y + height / 2.0))
+            context.closePath()
+            context.fillPath()
+        }
+    })
+}
+
+/// AlkuGram: plays one inline result's audio at a time, in the results panel, as the macOS client does. A second tap
+/// on the same row pauses it; another row's tap moves to that row; the audio ending, the panel closing or a result
+/// being sent stops it.
+final class ContextResultAudioPreview {
+    private let engine: TelegramEngine
+    private let audioSession: ManagedAudioSession
+    private var player: MediaPlayer?
+    private var currentResultId: String?
+    private var isPaused = false
+    private let playingResultIdValue = ValuePromise<String?>(nil, ignoreRepeated: true)
+    
+    var playingResultId: Signal<String?, NoError> {
+        return self.playingResultIdValue.get()
+    }
+    
+    init(engine: TelegramEngine, audioSession: ManagedAudioSession) {
+        self.engine = engine
+        self.audioSession = audioSession
+    }
+    
+    deinit {
+        self.player?.pause()
+    }
+    
+    func toggle(resultId: String, resourceReference: MediaResourceReference) {
+        if let player = self.player, self.currentResultId == resultId {
+            if self.isPaused {
+                self.isPaused = false
+                player.play()
+                self.playingResultIdValue.set(resultId)
+            } else {
+                self.isPaused = true
+                player.pause()
+                self.playingResultIdValue.set(nil)
+            }
+            return
+        }
+        self.stop()
+        let player = MediaPlayer(audioSessionManager: self.audioSession, postbox: self.engine.account.postbox, userLocation: .other, userContentType: .audio, resourceReference: resourceReference, streamable: .conservative, video: false, preferSoftwareDecoding: false, enableSound: true, fetchAutomatically: true)
+        player.actionAtEnd = .action({ [weak self] in
+            Queue.mainQueue().async {
+                guard let self, self.currentResultId == resultId else {
+                    return
+                }
+                self.stop()
+            }
+        })
+        self.player = player
+        self.currentResultId = resultId
+        self.isPaused = false
+        player.play()
+        self.playingResultIdValue.set(resultId)
+    }
+    
+    func stop() {
+        self.player?.pause()
+        self.player = nil
+        self.currentResultId = nil
+        self.isPaused = false
+        self.playingResultIdValue.set(nil)
     }
 }

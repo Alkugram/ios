@@ -34,6 +34,7 @@ swift_library(
         "//submodules/PhoneNumberFormat",
         "//submodules/UndoUI",
         "//submodules/TelegramUI/Components/LottieComponent",
+        "//submodules/TelegramUIPreferences",
     ],
     visibility = [
         "//visibility:public",

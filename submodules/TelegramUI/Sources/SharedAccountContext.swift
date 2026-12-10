@@ -933,6 +933,15 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                         self.managedAccountDisposables.set(nil, forKey: id)
                     }
                 }
+                // AlkuGram: accounts can be reordered (`alkuGramUpdateAccountOrder`), which changes the sort order of
+                // records that are already open.
+                for index in 0 ..< self.activeAccountsValue!.accounts.count {
+                    let (id, context, sortIndex) = self.activeAccountsValue!.accounts[index]
+                    if let attributes = records[id], attributes.sortIndex != sortIndex {
+                        self.activeAccountsValue!.accounts[index] = (id, context, attributes.sortIndex)
+                        hadUpdates = true
+                    }
+                }
                 var primary: AccountContext?
                 if let primaryId = primaryId {
                     if let index = self.activeAccountsValue?.accounts.firstIndex(where: { $0.0 == primaryId }) {
@@ -1944,7 +1953,8 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         }*/
     }
     
-    /// AlkuGram: retracts an account hash published by an older build. Nothing is registered or downloaded.
+    /// AlkuGram: the "Alk" badge registry. Each signed-in account registers itself (or is removed) with Telegram's
+    /// signature as proof, and the list of AlkuGram users is downloaded with the token that earns.
     private func updateAlkuGramPresence() {
         AlkuGramPresence.shared.refreshIfNeeded()
         self.alkuGramPresenceObserver = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main, using: { _ in
@@ -1955,20 +1965,19 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             return settings.showAlkuGramPresence
         }
         |> distinctUntilChanged
-        let userIds: Signal<[Int64], NoError> = self.activeAccountContexts
-        |> map { accounts -> [Int64] in
-            var result: [Int64] = []
-            for (_, context, _) in accounts.accounts where !context.account.testingEnvironment {
-                result.append(context.account.peerId.id._internalGetInt64Value())
-            }
-            return result.sorted()
+        let presenceAccounts: Signal<[AccountContext], NoError> = self.activeAccountContexts
+        |> map { accounts -> [AccountContext] in
+            return accounts.accounts.filter { !$0.1.account.testingEnvironment }.map { $0.1 }.sorted(by: { $0.account.peerId.id._internalGetInt64Value() < $1.account.peerId.id._internalGetInt64Value() })
         }
-        |> distinctUntilChanged
-        let state: Signal<([Int64], Bool), NoError> = combineLatest(queue: .mainQueue(), userIds, enabled)
-        self.alkuGramPresenceDisposable.set(state.start(next: { userIds, enabled in
+        |> distinctUntilChanged(isEqual: { lhs, rhs in
+            return lhs.map { $0.account.id } == rhs.map { $0.account.id }
+        })
+        let state: Signal<([AccountContext], Bool), NoError> = combineLatest(queue: .mainQueue(), presenceAccounts, enabled)
+        self.alkuGramPresenceDisposable.set(state.start(next: { contexts, enabled in
+            let userIds = contexts.map { $0.account.peerId.id._internalGetInt64Value() }
             // No accounts yet means the list is still loading, not that every account signed out.
             if !userIds.isEmpty || !enabled {
-                AlkuGramPresence.shared.updateRegistration(userIds: userIds, enabled: enabled)
+                AlkuGramPresence.shared.updateRegistration(accounts: contexts.map { (userId: $0.account.peerId.id._internalGetInt64Value(), engine: $0.engine) }, enabled: enabled)
                 // The decorated wallet card goes with being visible as an AlkuGram user.
                 AlkuGramCardAppearanceSync.shared.update(accountUserIds: userIds, enabled: enabled)
             }

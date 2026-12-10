@@ -486,7 +486,7 @@ final class AlkuGramPluginManager {
                     holder.dispose()
                     return
                 }
-                holder.set(AlkuGramApi.invoke(context: self.accountContext, key: key, request: request, completion: { [weak self] result, error in
+                holder.set(AlkuGramApi.invoke(context: self.accountContext, key: key, request: request, internalPeerIds: true, completion: { [weak self] result, error in
                     self?.jsQueue.async {
                         guard let self, let callback = self.apiCallbacks.removeValue(forKey: token) else {
                             return

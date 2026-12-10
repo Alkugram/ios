@@ -634,8 +634,14 @@ final class ChatListV2ScreenComponent: Component {
                 }
             }
             self.pages[id] = page
+            // AlkuGram: a row swiped open slides its content sideways; the page keeps it, so it never draws over the
+            // neighbouring folder's list during or after a switch.
+            page.clipsToBounds = true
             self.pagesContainer.addSubview(page)
             if case .all = id {
+                self.rootPreloadItems.set(page.preloadItems.get())
+            } else if let folders = component.shared.folders, folders.allChatsHidden, folders.order.first == id {
+                // AlkuGram: All Chats hidden, the leftmost folder's chats are preloaded instead.
                 self.rootPreloadItems.set(page.preloadItems.get())
             }
             if let (size, insets) = self.layoutState {
@@ -710,6 +716,10 @@ final class ChatListV2ScreenComponent: Component {
             }
             previous?.selectionRecognizer.cancel()
             previous?.setIsShown(false)
+            // AlkuGram: a folder left behind keeps no row swiped open.
+            if let previous {
+                ChatListV2ScreenComponent.View.closeOpenSwipe(previous)
+            }
             self.suppressesPageLayout = true
             component.shared.setSelectedFolder(id)
             self.suppressesPageLayout = false
@@ -977,6 +987,17 @@ final class ChatListV2ScreenComponent: Component {
             return directions
         }
 
+        private static func closeOpenSwipe(_ page: ChatListV2PageView) {
+            guard page.data.interactionHost.currentState.peerIdWithRevealedOptions != nil else {
+                return
+            }
+            page.data.interactionHost.updateState { state in
+                var state = state
+                state.peerIdWithRevealedOptions = nil
+                return state
+            }
+        }
+
         private func pagerDirections() -> InteractiveTransitionGestureRecognizerDirections {
             guard let component = self.component, let page = self.page, self.inlinePage == nil else {
                 return []
@@ -1117,6 +1138,10 @@ final class ChatListV2ScreenComponent: Component {
                     }
                 }
                 self.matchNeighbours()
+                // AlkuGram: a folder swipe closes an open row swipe, as scrolling does.
+                for (_, page) in self.pages {
+                    ChatListV2ScreenComponent.View.closeOpenSwipe(page)
+                }
                 self.pagerFraction = self.pagerFractionOffset
                 self.isPagerDragging = true
                 self.layoutPages(size: size, insets: insets, transition: .immediate)

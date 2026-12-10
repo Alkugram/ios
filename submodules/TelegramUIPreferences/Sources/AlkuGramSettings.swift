@@ -31,6 +31,10 @@ public struct AlkuGramSettings: Equatable {
     public var smartEditHistory: Bool
     /// Group chats show no sender avatars next to incoming messages.
     public var hideGroupAvatars: Bool
+    /// A story ring (seen ones grey) around a sender's avatar next to their messages.
+    public var chatAvatarStories: Bool
+    /// Tapping a sender's avatar with stories opens the stories; the profile when their name is not on screen.
+    public var chatAvatarStoriesOpen: Bool
     /// The chat list shows no stories (header avatars and archive story rings).
     public var hideStories: Bool
     /// Long-pressing an inline button opens a context menu (value, copy, open) instead of the classic action sheet.
@@ -153,6 +157,14 @@ public struct AlkuGramSettings: Equatable {
     /// Translate on the device with Apple's translator (iOS 18+) in Telegram's own translation sheet: the Translate
     /// button always shows, whatever the server allows, and no text goes to Telegram's servers.
     public var localTranslation: Bool
+    /// News: no sponsored posts in For you and Added, and the feeds never ask the server for them.
+    public var hideNewsAds: Bool
+    /// The chat list's folder bar has no "All Chats" tab; its menu (edit folders, reorder) moves to the leftmost
+    /// folder so the tab can always be brought back. Only while the user has folders of their own.
+    public var hideAllChatsFolder: Bool
+    /// Minimized, the account stays offline as in ghost mode (offline restated every minute and after each message
+    /// sent), unless "Always Online" is on. Typing and the other chat actions still work.
+    public var offlineInBackground: Bool
 }
 
 /// Bottom bar: Chats and Settings are always present. Up to three more tabs or chats, five in total.
@@ -400,6 +412,8 @@ public final class AlkuGramSettingsStore {
         case showEditHistory = "alkugram.showEditHistory"
         case smartEditHistory = "alkugram.smartEditHistory"
         case hideGroupAvatars = "alkugram.hideGroupAvatars"
+        case chatAvatarStories = "alkugram.chatAvatarStories"
+        case chatAvatarStoriesOpen = "alkugram.chatAvatarStoriesOpen"
         case hideStories = "alkugram.hideStories"
         case buttonContextMenu = "alkugram.buttonContextMenu"
         case hideAds = "alkugram.hideAds"
@@ -458,6 +472,9 @@ public final class AlkuGramSettingsStore {
         case hideTabBarSearch = "alkugram.hideTabBarSearch"
         case disableBotWidgets = "alkugram.disableBotWidgets"
         case localTranslation = "alkugram.localTranslation"
+        case hideNewsAds = "alkugram.hideNewsAds"
+        case hideAllChatsFolder = "alkugram.hideAllChatsFolder"
+        case offlineInBackground = "alkugram.offlineInBackground"
     }
 
     private let defaults = UserDefaults.standard
@@ -478,8 +495,12 @@ public final class AlkuGramSettingsStore {
             Key.showEditHistory.rawValue: true,
             Key.buttonContextMenu.rawValue: true,
             Key.askSpyStories.rawValue: true,
+            Key.chatAvatarStories.rawValue: true,
+            Key.chatAvatarStoriesOpen.rawValue: true,
             Key.shareRegistrationDates.rawValue: true,
             Key.hideAds.rawValue: true,
+            Key.hideNewsAds.rawValue: true,
+            Key.offlineInBackground.rawValue: true,
             Key.islandStyle.rawValue: 1,
             Key.keepAliveInBackground.rawValue: false,
             Key.hideWallet.rawValue: true,
@@ -549,6 +570,8 @@ public final class AlkuGramSettingsStore {
             showEditHistory: bool(.showEditHistory),
             smartEditHistory: bool(.smartEditHistory),
             hideGroupAvatars: bool(.hideGroupAvatars),
+            chatAvatarStories: bool(.chatAvatarStories),
+            chatAvatarStoriesOpen: bool(.chatAvatarStoriesOpen),
             hideStories: bool(.hideStories),
             buttonContextMenu: bool(.buttonContextMenu),
             hideAds: bool(.hideAds),
@@ -607,7 +630,10 @@ public final class AlkuGramSettingsStore {
             tabBarItemsConfigured: defaults.object(forKey: Key.tabBarItems.rawValue) != nil,
             hideTabBarSearch: bool(.hideTabBarSearch),
             disableBotWidgets: bool(.disableBotWidgets),
-            localTranslation: bool(.localTranslation)
+            localTranslation: bool(.localTranslation),
+            hideNewsAds: bool(.hideNewsAds),
+            hideAllChatsFolder: bool(.hideAllChatsFolder),
+            offlineInBackground: bool(.offlineInBackground)
         )
     }
 
@@ -716,6 +742,8 @@ public final class AlkuGramSettingsStore {
         defaults.set(updated.showEditHistory, forKey: Key.showEditHistory.rawValue)
         defaults.set(updated.smartEditHistory, forKey: Key.smartEditHistory.rawValue)
         defaults.set(updated.hideGroupAvatars, forKey: Key.hideGroupAvatars.rawValue)
+        defaults.set(updated.chatAvatarStories, forKey: Key.chatAvatarStories.rawValue)
+        defaults.set(updated.chatAvatarStoriesOpen, forKey: Key.chatAvatarStoriesOpen.rawValue)
         defaults.set(updated.hideStories, forKey: Key.hideStories.rawValue)
         defaults.set(updated.buttonContextMenu, forKey: Key.buttonContextMenu.rawValue)
         defaults.set(updated.hideAds, forKey: Key.hideAds.rawValue)
@@ -778,6 +806,9 @@ public final class AlkuGramSettingsStore {
         defaults.set(updated.hideTabBarSearch, forKey: Key.hideTabBarSearch.rawValue)
         defaults.set(updated.disableBotWidgets, forKey: Key.disableBotWidgets.rawValue)
         defaults.set(updated.localTranslation, forKey: Key.localTranslation.rawValue)
+        defaults.set(updated.hideNewsAds, forKey: Key.hideNewsAds.rawValue)
+        defaults.set(updated.hideAllChatsFolder, forKey: Key.hideAllChatsFolder.rawValue)
+        defaults.set(updated.offlineInBackground, forKey: Key.offlineInBackground.rawValue)
         alkuGramIgnoreCopyProtection = updated.ignoreCopyProtection
         self.publish(updated)
     }

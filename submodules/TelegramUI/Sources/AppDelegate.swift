@@ -345,6 +345,10 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         precondition(!testIsLaunched)
         testIsLaunched = true
+        // AlkuGram: before anything reads a setting. Some re-signed installs never write UserDefaults to disk;
+        // the settings come back from their file copy, which is kept current from here on.
+        AlkuGramDefaultsBackup.restoreIfNeeded()
+        AlkuGramDefaultsBackup.start()
         // AlkuGram: catch crashes from the very start of launch.
         AlkuGramCrashReporter.shared.install()
         CrashReportCollector.shared.start()
@@ -1365,8 +1369,18 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             AlkuGramStatsPinger.shared.setup(accountCount: sharedContext.activeAccountContexts |> map { $0.1.count }, inForeground: applicationBindings.applicationInForeground)
             AlkuGramCrashReporter.shared.uploadPendingReport()
             // Ghost mode: never online, and no "typing…" that would give the account away either.
+            // "Offline When Minimized": in the background the account is kept offline the same way, unless "Always
+            // Online" is on. Typing stays allowed (alkuGramSuppressInputActivity below reads ghost mode only).
+            let alkuGramAppInForeground = Atomic<Bool>(value: true)
+            let _ = (applicationBindings.applicationInForeground |> distinctUntilChanged).start(next: { value in
+                let _ = alkuGramAppInForeground.swap(value)
+            })
             alkuGramGhostModeEnabled = {
-                return UserDefaults.standard.bool(forKey: "alkugram.ghostMode")
+                let settings = AlkuGramSettingsStore.shared.current
+                if settings.ghostMode {
+                    return true
+                }
+                return settings.offlineInBackground && !settings.alwaysOnline && !alkuGramAppInForeground.with { $0 }
             }
             alkuGramSuppressInputActivity = { peerId in
                 if UserDefaults.standard.bool(forKey: "alkugram.ghostMode") {

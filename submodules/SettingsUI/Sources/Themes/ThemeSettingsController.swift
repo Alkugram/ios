@@ -1166,7 +1166,10 @@ public func themeSettingsController(context: AccountContext, focusOnItemTag: The
         let bubbleMode = settings.chatBubbleSettings.bubbleMode
         
         let themeReference: PresentationThemeReference
-        if !bubbleMode {
+        if settings.chatBubbleSettings.monochrome {
+            // AlkuGram: Monochrome is one card for both halves, as Neutral is.
+            themeReference = .builtin(.monochrome)
+        } else if !bubbleMode {
             themeReference = bubblelessCarouselSelection(settings: settings, autoNightModeTriggered: presentationData.autoNightModeTriggered)
         } else if presentationData.autoNightModeTriggered {
             if let _ = settings.theme.emoticon {
@@ -1203,6 +1206,8 @@ public func themeSettingsController(context: AccountContext, focusOnItemTag: The
             chatThemes = bubblelessCarouselThemes(chatThemes: chatThemes)
         } else {
             chatThemes.insert(.builtin(.dayClassic), at: 0)
+            // AlkuGram: the black-and-white theme of Telegram for macOS, after Classic.
+            chatThemes.insert(.builtin(.monochrome), at: 1)
         }
         // The hidden rows slide only on the update where the mode flipped.
         let bubbleModeChanged = previousBubbleMode.swap(bubbleMode).flatMap { $0 != bubbleMode } ?? false
@@ -1295,6 +1300,17 @@ public func themeSettingsController(context: AccountContext, focusOnItemTag: The
         }
     }
     selectThemeImpl = { theme in
+        // AlkuGram: the Monochrome card only sets its flag, over the theme chosen before, so leaving it brings that theme
+        // back. Any other card clears the flag.
+        if case let .builtin(builtin) = theme, builtin.isMonochrome {
+            let _ = updatePresentationThemeSettingsInteractively(accountManager: context.sharedContext.accountManager, { current in
+                var current = current
+                current.chatBubbleSettings.monochrome = true
+                return current
+            }).start()
+            presentCrossfadeControllerImpl?(true)
+            return
+        }
         guard let presentationTheme = makePresentationTheme(mediaBox: context.sharedContext.accountManager.mediaBox, themeReference: theme) else {
             return
         }
@@ -1349,6 +1365,8 @@ public func themeSettingsController(context: AccountContext, focusOnItemTag: The
             }
 
             let _ = updatePresentationThemeSettingsInteractively(accountManager: context.sharedContext.accountManager, { current in
+                var current = current
+                current.chatBubbleSettings.monochrome = false
                 if !current.chatBubbleSettings.bubbleMode {
                     var updated = current
                     updated.currentModeTheme = updatedTheme

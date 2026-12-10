@@ -2,6 +2,7 @@ import Foundation
 import SwiftSignalKit
 import TelegramCore
 import NewsFeedSupport
+import TelegramUIPreferences
 
 /// One feed's sponsored posts on this screen (layer 236, the design of 2026-11-30), shared by For you's and Added's
 /// bindings: the feed's ads context's latest answer, the ads the user has seen (`markShown`), which keep their posts
@@ -21,6 +22,13 @@ final class NewsFeedAdsModel {
     /// The ads the last pass placed, by row identity.
     private(set) var placedAds: [NewsAdIdentity: NewsFeedAd] = [:]
     private var stateDisposable: Disposable?
+    /// AlkuGram "No Ads in News" (`hideNewsAds`, on by default): no ad is placed and the context is never released,
+    /// so the feed asks the server for none. Turned off, the context is released at the next refresh.
+    private var adsHidden: Bool = AlkuGramSettingsStore.shared.current.hideNewsAds
+    private var hiddenDisposable: Disposable?
+    /// News was shown (`releaseRequests()`), and whether the context itself was released.
+    private var requestsReleased = false
+    private var contextReleased = false
     /// A new answer (or the first): the rows need a pass.
     var updated: (() -> Void)?
 
@@ -41,18 +49,53 @@ final class NewsFeedAdsModel {
             }
             self.updated?()
         })
+        self.hiddenDisposable = (AlkuGramSettingsStore.shared.settings
+        |> map { $0.hideNewsAds }
+        |> distinctUntilChanged
+        |> deliverOnMainQueue).start(next: { [weak self] hidden in
+            guard let self, self.adsHidden != hidden else {
+                return
+            }
+            self.adsHidden = hidden
+            if !hidden && self.requestsReleased {
+                self.releaseContextIfNeeded()
+            }
+            // Placed ads leave (or come back) in a pass, as a reported ad does.
+            self.updated?()
+        })
     }
 
     deinit {
         self.stateDisposable?.dispose()
+        self.hiddenDisposable?.dispose()
     }
 
     func releaseRequests() {
+        self.requestsReleased = true
+        if !self.adsHidden {
+            self.releaseContextIfNeeded()
+        }
+    }
+
+    /// Releasing the context publishes a fresh cache and asks the server: it stands for the first refresh.
+    @discardableResult
+    private func releaseContextIfNeeded() -> Bool {
+        guard !self.contextReleased else {
+            return false
+        }
+        self.contextReleased = true
         self.context.releaseRequests()
+        return true
     }
 
     /// The feed refreshed (or reloaded): its ads are asked for again.
     func refresh() {
+        if self.adsHidden {
+            return
+        }
+        if self.requestsReleased && self.releaseContextIfNeeded() {
+            return
+        }
         self.context.refresh()
     }
 
@@ -84,6 +127,12 @@ final class NewsFeedAdsModel {
     /// The ad after each post for one pass of a list's rows (`posts`: the post rows' identities, in order).
     /// `debugFixture`: with `TG_NEWS_DEBUG_ADS=1` and no ad from the server, the fixture's ad, after the second post.
     func ads(posts: [AnyHashable], debugFixture: () -> NewsFeedAd?) -> [AnyHashable: NewsFeedAd] {
+        if self.adsHidden {
+            self.lastPlacements = []
+            self.lastPosts = posts
+            self.placedAds = [:]
+            return [:]
+        }
         var answer = self.answer.filter { ad in
             return ad.attribute.map { !self.removedAdIds.contains($0.opaqueId) } ?? false
         }

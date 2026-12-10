@@ -2531,7 +2531,7 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
             // it may have disappeared or appeared since, or a tapped notification's read hold may have found it covered.
             if let controller = self.controller {
                 if controller.isOnScreen {
-                    self.historyNode.canReadHistory.set(controller.computedCanReadHistoryPromise.get())
+                    self.historyNode.canReadHistory.set(controller.alkuGramCanReadHistory())
                 } else {
                     self.historyNode.canReadHistory.set(.single(false))
                 }

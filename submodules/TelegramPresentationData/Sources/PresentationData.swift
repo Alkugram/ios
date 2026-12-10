@@ -428,11 +428,16 @@ public func currentPresentationDataAndSettings(accountManager: AccountManager<Te
         }
         
         let effectiveColors = themeSettings.themeSpecificAccentColors[effectiveTheme.index]
-        let theme = makePresentationTheme(mediaBox: accountManager.mediaBox, themeReference: effectiveTheme, baseTheme: preferredBaseTheme, accentColor: effectiveColors?.colorFor(baseTheme: preferredBaseTheme ?? .day), bubbleColors: effectiveColors?.customBubbleColors ?? [], baseColor: effectiveColors?.baseColor) ?? defaultPresentationTheme
+        var theme = makePresentationTheme(mediaBox: accountManager.mediaBox, themeReference: effectiveTheme, baseTheme: preferredBaseTheme, accentColor: effectiveColors?.colorFor(baseTheme: preferredBaseTheme ?? .day), bubbleColors: effectiveColors?.customBubbleColors ?? [], baseColor: effectiveColors?.baseColor) ?? defaultPresentationTheme
         
         var effectiveChatWallpaper: TelegramWallpaper = (themeSettings.themeSpecificChatWallpapers[coloredThemeIndex(reference: effectiveTheme, accentColor: effectiveColors)] ?? themeSettings.themeSpecificChatWallpapers[effectiveTheme.index]) ?? theme.chat.defaultWallpaper
         if case .builtin = effectiveChatWallpaper {
             effectiveChatWallpaper = defaultBuiltinWallpaper(data: .legacy, colors: legacyBuiltinWallpaperGradientColors.map(\.rgb))
+        }
+        // AlkuGram: Monochrome replaces the theme and its background, keeping whether it is light or dark.
+        if themeSettings.chatBubbleSettings.monochrome {
+            theme = makeMonochromePresentationTheme(dark: theme.overallDarkAppearance, bubbleless: false)
+            effectiveChatWallpaper = theme.chat.defaultWallpaper
         }
         
         let dateTimeFormat = currentDateTimeFormat()
@@ -851,7 +856,7 @@ public func updatedPresentationData(accountManager: AccountManager<TelegramAccou
                             effectiveColors = nil
                         }
                         
-                        let themeValue = makePresentationTheme(mediaBox: accountManager.mediaBox, themeReference: effectiveTheme, baseTheme: preferredBaseTheme, accentColor: effectiveColors?.colorFor(baseTheme: preferredBaseTheme ?? .day), bubbleColors: effectiveColors?.customBubbleColors ?? [], wallpaper: effectiveColors?.wallpaper, baseColor: effectiveColors?.baseColor, serviceBackgroundColor: serviceBackgroundColor) ?? defaultPresentationTheme
+                        var themeValue = makePresentationTheme(mediaBox: accountManager.mediaBox, themeReference: effectiveTheme, baseTheme: preferredBaseTheme, accentColor: effectiveColors?.colorFor(baseTheme: preferredBaseTheme ?? .day), bubbleColors: effectiveColors?.customBubbleColors ?? [], wallpaper: effectiveColors?.wallpaper, baseColor: effectiveColors?.baseColor, serviceBackgroundColor: serviceBackgroundColor) ?? defaultPresentationTheme
                         
                         if autoNightModeTriggered && !switchedToNightModeWallpaper {
                             switch effectiveChatWallpaper {
@@ -864,6 +869,11 @@ public func updatedPresentationData(accountManager: AccountManager<TelegramAccou
                                 default:
                                     break
                             }
+                        }
+                        // AlkuGram: Monochrome replaces the theme and its background, keeping whether it is light or dark.
+                        if themeSettings.chatBubbleSettings.monochrome {
+                            themeValue = makeMonochromePresentationTheme(dark: themeValue.overallDarkAppearance, bubbleless: false)
+                            effectiveChatWallpaper = themeValue.chat.defaultWallpaper
                         }
                         
                         let localizationSettings: LocalizationSettings?
@@ -977,6 +987,10 @@ public func themeDisplayName(strings: PresentationStrings, reference: Presentati
             name = strings.Appearance_ThemeCarouselNeutral
         case .neutralNight:
             name = strings.Appearance_ThemeCarouselNeutralNight
+        case .monochrome:
+            name = alkuL("Монохром", "Monochrome", "黑白", "أحادي اللون")
+        case .monochromeNight:
+            name = alkuL("Монохром ночью", "Monochrome Night", "黑白夜间", "أحادي اللون ليلي")
         }
     case let .local(theme):
         name = theme.title

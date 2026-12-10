@@ -207,8 +207,19 @@ public func hasCommentButton(item: ChatMessageItem) -> Bool {
                     break
                 }
             }
+            // AlkuGram: a post with inline buttons comes without a comments thread (no `replies`), so official
+            // clients offer no comments under it. Its copy in the discussion group is still there to reply to:
+            // "Leave a comment" opens that thread (`openMessageReplies` finds it).
+            if !canComment, firstMessage.id.namespace == Namespaces.Message.Cloud, !firstMessage.attributes.contains(where: { $0 is ReplyThreadMessageAttribute }), firstMessage.attributes.contains(where: { attribute in
+                if let attribute = attribute as? ReplyMarkupMessageAttribute, attribute.flags.contains(.inline), !attribute.rows.isEmpty {
+                    return true
+                }
+                return false
+            }) {
+                canComment = true
+            }
         }
-        
+
         if canComment {
             return true
         }

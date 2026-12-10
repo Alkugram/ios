@@ -980,7 +980,9 @@ public final class ChatListContainerNode: ASDisplayNode, ASGestureRecognizerDele
                 }
             }
             if !availableFilters.contains(where: { $0.id == self.selectedId }) {
-                self.switchToFilter(id: .all, completion: {
+                // AlkuGram: with All Chats hidden (`hideAllChatsFolder`) the leftmost folder stands in for it.
+                let fallbackId: ChatListFilterTabEntryId = availableFilters.contains(where: { $0.id == .all }) ? .all : (availableFilters.first?.id ?? .all)
+                self.switchToFilter(id: fallbackId, completion: {
                     apply()
                 })
             } else {
@@ -1696,7 +1698,7 @@ final class ChatListControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
         var navigationHeaderPanels: AnyComponent<Empty>?
         if self.controller?.tabContainerData != nil || !panels.isEmpty {
             var tabs: AnyComponent<Empty>?
-            if let tabContainerData = self.controller?.tabContainerData, tabContainerData.0.count > 1 {
+            if let tabContainerData = self.controller?.tabContainerData, tabContainerData.0.count > 1 || (self.controller?.alkuGramAllChatsHidden == true && !tabContainerData.0.isEmpty) {
                 let folderFilterIndex: (ChatListFilterTabEntryId, [ChatListFilterTabEntry]) -> Int? = { id, entries in
                     var index = 0
                     for entry in entries {

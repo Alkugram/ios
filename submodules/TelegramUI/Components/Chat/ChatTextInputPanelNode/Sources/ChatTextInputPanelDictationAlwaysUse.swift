@@ -61,7 +61,12 @@ extension ChatTextInputPanelDictation {
         guard let panel = self.panel, panel.isAIEnabled, self.alwaysAISettings?.mode != nil, let richTextInputNode = panel.richTextInputNode else {
             return false
         }
-        if richTextInputNode.usesNativeRichTextEngine {
+        // AlkuGram: the native editor (Input V3, `ios_rich_input_mode` 1, or the dual field once latched) rewrites too,
+        // as long as what it holds is text with entities: a table, media, details or a button row would not survive the
+        // plain-text request. Upstream skips the native editor altogether, so with Input V3 on the chat's saved
+        // translation silently never ran. There the words do not come in letter by letter (the native editor has no
+        // glyph host for the text effect), the rest of the send is the same.
+        if richTextInputNode.usesNativeRichTextEngine, !panel.inputTextState.content.isEntityExpressible() {
             return false
         }
         if interfaceState.interfaceState.editMessage != nil || interfaceState.interfaceState.mediaDraftState != nil {

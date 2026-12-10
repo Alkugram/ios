@@ -13,9 +13,10 @@ import ComponentFlow
 import ComponentDisplayAdapters
 import EmojiStatusComponent
 import SettingsUI
+import TelegramUIPreferences
 
 extension PeerInfoScreenNode {
-    func accountContextMenuItems(context: AccountContext, logout: @escaping () -> Void) -> Signal<[ContextMenuItem], NoError> {
+    func accountContextMenuItems(context: AccountContext, moveUp: (() -> Void)? = nil, moveDown: (() -> Void)? = nil, logout: @escaping () -> Void) -> Signal<[ContextMenuItem], NoError> {
         let strings = context.sharedContext.currentPresentationData.with({ $0 }).strings
         return context.engine.messages.unreadChatListPeerIds(groupId: .root, filterPredicate: nil)
         |> map { unreadChatListPeerIds -> [ContextMenuItem] in
@@ -30,6 +31,20 @@ extension PeerInfoScreenNode {
                 })))
             }
             
+            // AlkuGram: the accounts' order in this list (and in the account switcher).
+            if let moveUp {
+                items.append(.action(ContextMenuActionItem(text: alkuL("Переместить выше", "Move Up", "上移", "نقل للأعلى"), icon: { theme in generateTintedImage(image: UIImage(systemName: "arrow.up"), color: theme.contextMenu.primaryColor) }, action: { _, f in
+                    f(.default)
+                    moveUp()
+                })))
+            }
+            if let moveDown {
+                items.append(.action(ContextMenuActionItem(text: alkuL("Переместить ниже", "Move Down", "下移", "نقل للأسفل"), icon: { theme in generateTintedImage(image: UIImage(systemName: "arrow.down"), color: theme.contextMenu.primaryColor) }, action: { _, f in
+                    f(.default)
+                    moveDown()
+                })))
+            }
+            
             items.append(.action(ContextMenuActionItem(text: strings.Settings_Context_Logout, textColor: .destructive, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Logout"), color: theme.contextMenu.destructiveColor) }, action: { _, f in
                 logout()
                 f(.default)
@@ -41,9 +56,11 @@ extension PeerInfoScreenNode {
     
     func accountContextMenu(id: AccountRecordId, node: ASDisplayNode, gesture: ContextGesture?) {
         var selectedAccount: Account?
+        var listedIds: [AccountRecordId] = []
         let _ = (self.accountsAndPeers.get()
         |> take(1)
         |> deliverOnMainQueue).startStandalone(next: { accountsAndPeers in
+            listedIds = accountsAndPeers.map { $0.0.account.id }
             for (account, _, _) in accountsAndPeers {
                 if account.account.id == id {
                     selectedAccount = account.account
@@ -55,13 +72,44 @@ extension PeerInfoScreenNode {
             let accountContext = self.context.sharedContext.makeTempAccountContext(account: selectedAccount)
             let chatListController = accountContext.sharedContext.makeChatListController(context: accountContext, location: .chatList(groupId: EngineChatList.Group(.root)), controlsHistoryPreload: false, hideNetworkActivityStatus: true, previewing: true, enableDebugActions: false, isSideList: false)
                     
-            let contextController = makeContextController(presentationData: self.presentationData, source: .controller(ContextControllerContentSourceImpl(controller: chatListController, sourceNode: node)), items: accountContextMenuItems(context: accountContext, logout: { [weak self] in
+            var moveUp: (() -> Void)?
+            var moveDown: (() -> Void)?
+            if let index = listedIds.firstIndex(of: id) {
+                if index > 0 {
+                    let neighbor = listedIds[index - 1]
+                    moveUp = { [weak self] in
+                        self?.alkuSwapAccounts(id, neighbor)
+                    }
+                }
+                if index + 1 < listedIds.count {
+                    let neighbor = listedIds[index + 1]
+                    moveDown = { [weak self] in
+                        self?.alkuSwapAccounts(id, neighbor)
+                    }
+                }
+            }
+            let contextController = makeContextController(presentationData: self.presentationData, source: .controller(ContextControllerContentSourceImpl(controller: chatListController, sourceNode: node)), items: accountContextMenuItems(context: accountContext, moveUp: moveUp, moveDown: moveDown, logout: { [weak self] in
                 self?.logoutAccount(id: id)
             }) |> map { ContextController.Items(content: .list($0)) }, gesture: gesture)
             self.controller?.presentInGlobalOverlay(contextController)
         } else {
             gesture?.cancel()
         }
+    }
+
+    /// AlkuGram: swaps two accounts in the order every account list follows (the current account keeps its place).
+    func alkuSwapAccounts(_ first: AccountRecordId, _ second: AccountRecordId) {
+        let accountManager = self.context.sharedContext.accountManager
+        let _ = (self.context.sharedContext.activeAccountContexts
+        |> take(1)
+        |> mapToSignal { _, accounts, _ -> Signal<Never, NoError> in
+            var ids = accounts.map { $0.0 }
+            guard let firstIndex = ids.firstIndex(of: first), let secondIndex = ids.firstIndex(of: second) else {
+                return .complete()
+            }
+            ids.swapAt(firstIndex, secondIndex)
+            return alkuGramUpdateAccountOrder(accountManager: accountManager, orderedIds: ids)
+        }).startStandalone()
     }
 
     func switchToAccount(id: AccountRecordId) {

@@ -14,10 +14,12 @@ struct ChatListV2FolderState {
     let tabEntries: [ChatListFilterTabEntry]
     /// A non-premium account's folder limit (nil for premium).
     let limit: Int32?
+    /// AlkuGram: All Chats is left out of the tabs and the pages (`hideAllChatsFolder`, with a folder of the user's own).
+    var allChatsHidden: Bool = false
 
     /// The last page a swipe reaches: past the limit (All Chats counts as one more) the premium screen opens instead.
     var maxIndex: Int {
-        let limit = self.limit.map { Int($0) + 1 } ?? self.order.count
+        let limit = self.limit.map { Int($0) + (self.allChatsHidden ? 0 : 1) } ?? self.order.count
         return min(limit, self.order.count) - 1
     }
 
@@ -46,6 +48,17 @@ struct ChatListV2FolderState {
             return false
         }
         return index >= Int(limit)
+    }
+
+    /// The folder that stands in for `id` when it is not a page: All Chats while hidden is the leftmost folder.
+    func resolved(_ id: ChatListV2FolderId) -> ChatListV2FolderId {
+        if self.order.contains(id) {
+            return id
+        }
+        if case .all = id, let first = self.order.first {
+            return first
+        }
+        return id
     }
 }
 

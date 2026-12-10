@@ -1556,11 +1556,11 @@ public extension PresentationThemeReference {
         switch self {
             case let .builtin(theme):
                 switch theme {
-                    case .day, .neutral:
+                    case .day, .neutral, .monochrome:
                         return .builtin(.day)
                     case .dayClassic:
                         return .builtin(.dayClassic)
-                    case .night, .neutralNight:
+                    case .night, .neutralNight, .monochromeNight:
                         return .builtin(.night)
                     case .nightAccent:
                         return .builtin(.nightAccent)

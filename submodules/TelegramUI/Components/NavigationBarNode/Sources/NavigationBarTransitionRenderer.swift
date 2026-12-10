@@ -221,8 +221,33 @@ final class NavigationBarTransitionRendererImpl: NavigationBarTransitionRenderer
         // glass's ancestor, and pushing a chat from a search with it starting transparent, the chat's glass was not drawn
         // through the push and the linger after it.
         var bottomContent = navigationBarTransitionCapsuleContent(bottomState)
+        var bottomTrailingButtonsInset = bottomState.trailingButtonsInset
         if !self.bottomExclusions.nodes.isEmpty {
             let excluded = Set(self.bottomExclusions.nodes.map { ObjectIdentifier($0) })
+            // AlkuGram: an excluded node that shares its pill with the buttons left of it (the chat's avatar beside the
+            // activity button) keeps its place in the row: without it the rest of the pill slid onto its spot for the
+            // whole transition and jumped back at its end.
+            if bottomState.sideColumnFrame == nil {
+                func sharesPill(_ button: NavigationBarComponent.Button) -> Bool {
+                    if button.requiresOwnSection || button.tint != .generic {
+                        return false
+                    }
+                    if case .text = button.content {
+                        return false
+                    }
+                    return true
+                }
+                var excludedWidth: CGFloat = 0.0
+                var index = 0
+                let rightButtons = bottomContent.rightButtons
+                while index < rightButtons.count, case let .node(node) = rightButtons[index].content, excluded.contains(ObjectIdentifier(node)), sharesPill(rightButtons[index]) {
+                    excludedWidth += max(44.0, node.measure(CGSize(width: max(100.0, bottomState.rowFrame.width), height: 44.0)).width)
+                    index += 1
+                }
+                if excludedWidth > 0.0, index < rightButtons.count, sharesPill(rightButtons[index]) {
+                    bottomTrailingButtonsInset += excludedWidth
+                }
+            }
             bottomContent = NavigationBarComponent.Content(title: bottomContent.title, back: bottomContent.back, leftButton: bottomContent.leftButton, rightButtons: bottomContent.rightButtons.filter { button in
                 if case let .node(node) = button.content {
                     return !excluded.contains(ObjectIdentifier(node))
@@ -232,7 +257,7 @@ final class NavigationBarTransitionRendererImpl: NavigationBarTransitionRenderer
         }
         let topContent = navigationBarTransitionCapsuleContent(topState)
         self.lendNodes(bottom: bottomContent, top: topContent)
-        let bottomSide = NavigationBarPlatterTransitionView.Side(content: bottomContent, theme: bottomState.theme, strings: bottomState.strings, leftInset: bottomState.leftInset, rightInset: bottomState.rightInset, trailingButtonsInset: bottomState.trailingButtonsInset, placesLeadingButtonsOnRight: bottomState.placesLeadingButtonsOnRight, rowFrame: bottomState.rowFrame.offsetBy(dx: bottomFrame.minX, dy: bottomFrame.minY), leadingPressScale: bottomState.leadingPressScale, leadingPressGlow: bottomState.leadingPressGlow, trailingPressScales: bottomState.trailingPressScales, trailingPressGlows: bottomState.trailingPressGlows, columnFrame: navigationBarTransitionRowIsHidden(bottomState) ? nil : bottomState.sideColumnFrame?.offsetBy(dx: bottomFrame.minX, dy: bottomFrame.minY), hidesColumnButtons: bottomState.hidesSideColumnButtons, titlePill: self.bottomExclusions.titlePill ? nil : navigationBarTransitionTitlePill(bottomState, offset: bottomFrame.origin))
+        let bottomSide = NavigationBarPlatterTransitionView.Side(content: bottomContent, theme: bottomState.theme, strings: bottomState.strings, leftInset: bottomState.leftInset, rightInset: bottomState.rightInset, trailingButtonsInset: bottomTrailingButtonsInset, placesLeadingButtonsOnRight: bottomState.placesLeadingButtonsOnRight, rowFrame: bottomState.rowFrame.offsetBy(dx: bottomFrame.minX, dy: bottomFrame.minY), leadingPressScale: bottomState.leadingPressScale, leadingPressGlow: bottomState.leadingPressGlow, trailingPressScales: bottomState.trailingPressScales, trailingPressGlows: bottomState.trailingPressGlows, columnFrame: navigationBarTransitionRowIsHidden(bottomState) ? nil : bottomState.sideColumnFrame?.offsetBy(dx: bottomFrame.minX, dy: bottomFrame.minY), hidesColumnButtons: bottomState.hidesSideColumnButtons, titlePill: self.bottomExclusions.titlePill ? nil : navigationBarTransitionTitlePill(bottomState, offset: bottomFrame.origin))
         let topSide = NavigationBarPlatterTransitionView.Side(content: topContent, theme: topState.theme, strings: topState.strings, leftInset: topState.leftInset, rightInset: topState.rightInset, trailingButtonsInset: topState.trailingButtonsInset, placesLeadingButtonsOnRight: topState.placesLeadingButtonsOnRight, rowFrame: topState.rowFrame.offsetBy(dx: topFrame.minX, dy: topFrame.minY), leadingPressScale: topState.leadingPressScale, leadingPressGlow: topState.leadingPressGlow, trailingPressScales: topState.trailingPressScales, trailingPressGlows: topState.trailingPressGlows, columnFrame: navigationBarTransitionRowIsHidden(topState) ? nil : topState.sideColumnFrame?.offsetBy(dx: topFrame.minX, dy: topFrame.minY), hidesColumnButtons: topState.hidesSideColumnButtons, titlePill: navigationBarTransitionTitlePill(topState, offset: topFrame.origin))
         if let applied = self.appliedPlatterSides, platterSidesEqual(applied.bottom, bottomSide), platterSidesEqual(applied.top, topSide) {
         } else {

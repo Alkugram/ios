@@ -230,6 +230,7 @@ submodules/TelegramUI/Sources/SharedAccountContext.swift
 submodules/TelegramUI/Sources/SharedMediaPlayer.swift
 submodules/TelegramUI/Sources/SharedWakeupManager.swift
 submodules/TelegramUI/Sources/StoreDownloadedMedia.swift
+submodules/TelegramUI/Sources/VerticalListContextResultsChatInputPanelItem.swift
 submodules/TelegramUIPreferences/Sources/MediaAutoDownloadSettings.swift
 submodules/TelegramUniversalVideoContent/Sources/NativeVideoContent.swift
 submodules/TelegramUniversalVideoContent/Sources/OverlayUniversalVideoNode.swift

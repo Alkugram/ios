@@ -849,6 +849,13 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
     
     private var nameAvatarNode: AvatarNode?
     private var nameNode: TextNode?
+    
+    override public var alkuDisplaysAuthorName: Bool {
+        if let nameNode = self.nameNode, nameNode.supernode != nil, !nameNode.isHidden, nameNode.alpha > 0.0, !nameNode.frame.isEmpty {
+            return true
+        }
+        return false
+    }
     private var bubblelessHeaderDateNode: TextNode?
     private var bubblelessHeaderViewsIconNode: ASImageNode?
     private var bubblelessHeaderViewsNode: TextNode?

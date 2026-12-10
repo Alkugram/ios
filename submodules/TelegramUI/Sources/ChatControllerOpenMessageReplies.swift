@@ -15,7 +15,29 @@ extension ChatControllerImpl {
         if let displayProgressInMessage = displayProgressInMessage, self.controllerInteraction?.currentMessageWithLoadingReplyThread == displayProgressInMessage {
             return
         }
-        
+
+        // AlkuGram: a post with inline buttons has no comments thread of its own (the server answers
+        // `MSG_ID_INVALID`); its comments are the replies to its copy in the discussion group.
+        if isChannelPost, atMessageId == nil, let message = self.chatDisplayNode.historyNode.messageInCurrentHistoryView(messageId), !message.attributes.contains(where: { $0 is ReplyThreadMessageAttribute }), message.attributes.contains(where: { attribute in
+            if let attribute = attribute as? ReplyMarkupMessageAttribute, attribute.flags.contains(.inline), !attribute.rows.isEmpty {
+                return true
+            }
+            return false
+        }) {
+            self.navigationActionDisposable.set((self.context.engine.messages.alkuGramDiscussionCopy(postId: messageId)
+            |> deliverOnMainQueue).startStrict(next: { [weak self] copyId in
+                guard let self else {
+                    return
+                }
+                if let copyId {
+                    self.openMessageReplies(messageId: copyId, displayProgressInMessage: displayProgressInMessage, isChannelPost: false, atMessage: nil, displayModalProgress: displayModalProgress)
+                } else {
+                    self.present(textAlertController(context: self.context, updatedPresentationData: self.updatedPresentationData, title: nil, text: self.presentationData.strings.Channel_DiscussionMessageUnavailable, actions: [TextAlertAction(type: .defaultAction, title: self.presentationData.strings.Common_OK, action: {})]), in: .window(.root))
+                }
+            }))
+            return
+        }
+
         let _ = self.presentVoiceMessageDiscardAlert(action: { [weak self] in
             guard let self else {
                 return

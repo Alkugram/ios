@@ -29,6 +29,8 @@ final class ChatListFilterPresetListItem: ListViewItem, ItemListItem, ItemListRe
     let canBeDeleted: Bool
     let isAllChats: Bool
     let isDisabled: Bool
+    /// AlkuGram: the All Chats row while the folder is hidden (a tap brings it back).
+    let alkuGramAllChatsHidden: Bool
     let sectionId: ItemListSectionId
     let action: () -> Void
     let setItemWithRevealedOptions: (Int32?, Int32?) -> Void
@@ -51,6 +53,7 @@ final class ChatListFilterPresetListItem: ListViewItem, ItemListItem, ItemListRe
         canBeDeleted: Bool,
         isAllChats: Bool,
         isDisabled: Bool,
+        alkuGramAllChatsHidden: Bool = false,
         sectionId: ItemListSectionId,
         action: @escaping () -> Void,
         setItemWithRevealedOptions: @escaping (Int32?, Int32?) -> Void,
@@ -68,6 +71,7 @@ final class ChatListFilterPresetListItem: ListViewItem, ItemListItem, ItemListRe
         self.canBeDeleted = canBeDeleted
         self.isAllChats = isAllChats
         self.isDisabled = isDisabled
+        self.alkuGramAllChatsHidden = alkuGramAllChatsHidden
         self.sectionId = sectionId
         self.action = action
         self.setItemWithRevealedOptions = setItemWithRevealedOptions
@@ -113,7 +117,7 @@ final class ChatListFilterPresetListItem: ListViewItem, ItemListItem, ItemListRe
     }
     
     var selectable: Bool  {
-        return !self.isAllChats
+        return !self.isAllChats || self.alkuGramAllChatsHidden
     }
     
     func selected(listView: ListView){
@@ -247,14 +251,16 @@ final class ChatListFilterPresetListItemNode: ItemListRevealOptionsItemNode {
             
             let peerRevealOptions: [ItemListRevealOption]
             if item.editing.editable && item.canBeDeleted {
-                peerRevealOptions = [ItemListRevealOption(key: 0, title: item.presentationData.strings.Common_Delete, icon: .none, color: item.presentationData.theme.list.itemDisclosureActions.destructive.fillColor, iconColor: item.presentationData.theme.list.itemDisclosureActions.destructive.foregroundColor, textColor: item.presentationData.theme.list.itemSecondaryTextColor, isDestructive: true)]
+                // AlkuGram: All Chats is hidden on this device, never deleted.
+                let removeTitle = item.isAllChats ? alkuL("Скрыть", "Hide", "隐藏", "إخفاء") : item.presentationData.strings.Common_Delete
+                peerRevealOptions = [ItemListRevealOption(key: 0, title: removeTitle, icon: .none, color: item.presentationData.theme.list.itemDisclosureActions.destructive.fillColor, iconColor: item.presentationData.theme.list.itemDisclosureActions.destructive.foregroundColor, textColor: item.presentationData.theme.list.itemSecondaryTextColor, isDestructive: true)]
             } else {
                 peerRevealOptions = []
             }
             
             let titleAttributedString = NSMutableAttributedString()
             if item.isAllChats {
-                titleAttributedString.append(NSAttributedString(string: item.presentationData.strings.ChatList_FolderAllChats, font: titleFont, textColor: item.presentationData.theme.list.itemPrimaryTextColor))
+                titleAttributedString.append(NSAttributedString(string: item.presentationData.strings.ChatList_FolderAllChats, font: titleFont, textColor: item.alkuGramAllChatsHidden ? item.presentationData.theme.list.itemSecondaryTextColor : item.presentationData.theme.list.itemPrimaryTextColor))
             } else {
                 titleAttributedString.append(item.title.attributedString(font: titleFont, textColor: item.presentationData.theme.list.itemPrimaryTextColor))
             }
@@ -310,8 +316,8 @@ final class ChatListFilterPresetListItemNode: ItemListRevealOptionsItemNode {
                     strongSelf.activateArea.accessibilityLabel = titleAttributedString.string
                     strongSelf.activateArea.accessibilityValue = item.label
                     var accessibilityTraits: UIAccessibilityTraits = []
-                    if !item.isAllChats {
-                        // Every folder but "All Chats" opens its settings.
+                    if !item.isAllChats || item.alkuGramAllChatsHidden {
+                        // Every folder but "All Chats" opens its settings (a hidden All Chats comes back).
                         accessibilityTraits.insert(.button)
                     }
                     if item.isDisabled {
@@ -580,7 +586,15 @@ final class ChatListFilterPresetListItemNode: ItemListRevealOptionsItemNode {
         var labelFrame = self.labelNode.frame
         labelFrame.origin.x = params.width - rightArrowInset - labelFrame.width + revealOffset
         transition.updateFrame(node: self.labelNode, frame: labelFrame)
-        
+
+        // AlkuGram: a row that stays after its option (All Chats, hidden) relays out while the options close; the
+        // reorder control follows the offset back, or it stays where that relayout put it.
+        if let reorderControlNode = self.reorderControlNode {
+            var reorderControlFrame = reorderControlNode.frame
+            reorderControlFrame.origin.x = params.width + offset - params.rightInset - reorderControlFrame.width
+            transition.updateFrame(node: reorderControlNode, frame: reorderControlFrame)
+        }
+
         var arrowFrame = self.arrowNode.frame
         arrowFrame.origin.x = params.width - params.rightInset - 7.0 - arrowFrame.width + revealOffset
         transition.updateFrame(node: self.arrowNode, frame: arrowFrame)

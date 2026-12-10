@@ -102,9 +102,9 @@ public func bubblelessAutomaticTheme(afterSelecting selected: PresentationThemeR
     return current
 }
 
-/// The carousel's cards: Neutral first, then Classic and the chat themes.
+/// The carousel's cards: Neutral first, then Classic, Monochrome (AlkuGram) and the chat themes.
 public func bubblelessCarouselThemes(chatThemes: [PresentationThemeReference]) -> [PresentationThemeReference] {
-    return [.builtin(.neutral), .builtin(.dayClassic)] + chatThemes
+    return [.builtin(.neutral), .builtin(.dayClassic), .builtin(.monochrome)] + chatThemes
 }
 
 /// The selected card. During auto-night a chat theme keeps its card, as with bubbles, and so does Neutral with Neutral

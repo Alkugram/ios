@@ -705,6 +705,10 @@ open class ChatMessageItemView: ListViewItemNode, ChatMessageItemNodeProtocol {
     public let layoutConstants = (ChatMessageItemLayoutConstants.compact, ChatMessageItemLayoutConstants.regular)
     
     open var item: ChatMessageItem?
+    /// AlkuGram: whether the message shows its author's name, which opens their profile (a bubble's name line).
+    open var alkuDisplaysAuthorName: Bool {
+        return false
+    }
     open var accessibilityData: ChatMessageAccessibilityData?
     open var safeInsets = UIEdgeInsets()
     open var scrollTiltProvider: ((CFTimeInterval) -> Float)?

@@ -20,20 +20,22 @@
 <main>
 <section lang="en">
 <h1>AlkuGram Privacy Policy</h1>
-<p class="muted">Last updated: December 7, 2026</p>
+<p class="muted">Last updated: December 9, 2026</p>
 
-<p>AlkuGram is an unofficial Telegram client built from the open-source Telegram-iOS code. It is not affiliated with Telegram FZ-LLC.</p>
+<p>AlkuGram is an unofficial Telegram client built from the open-source Telegram-iOS and Telegram-Android code. It is not affiliated with Telegram FZ-LLC.</p>
 
 <h2>Telegram data</h2>
 <p>Your messages, contacts, media and account are handled by Telegram’s servers exactly as in the official app, under the <a href="https://telegram.org/privacy">Telegram Privacy Policy</a>. AlkuGram’s own servers never receive your messages, contacts, phone number or Telegram login.</p>
 
 <h2>What AlkuGram’s server receives</h2>
 <ul>
-  <li><b>Usage statistics</b> (at most once a day while the app is open): a random installation identifier generated on the device, the app version and build, the iOS version, the device model, the interface language (Russian or English) and the number of signed-in accounts. Used only to count installations and versions.</li>
-  <li><b>Crash reports</b>: when the app crashes, the next launch sends the crash type, a technical stack trace, the app and iOS version, the device model and the same random installation identifier. Used only to fix bugs.</li>
-  <li><b>Push notifications</b>: if notifications are delivered through AlkuGram’s relay, it receives the device’s Apple push token, a random account number (not your Telegram ID) and Telegram’s notification, which is end-to-end encrypted to a key stored only on your device. The relay cannot read notification content; it forwards it to Apple and keeps only delivery logs (time, size, delivery status).</li>
+  <li><b>Usage statistics</b> (at most once a day while the app is open): a random installation identifier generated on the device, the app version and build, the iOS or Android version, the device model, the interface language and the number of signed-in accounts. Used only to count installations and versions.</li>
+  <li><b>Crash reports</b>: when the app crashes, the next launch sends the crash type, a technical stack trace, the app and system version, the device model and the same random installation identifier. Used only to fix bugs.</li>
+  <li><b>Push notifications</b>: if notifications are delivered through AlkuGram’s relay, it receives the device’s push token (Apple, or Google Firebase on Android), a random account number (not your Telegram ID) and Telegram’s notification, which is end-to-end encrypted to a key stored only on your device. The relay cannot read notification content; it forwards it to Apple or Google and keeps only delivery logs (time, size, delivery status).</li>
   <li><b>AlkuGram badge</b>: turned off. The server does not keep or hand out the list, so other people are not shown whether you use AlkuGram. The app may still try to send a hash of your Telegram user ID; that request is discarded.</li>
   <li><b>Wallet card look</b>: turned off. Skins, gift backdrops and gift stickers are not stored or shown to other people. The app may still try to send a decoration; that request is discarded. Balances, addresses and keys were never part of it.</li>
+  <li><b>Hidden messages</b>: so that others can encrypt hidden messages to you, the app publishes your Telegram user ID and this device’s public key to AlkuGram’s key directory, proven by a signed Telegram web view of @AlkuHelperbot. Only the ID and the public key are stored; private keys never leave the device, and the messages themselves go through Telegram, encrypted. When you send a hidden message, the server sees the user IDs whose keys are looked up. Turning off hidden messages in AlkuGram settings removes your key from the directory.</li>
+  <li><b>Registration dates</b>: when Telegram shows the month a user registered, the app may send that month together with the user ID rounded down to 100,000 and an anonymous reporter hash (not your ID). Used to estimate account ages. Can be turned off in AlkuGram settings.</li>
   <li><b>Telegram Stars purchases</b>: if you buy Stars in AlkuGram’s shop, the order details needed to complete it (recipient username, amount, payment status).</li>
 </ul>
 
@@ -60,20 +62,22 @@
 
 <section lang="ru">
 <h1>Политика конфиденциальности AlkuGram</h1>
-<p class="muted">Обновлено: 7 декабря 2026 года</p>
+<p class="muted">Обновлено: 9 декабря 2026 года</p>
 
-<p>AlkuGram — неофициальный клиент Telegram, собранный из открытого исходного кода Telegram-iOS. Он не связан с Telegram FZ-LLC.</p>
+<p>AlkuGram — неофициальный клиент Telegram, собранный из открытого исходного кода Telegram-iOS и Telegram-Android. Он не связан с Telegram FZ-LLC.</p>
 
 <h2>Данные Telegram</h2>
 <p>Сообщения, контакты, медиа и аккаунт обрабатываются серверами Telegram так же, как в официальном приложении, по <a href="https://telegram.org/privacy">политике конфиденциальности Telegram</a>. Серверы AlkuGram никогда не получают ваши сообщения, контакты, номер телефона или данные входа в Telegram.</p>
 
 <h2>Что получает сервер AlkuGram</h2>
 <ul>
-  <li><b>Статистика использования</b> (не чаще раза в сутки при открытом приложении): случайный идентификатор установки, созданный на устройстве, версия и номер сборки, версия iOS, модель устройства, язык интерфейса (русский или английский) и число аккаунтов. Нужна только для подсчёта установок и версий.</li>
-  <li><b>Отчёты о сбоях</b>: после падения приложения при следующем запуске отправляются тип сбоя, технический стек вызовов, версии приложения и iOS, модель устройства и тот же случайный идентификатор. Нужны только для исправления ошибок.</li>
-  <li><b>Пуш-уведомления</b>: если уведомления доставляются через ретранслятор AlkuGram, он получает пуш-токен Apple, случайный номер аккаунта (не ваш Telegram ID) и уведомление Telegram, зашифрованное ключом, который хранится только на вашем устройстве. Прочитать содержимое ретранслятор не может: он передаёт его в Apple и хранит только журнал доставки (время, размер, статус).</li>
+  <li><b>Статистика использования</b> (не чаще раза в сутки при открытом приложении): случайный идентификатор установки, созданный на устройстве, версия и номер сборки, версия iOS или Android, модель устройства, язык интерфейса и число аккаунтов. Нужна только для подсчёта установок и версий.</li>
+  <li><b>Отчёты о сбоях</b>: после падения приложения при следующем запуске отправляются тип сбоя, технический стек вызовов, версии приложения и системы, модель устройства и тот же случайный идентификатор. Нужны только для исправления ошибок.</li>
+  <li><b>Пуш-уведомления</b>: если уведомления доставляются через ретранслятор AlkuGram, он получает пуш-токен устройства (Apple, на Android — Google Firebase), случайный номер аккаунта (не ваш Telegram ID) и уведомление Telegram, зашифрованное ключом, который хранится только на вашем устройстве. Прочитать содержимое ретранслятор не может: он передаёт его в Apple или Google и хранит только журнал доставки (время, размер, статус).</li>
   <li><b>Значок AlkuGram</b>: выключен. Сервер не хранит и не отдаёт список, поэтому другим не показывается, пользуетесь ли вы AlkuGram. Приложение может по-прежнему пытаться отправить хеш вашего Telegram ID; такой запрос отбрасывается.</li>
   <li><b>Оформление карточки кошелька</b>: выключено. Скины, фон и стикеры подарков не хранятся и другим не показываются. Приложение может по-прежнему пытаться отправить оформление; такой запрос отбрасывается. Балансов, адресов и ключей там не было.</li>
+  <li><b>Скрытые сообщения</b>: чтобы другие могли зашифровать скрытое сообщение для вас, приложение публикует в каталоге ключей AlkuGram ваш Telegram ID и публичный ключ этого устройства, с подтверждением через подписанное веб-окно @AlkuHelperbot. Хранятся только ID и публичный ключ; приватные ключи не покидают устройство, а сами сообщения идут через Telegram в зашифрованном виде. Когда вы отправляете скрытое сообщение, сервер видит ID пользователей, чьи ключи запрашиваются. Если выключить скрытые сообщения в настройках AlkuGram, ключ удаляется из каталога.</li>
+  <li><b>Даты регистрации</b>: когда Telegram показывает месяц регистрации пользователя, приложение может отправить этот месяц вместе с его ID, округлённым вниз до 100 000, и анонимным хешем отправителя (не вашим ID). Нужно для оценки возраста аккаунтов. Отключается в настройках AlkuGram.</li>
   <li><b>Покупка Telegram Stars</b>: если вы покупаете Stars в магазине AlkuGram, данные заказа, нужные для его выполнения (username получателя, количество, статус оплаты).</li>
 </ul>
 

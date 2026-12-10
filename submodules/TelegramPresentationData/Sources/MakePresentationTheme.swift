@@ -47,6 +47,10 @@ public func makeDefaultPresentationTheme(reference: PresentationBuiltinThemeRefe
             theme = makeDefaultNeutralPresentationTheme(dark: false, extendingThemeReference: extendingThemeReference, serviceBackgroundColor: serviceBackgroundColor, preview: preview)
         case .neutralNight:
             theme = makeDefaultNeutralPresentationTheme(dark: true, extendingThemeReference: extendingThemeReference, serviceBackgroundColor: serviceBackgroundColor, preview: preview)
+        case .monochrome:
+            theme = makeMonochromePresentationTheme(dark: false, bubbleless: false)
+        case .monochromeNight:
+            theme = makeMonochromePresentationTheme(dark: true, bubbleless: false)
     }
     return theme
 }
@@ -56,9 +60,9 @@ public func customizePresentationTheme(_ theme: PresentationTheme, editing: Bool
         return theme
     }
     switch theme.referenceTheme {
-        case .day, .dayClassic, .neutral:
+        case .day, .dayClassic, .neutral, .monochrome:
             return customizeDefaultDayTheme(theme: theme, editing: editing, title: title, accentColor: accentColor, outgoingAccentColor: outgoingAccentColor, backgroundColors: backgroundColors, bubbleColors: bubbleColors, animateBubbleColors: animateBubbleColors ?? false, wallpaper: wallpaper, serviceBackgroundColor: nil)
-        case .night, .neutralNight:
+        case .night, .neutralNight, .monochromeNight:
             return customizeDefaultDarkPresentationTheme(theme: theme, editing: editing, title: title, accentColor: accentColor, backgroundColors: backgroundColors, bubbleColors: bubbleColors, animateBubbleColors: animateBubbleColors ?? false, wallpaper: wallpaper, baseColor: baseColor)
         case .nightAccent:
             return customizeDefaultDarkTintedPresentationTheme(theme: theme, editing: editing, title: title, accentColor: accentColor, backgroundColors: backgroundColors, bubbleColors: bubbleColors, animateBubbleColors: animateBubbleColors ?? false, wallpaper: wallpaper, baseColor: baseColor)
@@ -226,5 +230,9 @@ public func makeBubblelessPresentationTheme(mediaBox: MediaBox, themeSettings: P
     // The recolouring replaces every service colour the plain page shows, so no service colour is derived from a
     // wallpaper here.
     let theme = makePresentationTheme(mediaBox: mediaBox, themeReference: reference, baseTheme: preferredBaseTheme, accentColor: colors?.colorFor(baseTheme: preferredBaseTheme ?? .day), bubbleColors: bubbleColors, wallpaper: wallpaper, baseColor: colors?.baseColor, serviceBackgroundColor: nil) ?? defaultPresentationTheme
+    // AlkuGram: Monochrome replaces the theme, keeping whether it is light or dark.
+    if themeSettings.chatBubbleSettings.monochrome {
+        return makeMonochromePresentationTheme(dark: theme.overallDarkAppearance, bubbleless: true)
+    }
     return bubblelessPresentationTheme(theme)
 }

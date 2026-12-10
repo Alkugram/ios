@@ -1379,52 +1379,28 @@ public final class ChatMessageAvatarHeaderNodeImpl: ListViewItemHeaderNode, Chat
     }
     
     public func updateStoryStats(storyStats: EnginePeerStoryStats?, theme: PresentationTheme, force: Bool) {
-        /*if storyStats != nil {
-            var backgroundContent: WallpaperBubbleBackgroundNode?
-            if let current = self.backgroundContent {
-                backgroundContent = current
-            } else {
-                if let backgroundContentValue = self.controllerInteraction.presentationContext.backgroundNode?.makeBubbleBackground(for: .free) {
-                    backgroundContentValue.clipsToBounds = true
-                    self.backgroundContent = backgroundContentValue
-                    backgroundContent = backgroundContentValue
-                    self.containerNode.insertSubnode(backgroundContentValue, belowSubnode: self.avatarNode)
-                    
-                    let maskLayer = SimpleShapeLayer()
-                    maskLayer.fillColor = nil
-                    maskLayer.strokeColor = UIColor.white.cgColor
-                    maskLayer.lineWidth = 2.0
-                    maskLayer.path = UIBezierPath(ovalIn: CGRect(origin: CGPoint(), size: CGSize(width: 38.0, height: 38.0)).insetBy(dx: 1.0, dy: 1.0)).cgPath
-                    backgroundContentValue.layer.mask = maskLayer
-                }
-            }
-            
-            if let backgroundContent {
-                backgroundContent.frame = CGRect(origin: CGPoint(), size: CGSize(width: 38.0, height: 38.0))
-                backgroundContent.cornerRadius = backgroundContent.bounds.width * 0.5
-            }
-        } else {
-            if let backgroundContent = self.backgroundContent {
-                self.backgroundContent = nil
-                backgroundContent.removeFromSupernode()
-            }
-        }
-        
+        // AlkuGram: a story ring around the sender's avatar, a segment per story, watched ones grey (Telegram drew one
+        // ring and left it commented out).
         if self.storyStats != storyStats || self.presentationData.theme.theme !== theme || force {
+            self.storyStats = storyStats
             var colors = AvatarNode.Colors(theme: theme)
-            colors.seenColors = [UIColor(white: 1.0, alpha: 0.2), UIColor(white: 1.0, alpha: 0.2)]
-            self.avatarNode.setStoryStats(storyStats: storyStats.flatMap { storyStats in
+            colors.seenColors = [UIColor(white: 0.55, alpha: 0.75), UIColor(white: 0.55, alpha: 0.75)]
+            self.avatarNode.setStoryStats(storyStats: storyStats.flatMap { storyStats -> AvatarNode.StoryStats? in
+                if storyStats.totalCount == 0 {
+                    return nil
+                }
                 return AvatarNode.StoryStats(
-                    totalCount: storyStats.totalCount != 0 ? 1 : 0,
-                    unseenCount: storyStats.unseenCount != 0 ? 1 : 0,
-                    hasUnseenCloseFriendsItems: storyStats.hasUnseenCloseFriends
+                    totalCount: storyStats.totalCount,
+                    unseenCount: storyStats.unseenCount,
+                    hasUnseenCloseFriendsItems: storyStats.hasUnseenCloseFriends,
+                    hasLiveItems: storyStats.hasLiveItems
                 )
             }, presentationParams: AvatarNode.StoryPresentationParams(
                 colors: colors,
-                lineWidth: 2.0,
-                inactiveLineWidth: 2.0
+                lineWidth: 1.5,
+                inactiveLineWidth: 1.5
             ), transition: .immediate)
-        }*/
+        }
     }
 
     override public func didLoad() {
@@ -1527,7 +1503,13 @@ public final class ChatMessageAvatarHeaderNodeImpl: ListViewItemHeaderNode, Chat
                     if let channel = peer as? TelegramChannel, case .broadcast = channel.info {
                         self.controllerInteraction?.openPeer(EnginePeer(peer), .chat(textInputState: nil, subject: nil, peekData: nil), self.messageReference, .default)
                     } else {
-                        self.controllerInteraction?.openPeer(EnginePeer(peer), .info(nil), self.messageReference, .groupParticipant(storyStats: nil, avatarHeaderNode: self))
+                        // AlkuGram: with stories, the tap opens them (the chat opens the profile instead when the
+                        // sender's name is not on screen to reach it by).
+                        var storyStats: EnginePeerStoryStats?
+                        if AlkuGramSettingsStore.shared.current.chatAvatarStoriesOpen, let value = self.storyStats, value.totalCount != 0 {
+                            storyStats = value
+                        }
+                        self.controllerInteraction?.openPeer(EnginePeer(peer), .info(nil), self.messageReference, .groupParticipant(storyStats: storyStats, avatarHeaderNode: self))
                     }
                 }
             }

@@ -4,9 +4,9 @@ import TelegramPresentationData
 private func themeWithDefaultAccent(_ theme: PresentationTheme) -> PresentationTheme {
     let defaultTheme: PresentationTheme
     switch theme.referenceTheme {
-    case .day, .dayClassic, .neutral:
+    case .day, .dayClassic, .neutral, .monochrome:
         defaultTheme = defaultPresentationTheme
-    case .night, .neutralNight:
+    case .night, .neutralNight, .monochromeNight:
         defaultTheme = defaultDarkColorPresentationTheme
     case .nightAccent:
         return defaultDarkTintedPresentationTheme

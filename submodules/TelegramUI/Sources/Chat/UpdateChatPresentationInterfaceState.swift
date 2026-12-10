@@ -62,6 +62,11 @@ extension ChatControllerImpl {
                 if case .replyThread = self.chatLocation {
                     buttonsAnimated = false
                 }
+                // AlkuGram: the activity button joins once the peer is known, usually while the chat is being pushed.
+                // Animated, it appeared on the avatar's spot and then slid left of it; it takes its place at once.
+                if button.buttonItem === self.alkuActivityNavigationButton?.buttonItem, self.secondaryRightNavigationButton == nil {
+                    buttonsAnimated = false
+                }
                 self.secondaryRightNavigationButton = button
             }
         } else if let _ = self.secondaryRightNavigationButton {

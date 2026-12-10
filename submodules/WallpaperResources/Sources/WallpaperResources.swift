@@ -1458,7 +1458,8 @@ public func themeIconImage(account: Account, accountManager: AccountManager<Tele
         
     var isNeutral = false
     if case let .builtin(reference) = theme {
-        isNeutral = reference.isNeutral
+        // AlkuGram: Monochrome keeps its gray bubble too.
+        isNeutral = reference.isNeutral || reference.isMonochrome
     }
         
     colorsSignal = themeSignal

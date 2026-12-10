@@ -238,6 +238,8 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
     private let isReorderingTabsValue = ValuePromise<Bool>(false)
     
     private(set) var tabContainerData: ([ChatListFilterTabEntry], Bool, Int32?)?
+    /// AlkuGram: the folder bar has no All Chats tab now (`hideAllChatsFolder`, with a folder of the user's own).
+    private(set) var alkuGramAllChatsHidden = false
     private var lastCurrentItemFilter: ChatListFilterTabEntryId?
     // list_view (reads.md N29): only the current tab of the main list reports, while on screen in the foreground.
     private var isOnScreenForListViews = false
@@ -246,7 +248,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
     private weak var listViewsNode: ChatListNode?
     var hasTabs: Bool {
         if let tabContainerData = self.tabContainerData {
-            let isEmpty = tabContainerData.0.count <= 1 || tabContainerData.1
+            let isEmpty = (tabContainerData.0.count <= 1 && !(self.alkuGramAllChatsHidden && !tabContainerData.0.isEmpty)) || tabContainerData.1
             return !isEmpty
         } else {
             return false
@@ -1141,6 +1143,14 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                         }
                     })
                 })))
+            }
+            // AlkuGram: with All Chats hidden its menu (Edit Folders, and the way back) is the leftmost folder's.
+            if let id, self.alkuGramAllChatsHidden, self.tabContainerData?.0.first?.id == .filter(id) {
+                items.append(contentsOf: alkuGramLeftmostFolderMenuItems(presentationData: self.presentationData, openFilterSettings: { [weak self] in
+                    self?.openFilterSettings()
+                }, showAllChats: { [weak self] in
+                    self?.selectTab(id: .all)
+                }))
             }
             if id == nil {
                 items.append(.separator)
@@ -3677,7 +3687,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
         if let reorderedFilterIds = reorderedFilterIdsValue {
             let _ = (self.context.engine.peers.updateChatListFiltersInteractively { stateFilters in
                 var updatedFilters: [ChatListFilter] = []
-                for id in reorderedFilterIds {
+                for id in alkuGramKeepingAllChatsPosition(reorderedFilterIds, stateFilters: stateFilters) {
                     if let index = stateFilters.firstIndex(where: { $0.id == id }) {
                         updatedFilters.append(stateFilters[index])
                     }
@@ -4012,9 +4022,10 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
         self.filterDisposable.set((combineLatest(queue: .mainQueue(),
             filterItems,
             self.context.account.postbox.peerView(id: self.context.account.peerId),
-            self.context.engine.data.get(TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: false))
+            self.context.engine.data.get(TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: false)),
+            alkuGramAllChatsFolderHiddenSignal
         )
-        |> deliverOnMainQueue).startStrict(next: { [weak self] countAndFilterItems, peerView, limits in
+        |> deliverOnMainQueue).startStrict(next: { [weak self] countAndFilterItems, peerView, limits, allChatsHiddenSetting in
             guard let strongSelf = self else {
                 return
             }
@@ -4038,6 +4049,11 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                 }
             }
             
+            // AlkuGram: All Chats left out of the bar while a folder of the user's own is there to show.
+            let allChatsHidden = allChatsHiddenSetting && filterItems.contains(where: { if case .filter = $0 { return true } else { return false } })
+            filterItems = alkuGramResolvedFolderTabEntries(filterItems, hidden: allChatsHidden)
+            strongSelf.alkuGramAllChatsHidden = allChatsHidden
+            
             var resolvedItems = filterItems
             if case .chatList(.root) = strongSelf.location {
             } else {
@@ -4045,12 +4061,15 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
             }
             
             let firstItem = countAndFilterItems.1.first?.0 ?? .allChats
-            let firstItemEntryId: ChatListFilterTabEntryId
+            var firstItemEntryId: ChatListFilterTabEntryId
             switch firstItem {
                 case .allChats:
                     firstItemEntryId = .all
                 case let .filter(id, _, _, _):
                     firstItemEntryId = .filter(id)
+            }
+            if allChatsHidden, case .all = firstItemEntryId, let first = filterItems.first {
+                firstItemEntryId = first.id
             }
             
             var selectedEntryId = !strongSelf.initializedFilters ? firstItemEntryId : strongSelf.chatListDisplayNode.mainContainerNode.currentItemFilter
@@ -4074,6 +4093,9 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                 } else {
                     selectedEntryId = .all
                 }
+                if allChatsHidden, case .all = selectedEntryId, let first = resolvedItems.first {
+                    selectedEntryId = first.id
+                }
             }
             let filtersLimit = isPremium == false ? limits.maxFoldersCount : nil
             strongSelf.tabContainerData = (resolvedItems, false, filtersLimit)
@@ -4094,6 +4116,9 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
             }
             if !hasAllChats {
                 availableFilters.insert(.all, at: 0)
+            }
+            if allChatsHidden, case .chatList(.root) = strongSelf.location {
+                availableFilters.removeAll(where: { if case .all = $0 { return true } else { return false } })
             }
             strongSelf.chatListDisplayNode.mainContainerNode.updateAvailableFilters(availableFilters, limit: filtersLimit)
             
@@ -6803,7 +6828,13 @@ public func presentChatListTabBarMenu(
             })
         })))
         
-        if isFolderOpen {
+        if hasFolders && alkuGramAllChatsFolderHidden {
+            // AlkuGram: All Chats is hidden from the folder bar; its entry here brings the tab back.
+            items.append(.separator)
+            items.append(alkuGramShowAllChatsMenuItem(presentationData: presentationData, completion: {
+                selectTab(.all)
+            }))
+        } else if isFolderOpen {
             items.append(.separator)
             
             items.append(.action(ContextMenuActionItem(text: presentationData.strings.ChatList_FolderAllChats, icon: { theme in

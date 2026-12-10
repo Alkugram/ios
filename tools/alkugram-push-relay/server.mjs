@@ -14,6 +14,8 @@ import http from "node:http";
 import http2 from "node:http2";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import { fcmPushMatch, handleFcmPush } from "./fcm.mjs";
+import { handlePresence } from "./presence.mjs";
 
 const MAX_BODY_BYTES = 2800;
 // Endpoints the app switched away from (it gets pushes directly from Telegram then). Telegram doesn't reliably
@@ -384,7 +386,11 @@ const server = http.createServer(async (request, response) => {
   const presenceLegacy = url.pathname.match(/^\/presence\/([0-9a-f]{16})$/);
   const appearanceItem = url.pathname.match(/^\/appearance\/([0-9a-f]{16})$/);
   try {
-    // Badge list and wallet-card looks are off until the writes are authenticated. Files on disk stay
+    // The "Alk" badge registry, v3 (presence.mjs): client-signed requests, Telegram-proven writes, token-gated reads.
+    if (await handlePresence(request, response, url)) {
+      return;
+    }
+    // Wallet-card looks are off until the writes are authenticated. Files on disk stay
     // as they are; nothing here reads them out or changes them. GET /presence is an empty list so
     // installed apps drop the copy they already downloaded (they only replace it on HTTP 200).
     if (request.method === "GET" && appearanceItem) {
@@ -446,6 +452,14 @@ const server = http.createServer(async (request, response) => {
     }
     if (request.method === "POST" && match) {
       const [status, text] = await handlePush(request, match[1], match[2].toLowerCase(), match[3], match[4]);
+      response.writeHead(status, { "content-type": "text/plain" });
+      response.end(text);
+      return;
+    }
+    // Android: /push/f/<fcmToken>/<account> is forwarded over FCM (fcm.mjs).
+    const fcm = fcmPushMatch(url.pathname);
+    if (request.method === "POST" && fcm) {
+      const [status, text] = await handleFcmPush(request, fcm);
       response.writeHead(status, { "content-type": "text/plain" });
       response.end(text);
       return;

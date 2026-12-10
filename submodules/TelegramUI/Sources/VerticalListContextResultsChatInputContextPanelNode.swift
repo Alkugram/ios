@@ -112,12 +112,12 @@ private enum VerticalListContextResultsChatInputContextPanelEntry: Equatable {
         }
     }
     
-    func item(engine: TelegramEngine, strings: PresentationStrings, actionSelected: @escaping () -> Void, resultSelected: @escaping (ChatContextResult, ASDisplayNode, CGRect) -> Bool, widgetHeightReported: @escaping (String, CGFloat) -> Void) -> ListViewItem {
+    func item(engine: TelegramEngine, strings: PresentationStrings, audioPreview: ContextResultAudioPreview?, actionSelected: @escaping () -> Void, resultSelected: @escaping (ChatContextResult, ASDisplayNode, CGRect) -> Bool, widgetHeightReported: @escaping (String, CGFloat) -> Void) -> ListViewItem {
         switch self {
             case let .action(theme, title):
                 return VerticalListContextResultsChatInputPanelButtonItem(theme: theme, title: title, pressed: actionSelected)
             case let .result(_, theme, result):
-                return VerticalListContextResultsChatInputPanelItem(engine: engine, theme: theme, result: result, resultSelected: resultSelected)
+                return VerticalListContextResultsChatInputPanelItem(engine: engine, theme: theme, result: result, audioPreview: audioPreview, resultSelected: resultSelected)
             case let .widgetResult(_, theme, result, widget, appearance, reportedHeight):
                 return VerticalListContextResultsChatInputPanelWidgetItem(theme: theme, strings: strings, result: result, widget: widget, appearance: appearance, reportedHeight: reportedHeight, resultSelected: resultSelected, heightReported: widgetHeightReported)
         }
@@ -182,6 +182,8 @@ final class VerticalListContextResultsChatInputContextPanelNode: ChatInputContex
     /// come from another bot (the panel stays for any list-presented results).
     private var widgetAppearance: ChatContextResultWidgetAppearance
     private var widgetPreviewHeights: [String: CGFloat] = [:]
+    /// AlkuGram: audio results play in place (`ContextResultAudioPreview`).
+    private lazy var audioPreview = ContextResultAudioPreview(engine: self.context.engine, audioSession: self.context.sharedContext.mediaManager.audioSession)
     
     override init(context: AccountContext, theme: PresentationTheme, strings: PresentationStrings, fontSize: PresentationFontSize, chatPresentationContext: ChatPresentationContext) {
         self.widgetAppearance = ChatContextResultWidgetAppearance(theme: theme, wallpaper: .builtin(WallpaperSettings()), fontSize: fontSize, cornerRadius: 16.0)
@@ -317,6 +319,7 @@ final class VerticalListContextResultsChatInputContextPanelNode: ChatInputContex
         let resultSelected: (ChatContextResult, ASDisplayNode, CGRect) -> Bool = { [weak self] result, node, rect in
             if let strongSelf = self, let interfaceInteraction = strongSelf.interfaceInteraction {
                 strongSelf.selectionRecognizer.clearHighlight(animated: true)
+                strongSelf.audioPreview.stop()
                 return interfaceInteraction.sendContextResult(results, result, node, rect)
             } else {
                 return false
@@ -325,7 +328,7 @@ final class VerticalListContextResultsChatInputContextPanelNode: ChatInputContex
         let widgetHeightReported: (String, CGFloat) -> Void = { [weak self] resultId, height in
             self?.widgetPreviewHeightReported(resultId: resultId, height: height)
         }
-        let listItems = entries.map { $0.item(engine: self.context.engine, strings: self.strings, actionSelected: actionSelected, resultSelected: resultSelected, widgetHeightReported: widgetHeightReported) }
+        let listItems = entries.map { $0.item(engine: self.context.engine, strings: self.strings, audioPreview: self.audioPreview, actionSelected: actionSelected, resultSelected: resultSelected, widgetHeightReported: widgetHeightReported) }
         var items: [CoreListItem] = []
         for (index, entry) in entries.enumerated() {
             let neighbors = ListViewItemNeighbors(previous: index > 0 ? listItems[index - 1].neighborDescriptor : nil, next: index + 1 < listItems.count ? listItems[index + 1].neighborDescriptor : nil)
@@ -791,6 +794,7 @@ final class VerticalListContextResultsChatInputContextPanelNode: ChatInputContex
     }
     
     override func animateOut(completion: @escaping () -> Void) {
+        self.audioPreview.stop()
         if let topItemFrame = self.topItemFrame {
             let offset = (self.listView.bounds.size.height - topItemFrame.minY)
             

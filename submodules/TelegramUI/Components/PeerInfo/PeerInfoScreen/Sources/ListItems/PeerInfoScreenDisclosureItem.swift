@@ -243,15 +243,17 @@ private final class PeerInfoScreenDisclosureItemNode: PeerInfoScreenItemNode {
             }
             let iconSize: CGSize
             if let icon = item.icon {
-                self.iconNode.image = icon
+                // AlkuGram: gray icons in the monochrome theme.
+                self.iconNode.image = monochromeImageIfNeeded(icon, theme: presentationData.theme)
                 iconSize = icon.size
             } else if let iconSignal = item.iconSignal {
                 if previousItem?.text != item.text {
                     self.iconNode.image = nil
+                    let theme = presentationData.theme
                     self.iconDisposable.set((iconSignal
                     |> deliverOnMainQueue).startStrict(next: { [weak self] icon in
                         if let self {
-                            self.iconNode.image = icon
+                            self.iconNode.image = monochromeImageIfNeeded(icon, theme: theme)
                         }
                     }))
                 }

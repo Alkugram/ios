@@ -224,7 +224,9 @@ private final class AlkuGramGiftRentalChecker {
         if interfaces.contains("wallet_highload_v2") {
             return self.isMarketappListing(address) ? .marketappListing : .rental
         }
-        if interfaces.contains(where: { $0.hasPrefix("wallet_v") || $0.hasPrefix("wallet_highload_v3") || $0.contains("multisig") }) {
+        // `tg_wallet`: Telegram's own in-app wallet (the address a profile's "@name.t.me" domain points to), a
+        // personal wallet like any other, not a rental contract.
+        if interfaces.contains(where: { $0.hasPrefix("wallet_v") || $0.hasPrefix("wallet_highload_v3") || $0.contains("multisig") || $0 == "tg_wallet" }) {
             return .wallet
         }
         let status = (account["status"] as? String) ?? ""

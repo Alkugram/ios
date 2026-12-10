@@ -5773,7 +5773,7 @@ extension ChatControllerImpl {
         // tapped notification's read hold found covered, binds its current history node when it is on screen again
         // (viewDidAppear, inFocusUpdated). This runs after a topic switch's synchronous swap, which binds the same way.
         if self.isOnScreen {
-            historyNode.canReadHistory.set(self.computedCanReadHistoryPromise.get())
+            historyNode.canReadHistory.set(self.alkuGramCanReadHistory())
         }
     }
 }

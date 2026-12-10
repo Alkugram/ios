@@ -135,6 +135,22 @@ private final class AdminArguments {
     var updateReleaseNotes: (String) -> Void = { _ in }
     var publishRelease: () -> Void = {}
     var openCrash: (Int) -> Void = { _ in }
+    var openPage: (AdminPage) -> Void = { _ in }
+}
+
+/// The admin panel is one page; only the crash reports open on a page of their own.
+private enum AdminPage: Int32 {
+    case main
+    case crashes
+
+    var title: String {
+        switch self {
+        case .main:
+            return alkuL("Админка", "Admin", "管理", "الإدارة")
+        case .crashes:
+            return alkuL("Краши", "Crashes", "崩溃", "الأعطال")
+        }
+    }
 }
 
 private enum AdminEntry: ItemListNodeEntry {
@@ -160,6 +176,7 @@ private enum AdminEntry: ItemListNodeEntry {
     case crashFooter(String)
     case refresh(Bool)
     case resetKey
+    case page(Int32, AdminPage, String)
 
     var section: ItemListSectionId {
         switch self {
@@ -173,6 +190,8 @@ private enum AdminEntry: ItemListNodeEntry {
             return 3
         case let .header(section, _), let .row(section, _, _, _), let .chart(section, _), let .footer(section, _):
             return 10 + section
+        case .page:
+            return 5
         case .refresh, .resetKey:
             return 100
         }
@@ -200,6 +219,7 @@ private enum AdminEntry: ItemListNodeEntry {
         case let .chart(section, _): return 1000 + section * 1000 + 1
         case let .row(section, index, _, _): return 1000 + section * 1000 + 2 + index
         case let .footer(section, _): return 1000 + section * 1000 + 999
+        case let .page(index, _, _): return 5 + index
         case .refresh: return 100_000
         case .resetKey: return 100_001
         }
@@ -271,6 +291,10 @@ private enum AdminEntry: ItemListNodeEntry {
         case let .refresh(loading):
             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: loading ? alkuL("Загрузка…", "Loading…", "加载中…", "جارٍ التحميل…") : alkuL("Обновить", "Refresh", "刷新", "تحديث"), kind: loading ? .disabled : .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
                 arguments.refresh()
+            })
+        case let .page(_, page, label):
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: page.title, label: label, sectionId: self.section, style: .blocks, action: {
+                arguments.openPage(page)
             })
         case .resetKey:
             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Сбросить ключ", "Reset Key", "重置密钥", "إعادة تعيين المفتاح"), kind: .destructive, alignment: .natural, sectionId: self.section, style: .blocks, action: {
@@ -375,17 +399,26 @@ private func adminChartJson(days: [AdminDay], lines: [(name: String, color: Stri
     return string
 }
 
-private func adminEntries(_ state: AdminState) -> [AdminEntry] {
+private func adminEntries(_ state: AdminState, page: AdminPage) -> [AdminEntry] {
     if !state.hasKey {
-        return [.keyHeader, .keyInput(state.keyInput), .keySave(!state.keyInput.isEmpty), .keyFooter]
+        return page == .main ? [.keyHeader, .keyInput(state.keyInput), .keySave(!state.keyInput.isEmpty), .keyFooter] : []
     }
     var entries: [AdminEntry] = []
-    if let usdt = state.fragmentUsdt {
+    if let error = state.error {
+        entries.append(.header(0, alkuL("ОШИБКА", "ERROR", "错误", "خطأ")))
+        entries.append(.footer(0, "❌ " + error))
+    }
+    let currentBuild = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+    if page == .main, let crashes = state.crashes {
+        // Crash reports are the one part on a page of their own: the list is long and read only now and then.
+        entries.append(.page(0, .crashes, crashes.count == 0 ? "0" : alkuL("\(state.crashesTotalWeek) за 7 дн.", "\(state.crashesTotalWeek) in 7 days", "7 天内 \(state.crashesTotalWeek)", "\(state.crashesTotalWeek) خلال 7 أيام")))
+    }
+    if page == .main, let usdt = state.fragmentUsdt {
         entries.append(.fragmentHeader)
         entries.append(.fragmentSwitch(usdt))
         entries.append(.fragmentFooter)
     }
-    let currentBuild = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+    if page == .main {
     entries.append(.releaseHeader)
     if let release = state.release, let build = (release["build"] as? NSNumber)?.intValue, build > 0 {
         entries.append(.releaseRow(alkuL("сборка \(build)", "build \(build)", "构建 \(build)", "build \(build)")))
@@ -396,8 +429,9 @@ private func adminEntries(_ state: AdminState) -> [AdminEntry] {
     entries.append(.releaseNotes(state.releaseNotes))
     entries.append(.releasePublish(state.publishing ? alkuL("Публикуем…", "Publishing…", "正在发布…", "جارٍ النشر…") : alkuL("Опубликовать сборку \(currentBuild)", "Publish build \(currentBuild)", "发布构建 \(currentBuild)", "نشر البناء \(currentBuild)"), !state.publishing && state.releaseUrl.hasPrefix("http")))
     entries.append(.releaseFooter)
+    }
 
-    if let crashes = state.crashes {
+    if page == .crashes, let crashes = state.crashes {
         entries.append(.crashHeader)
         for (index, item) in crashes.enumerated() {
             guard let item = item as? [String: Any] else {
@@ -411,10 +445,6 @@ private func adminEntries(_ state: AdminState) -> [AdminEntry] {
         entries.append(.crashFooter(crashes.count == 0 ? alkuL("Крашей нет 🎉", "No crashes 🎉", "无崩溃 🎉", "لا أعطال 🎉") : alkuL("За 7 дней: \(state.crashesTotalWeek). Одинаковые падения собраны в одну строку; нажмите, чтобы посмотреть стек.", "Last 7 days: \(state.crashesTotalWeek). Identical crashes are grouped; tap one to see the stack.", "过去 7 天：\(state.crashesTotalWeek)。相同崩溃已合并为一行；点按可查看堆栈。", "آخر 7 أيام: \(state.crashesTotalWeek). التعطلات المتطابقة مجمّعة؛ انقر واحدة لرؤية المكدس.")))
     }
 
-    if let error = state.error {
-        entries.append(.header(0, alkuL("ОШИБКА", "ERROR", "错误", "خطأ")))
-        entries.append(.footer(0, "❌ " + error))
-    }
     if let summary = state.summary {
         let total = adminInt(summary["total"])
         let activeDay = adminInt(summary["active_day"])
@@ -422,6 +452,7 @@ private func adminEntries(_ state: AdminState) -> [AdminEntry] {
         let activeMonth = adminInt(summary["active_month"])
         let days = adminDays(summary)
 
+        if page == .main {
         entries.append(.header(1, alkuL("ПОЛЬЗОВАТЕЛИ", "USERS", "用户", "المستخدمون")))
         func withShare(_ value: Int, of whole: Int) -> String {
             if let percent = adminPercent(value, of: whole), value != whole {
@@ -466,8 +497,9 @@ private func adminEntries(_ state: AdminState) -> [AdminEntry] {
             }
             entries.append(.footer(2, footer))
         }
+        }
 
-        if let regdates = summary["regdates"] as? [String: Any] {
+        if page == .main, let regdates = summary["regdates"] as? [String: Any] {
             entries.append(.header(7, alkuL("ДАТЫ РЕГИСТРАЦИИ ПО ID", "REGISTRATION DATES BY ID", "按 ID 的注册日期", "تواريخ التسجيل حسب المعرّف")))
             var rows: [(String, String)] = [
                 (alkuL("Собрано пар", "Pairs Collected", "已收集的对", "الأزواج المجمَّعة"), "\(adminInt(regdates["samples"]))"),
@@ -497,6 +529,7 @@ private func adminEntries(_ state: AdminState) -> [AdminEntry] {
             (6, "langs", alkuL("ЯЗЫК", "LANGUAGE", "语言", "اللغة"), { $0 == "en" ? "English" : ($0 == "ru" ? "Русский" : $0) }),
             (8, "platforms", alkuL("ПЛАТФОРМЫ (АКТИВНЫЕ ЗА 7 ДНЕЙ)", "PLATFORMS (ACTIVE IN 7 DAYS)", "平台（7 天内活跃）", "المنصات (نشطة خلال 7 أيام)"), { $0.lowercased() == "ios" ? "iOS" : ($0.lowercased() == "android" ? "Android" : $0) })
         ]
+        if page == .main {
         for (section, key, title, format) in breakdowns {
             guard let items = summary[key] as? [[String: Any]], !items.isEmpty else {
                 continue
@@ -517,9 +550,12 @@ private func adminEntries(_ state: AdminState) -> [AdminEntry] {
             entries.append(.header(9, alkuL("АКТИВНЫЕ ПО ПЛАТФОРМАМ", "ACTIVE BY PLATFORM", "按平台统计活跃", "النشط حسب المنصة")))
             entries.append(.chart(9, json))
         }
+        }
     }
     entries.append(.refresh(state.loading))
-    entries.append(.resetKey)
+    if page == .main {
+        entries.append(.resetKey)
+    }
     return entries
 }
 
@@ -682,23 +718,33 @@ func alkuGramAdminController(context: AccountContext) -> ViewController {
         }
     }
 
-    let signal = combineLatest(queue: .mainQueue(), context.sharedContext.presentationData, statePromise.get())
-    |> map { presentationData, state -> (ItemListControllerState, (ItemListNodeState, Any)) in
-        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(alkuL("Админка", "Admin", "管理", "الإدارة")), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: false)
-        let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: adminEntries(state), style: .blocks)
-        return (controllerState, (listState, arguments))
-    }
-    |> afterDisposed {
-        loadDisposable.dispose()
-        settingsDisposable.dispose()
-        extraDisposable.dispose()
-        publishDisposable.dispose()
+    // Every page shows the same state, so a refresh or a publish on one is seen on the others.
+    func makePageController(_ page: AdminPage) -> ItemListController {
+        var signal = combineLatest(queue: .mainQueue(), context.sharedContext.presentationData, statePromise.get())
+        |> map { presentationData, state -> (ItemListControllerState, (ItemListNodeState, Any)) in
+            let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(page.title), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: false)
+            let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: adminEntries(state, page: page), style: .blocks)
+            return (controllerState, (listState, arguments))
+        }
+        if page == .main {
+            signal = signal
+            |> afterDisposed {
+                loadDisposable.dispose()
+                settingsDisposable.dispose()
+                extraDisposable.dispose()
+                publishDisposable.dispose()
+            }
+        }
+        return ItemListController(context: context, state: signal)
     }
 
     arguments.refresh()
-    let controller = ItemListController(context: context, state: signal)
+    let controller = makePageController(.main)
     presentImpl = { [weak controller] c in
         controller?.present(c, in: .window(.root))
+    }
+    arguments.openPage = { [weak controller] page in
+        controller?.push(makePageController(page))
     }
     return controller
 }

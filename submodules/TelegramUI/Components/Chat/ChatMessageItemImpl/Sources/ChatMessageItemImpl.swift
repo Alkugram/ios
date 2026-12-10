@@ -292,6 +292,12 @@ public final class ChatMessageItemImpl: ChatMessageItem, CustomStringConvertible
                             storyStats = messages.first?.3.authorStoryStats
                         }
                     }
+                    // AlkuGram: the story ring on a sender's avatar is a setting (on by default).
+                    if !AlkuGramSettingsStore.shared.current.chatAvatarStories {
+                        storyStats = nil
+                    } else if let value = storyStats, value.totalCount == 0 {
+                        storyStats = nil
+                    }
                     
                     avatarHeader = ChatMessageAvatarHeader(timestamp: content.index.timestamp, peerId: effectiveAuthor.id, peer: EnginePeer(effectiveAuthor), messageReference: MessageReference(message), message: EngineMessage(message), presentationData: presentationData, context: context, controllerInteraction: controllerInteraction, storyStats: storyStats)
                 }

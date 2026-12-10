@@ -19,6 +19,11 @@ public enum PresentationBuiltinThemeReference: Int32 {
     // synced.
     case neutral = 4
     case neutralNight = 5
+    // AlkuGram: the black-and-white theme of Telegram for macOS, as its card in Appearance and its night half. Never
+    // stored: the choice is `PresentationChatBubbleSettings.monochrome` ("mono"), and an encoded reference writes Day or
+    // Night instead (older builds crash on a builtin they do not know).
+    case monochrome = 6
+    case monochromeNight = 7
     
     public init(baseTheme: TelegramBaseTheme) {
         switch baseTheme {
@@ -37,9 +42,9 @@ public enum PresentationBuiltinThemeReference: Int32 {
         switch self {
             case .dayClassic:
                 return .classic
-            case .day, .neutral:
+            case .day, .neutral, .monochrome:
                 return .day
-            case .night, .neutralNight:
+            case .night, .neutralNight, .monochromeNight:
                 return .night
             case .nightAccent:
                 return .tinted
@@ -48,6 +53,22 @@ public enum PresentationBuiltinThemeReference: Int32 {
     
     public var isNeutral: Bool {
         return self == .neutral || self == .neutralNight
+    }
+    
+    public var isMonochrome: Bool {
+        return self == .monochrome || self == .monochromeNight
+    }
+    
+    /// The raw value written to storage: Monochrome is never stored as itself.
+    var storableRawValue: Int32 {
+        switch self {
+            case .monochrome:
+                return PresentationBuiltinThemeReference.day.rawValue
+            case .monochromeNight:
+                return PresentationBuiltinThemeReference.night.rawValue
+            default:
+                return self.rawValue
+        }
     }
 }
 
@@ -179,7 +200,7 @@ public enum PresentationThemeReference: EnginePostboxCoding, Equatable {
         switch self {
             case let .builtin(reference):
                 encoder.encodeInt32(0, forKey: "v")
-                encoder.encodeInt32(reference.rawValue, forKey: "t")
+                encoder.encodeInt32(reference.storableRawValue, forKey: "t")
             case let .local(theme):
                 encoder.encodeInt32(1, forKey: "v")
                 encoder.encodeObject(theme, forKey: "localTheme")
@@ -577,10 +598,14 @@ public struct PresentationChatBubbleSettings: Codable, Equatable {
     public var bubblelessAutomaticTheme: PresentationThemeReference?
     // Message text in New York instead of the system font, picked in Text Size (both modes).
     public var serifMessageFont: Bool
+    // AlkuGram: the black-and-white look of Telegram for macOS over whatever theme is chosen, its light half by day and
+    // its dark half at night (`makeMonochromePresentationTheme`). A flag rather than a builtin theme: older builds crash
+    // on a builtin they do not know, and never read this key.
+    public var monochrome: Bool
     
     public static var `default`: PresentationChatBubbleSettings = PresentationChatBubbleSettings(mainRadius: 16, auxiliaryRadius: 8, mergeBubbleCorners: true)
     
-    public init(mainRadius: Int32, auxiliaryRadius: Int32, mergeBubbleCorners: Bool, messageOpacity: Float = 1.0, liquidGlass: Bool = false, bubbleMode: Bool = true, bubblelessTheme: PresentationThemeReference? = nil, bubblelessAutomaticTheme: PresentationThemeReference? = nil, serifMessageFont: Bool = false) {
+    public init(mainRadius: Int32, auxiliaryRadius: Int32, mergeBubbleCorners: Bool, messageOpacity: Float = 1.0, liquidGlass: Bool = false, bubbleMode: Bool = true, bubblelessTheme: PresentationThemeReference? = nil, bubblelessAutomaticTheme: PresentationThemeReference? = nil, serifMessageFont: Bool = false, monochrome: Bool = false) {
         self.mainRadius = mainRadius
         self.auxiliaryRadius = auxiliaryRadius
         self.mergeBubbleCorners = mergeBubbleCorners
@@ -590,6 +615,7 @@ public struct PresentationChatBubbleSettings: Codable, Equatable {
         self.bubblelessTheme = bubblelessTheme
         self.bubblelessAutomaticTheme = bubblelessAutomaticTheme
         self.serifMessageFont = serifMessageFont
+        self.monochrome = monochrome
     }
     
     public init(from decoder: Decoder) throws {
@@ -612,6 +638,7 @@ public struct PresentationChatBubbleSettings: Codable, Equatable {
             self.bubblelessAutomaticTheme = nil
         }
         self.serifMessageFont = (try container.decodeIfPresent(Int32.self, forKey: "smf") ?? 0) != 0
+        self.monochrome = (try container.decodeIfPresent(Int32.self, forKey: "mono") ?? 0) != 0
     }
     
     public func encode(to encoder: Encoder) throws {
@@ -635,6 +662,9 @@ public struct PresentationChatBubbleSettings: Codable, Equatable {
         }
         if self.serifMessageFont {
             try container.encode(1 as Int32, forKey: "smf")
+        }
+        if self.monochrome {
+            try container.encode(1 as Int32, forKey: "mono")
         }
     }
 }

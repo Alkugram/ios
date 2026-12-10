@@ -415,6 +415,9 @@ private final class ThemeCarouselThemeItemIconNode: ListViewItemNode {
             } else if let _ = item.themeReference?.emoticon {
             } else if case .builtin(.neutral) = item.themeReference {
                 string = item.channelMode ? "" : "🩶"
+            } else if case .builtin(.monochrome) = item.themeReference {
+                // AlkuGram: Monochrome, the black-and-white theme of Telegram for macOS.
+                string = item.channelMode ? "" : "🖤"
             } else {
                 string = item.channelMode ? "" : "🎨" 
             }
@@ -431,6 +434,8 @@ private final class ThemeCarouselThemeItemIconNode: ListViewItemNode {
                         if var themeReference = item.themeReference {
                             if case .builtin(.neutral) = themeReference, item.nightMode {
                                 themeReference = .builtin(.neutralNight)
+                            } else if case .builtin(.monochrome) = themeReference, item.nightMode {
+                                themeReference = .builtin(.monochromeNight)
                             } else if case .builtin = themeReference, item.nightMode {
                                 themeReference = .builtin(.night)
                             }

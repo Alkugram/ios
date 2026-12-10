@@ -9,6 +9,10 @@ import AccountContext
 /// The request is a JSON object whose `_` is the method, for example
 /// `{"_": "messages.sendMessage", "peer": 12345, "message": "hi"}`. A peer field may be a dialog id,
 /// `@username`, `"self"`, or a full input object. The result is JSON; longs that do not fit in 53 bits are strings.
+///
+/// Python plugins name chats by Bot API-style dialog ids (`-100…` for channels). JS plugins get the client's internal
+/// ids (`PeerId.toInt64()`, as `chat.id`, `message.chatId`, `fromId`), so their calls pass `internalPeerIds`: a
+/// positive number is then first read as an internal id, and a dialog id still works when no such peer is known.
 enum AlkuGramApi {
     private static let lock = NSLock()
     private static var calls: [String: Disposable] = [:]
@@ -31,7 +35,7 @@ enum AlkuGramApi {
         self.cancel(key)
     }
 
-    static func invoke(context: AccountContext?, key: String, request: Any, completion: @escaping (Any?, [String: Any]?) -> Void) -> Disposable {
+    static func invoke(context: AccountContext?, key: String, request: Any, internalPeerIds: Bool = false, completion: @escaping (Any?, [String: Any]?) -> Void) -> Disposable {
         guard let context else {
             DispatchQueue.global(qos: .userInitiated).async {
                 completion(nil, ["code": 400, "text": "NO_ACCOUNT"])
@@ -39,7 +43,7 @@ enum AlkuGramApi {
             return EmptyDisposable
         }
         let slots = AlkuGramTL.peerSlots(request)
-        let signal: Signal<(Any?, [String: Any]?), NoError> = self.resolvedPeers(slots, context: context)
+        let signal: Signal<(Any?, [String: Any]?), NoError> = self.resolvedPeers(slots, internalPeerIds: internalPeerIds, context: context)
         |> mapToSignal { outcome -> Signal<(Any?, [String: Any]?), NoError> in
             switch outcome {
             case let .failure(text):
@@ -80,7 +84,26 @@ enum AlkuGramApi {
         case failure(String)
     }
 
-    private static func resolvedPeers(_ slots: [(kind: String, raw: Any)], context: AccountContext) -> Signal<PeerOutcome, NoError> {
+    /// The peers a number may name, most likely first: the internal id (JS only), then the Bot API-style dialog id.
+    private static func candidatePeerIds(_ number: Int64, internalPeerIds: Bool) -> [PeerId] {
+        var result: [PeerId] = []
+        if internalPeerIds, number > 0 {
+            // `PeerId.toInt64()`: bits 32–34 hold the namespace, the bits above them the id's high part.
+            let value = UInt64(bitPattern: number)
+            let namespace = Int32((value >> 32) & 0x7)
+            let id = Int64(bitPattern: ((value >> 35) << 32) | (value & 0xffffffff))
+            let candidate = PeerId(namespace: PeerId.Namespace._internalFromInt32Value(namespace), id: PeerId.Id._internalFromInt64Value(id))
+            if candidate.namespace == Namespaces.Peer.CloudUser || candidate.namespace == Namespaces.Peer.CloudGroup || candidate.namespace == Namespaces.Peer.CloudChannel {
+                result.append(candidate)
+            }
+        }
+        if let dialogPeerId = AlkuGramPythonPlugins.peerId(dialogId: number), !result.contains(dialogPeerId) {
+            result.append(dialogPeerId)
+        }
+        return result
+    }
+
+    private static func resolvedPeers(_ slots: [(kind: String, raw: Any)], internalPeerIds: Bool, context: AccountContext) -> Signal<PeerOutcome, NoError> {
         var ids: [PeerId] = []
         var names: [String] = []
         for slot in slots {
@@ -94,8 +117,8 @@ enum AlkuGramApi {
                     continue
                 }
             }
-            if let number = AlkuGramTL.integer(slot.raw), let peerId = AlkuGramPythonPlugins.peerId(dialogId: number) {
-                ids.append(peerId)
+            if let number = AlkuGramTL.integer(slot.raw) {
+                ids.append(contentsOf: self.candidatePeerIds(number, internalPeerIds: internalPeerIds))
             }
         }
         return context.account.postbox.transaction { transaction -> [PeerId: Peer] in
@@ -117,7 +140,7 @@ enum AlkuGramApi {
                         continue
                     }
                     let wasName = slot.raw is String && AlkuGramTL.integer(slot.raw) == nil
-                    guard let object = self.peerObject(slot.kind, raw: slot.raw, peers: peers, names: named, accountPeerId: context.account.peerId) else {
+                    guard let object = self.peerObject(slot.kind, raw: slot.raw, internalPeerIds: internalPeerIds, peers: peers, names: named, accountPeerId: context.account.peerId) else {
                         return .failure(wasName ? "USERNAME_NOT_FOUND" : "PEER_NOT_FOUND")
                     }
                     resolved[key] = object
@@ -169,7 +192,7 @@ enum AlkuGramApi {
         }
     }
 
-    private static func peerObject(_ kind: String, raw: Any, peers: [PeerId: Peer], names: [String: Peer], accountPeerId: PeerId) -> [String: Any]? {
+    private static func peerObject(_ kind: String, raw: Any, internalPeerIds: Bool, peers: [PeerId: Peer], names: [String: Peer], accountPeerId: PeerId) -> [String: Any]? {
         if let text = raw as? String {
             let normalized = text.hasPrefix("@") ? String(text.dropFirst()) : text
             if normalized.caseInsensitiveCompare("self") == .orderedSame || normalized == "me" {
@@ -179,11 +202,15 @@ enum AlkuGramApi {
                 return self.wrap(kind, peer: peer, selfPeer: peer.id == accountPeerId)
             }
         }
-        if let number = AlkuGramTL.integer(raw), let peerId = AlkuGramPythonPlugins.peerId(dialogId: number) {
-            if peerId == accountPeerId {
-                return self.wrap(kind, peer: nil, selfPeer: true)
+        if let number = AlkuGramTL.integer(raw) {
+            for peerId in self.candidatePeerIds(number, internalPeerIds: internalPeerIds) {
+                if peerId == accountPeerId, let object = self.wrap(kind, peer: nil, selfPeer: true) {
+                    return object
+                }
+                if let peer = peers[peerId], let object = self.wrap(kind, peer: peer, selfPeer: false) {
+                    return object
+                }
             }
-            return self.wrap(kind, peer: peers[peerId], selfPeer: false)
         }
         return nil
     }

@@ -450,6 +450,11 @@ private final class StoryContainerScreenComponent: Component {
                 
         private let interactionGuide = ComponentView<Empty>()
         private var isDisplayingInteractionGuide: Bool = false
+        
+        /// AlkuGram: the Spy Mode question was answered, so the story may start.
+        func alkuAskingChanged() {
+            self.state?.updated(transition: .immediate)
+        }
         private var displayInteractionGuideDisposable: Disposable?
         
         private var previousSeekTime: Double?
@@ -1664,6 +1669,10 @@ private final class StoryContainerScreenComponent: Component {
             if self.isDisplayingInteractionGuide {
                 isProgressPaused = true
             }
+            // AlkuGram: nothing plays while the viewer asks whether to watch in Spy Mode.
+            if let controller = environment.controller() as? StoryContainerScreen, controller.alkuIsAsking {
+                isProgressPaused = true
+            }
             
             var contentDerivedBottomInset: CGFloat = environment.safeInsets.bottom
             
@@ -2354,7 +2363,13 @@ public class StoryContainerScreen: ViewControllerComponentContainer, KeyShortcut
     // AlkuGram: asks before someone else's stories are viewed whether to watch in Spy Mode, so the author does not see
     // the view. Views are held (AlkuGramStorySpy) from here until the answer.
     private let alkuContent: StoryContentContext
-    private var alkuIsAsking: Bool = false
+    fileprivate var alkuIsAsking: Bool = false {
+        didSet {
+            if oldValue != self.alkuIsAsking, self.isNodeLoaded, let componentView = self.node.hostView.componentView as? StoryContainerScreenComponent.View {
+                componentView.alkuAskingChanged()
+            }
+        }
+    }
     private var alkuAskDisposable: Disposable?
     
     public init(
@@ -2404,6 +2419,7 @@ public class StoryContainerScreen: ViewControllerComponentContainer, KeyShortcut
     }
     
     private func alkuAskSpyIfNeeded() {
+        Logger.shared.log("AlkuGramStorySpy", "viewer appeared, asking=\(self.alkuIsAsking)")
         guard self.alkuIsAsking, self.alkuAskDisposable == nil else {
             return
         }
@@ -2456,7 +2472,10 @@ public class StoryContainerScreen: ViewControllerComponentContainer, KeyShortcut
                 actionLayout: .vertical,
                 dismissOnOutsideTap: false
             )
-            self.present(alert, in: .window(.root))
+            // In the viewer's own context: presented in the window's root one it stayed under the viewer, unseen,
+            // and the story played on with its views held until the viewer closed.
+            Logger.shared.log("AlkuGramStorySpy", "asking before the story of \(String(describing: state.slice?.peer.id))")
+            self.present(alert, in: .current)
         })
     }
     
