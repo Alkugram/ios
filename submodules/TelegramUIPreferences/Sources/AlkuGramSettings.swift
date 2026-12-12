@@ -165,6 +165,8 @@ public struct AlkuGramSettings: Equatable {
     /// Minimized, the account stays offline as in ghost mode (offline restated every minute and after each message
     /// sent), unless "Always Online" is on. Typing and the other chat actions still work.
     public var offlineInBackground: Bool
+    /// A round video records past its length limit; on send it is cut into round videos of that length and the rest.
+    public var longRoundVideos: Bool
 }
 
 /// Bottom bar: Chats and Settings are always present. Up to three more tabs or chats, five in total.
@@ -387,6 +389,14 @@ public func alkuGramRoundVideoParameters(quality: Int) -> (side: Int32, bitrateK
 /// AlkuGram: longest round video for a quality. The server turns round videos into regular ones when the file
 /// is much bigger than Telegram's own (60 s at 1 Mbps + 64 kbps audio, ~8 MB), so higher bitrates get shorter
 /// limits, with a 10% margin since the encoder's average bitrate isn't exact.
+/// The longest a long round video records (`longRoundVideos`): it is kept whole on the device until it is sent.
+public let alkuGramLongRoundVideoLimit: Double = 30.0 * 60.0
+
+/// How long each round video a long recording is cut into lasts: the round video limit for this quality, less a second.
+public func alkuGramRoundVideoChunkDuration(quality: Int) -> Double {
+    return max(10.0, floor(alkuGramRoundVideoMaxDuration(quality: quality)) - 1.0)
+}
+
 public func alkuGramRoundVideoMaxDuration(quality: Int) -> Double {
     let bitrate = Double(alkuGramRoundVideoParameters(quality: quality).bitrateKbps + 64)
     if quality == 0 {
@@ -475,6 +485,7 @@ public final class AlkuGramSettingsStore {
         case hideNewsAds = "alkugram.hideNewsAds"
         case hideAllChatsFolder = "alkugram.hideAllChatsFolder"
         case offlineInBackground = "alkugram.offlineInBackground"
+        case longRoundVideos = "alkugram.longRoundVideos"
     }
 
     private let defaults = UserDefaults.standard
@@ -501,6 +512,7 @@ public final class AlkuGramSettingsStore {
             Key.hideAds.rawValue: true,
             Key.hideNewsAds.rawValue: true,
             Key.offlineInBackground.rawValue: true,
+            Key.longRoundVideos.rawValue: true,
             Key.islandStyle.rawValue: 1,
             Key.keepAliveInBackground.rawValue: false,
             Key.hideWallet.rawValue: true,
@@ -633,7 +645,8 @@ public final class AlkuGramSettingsStore {
             localTranslation: bool(.localTranslation),
             hideNewsAds: bool(.hideNewsAds),
             hideAllChatsFolder: bool(.hideAllChatsFolder),
-            offlineInBackground: bool(.offlineInBackground)
+            offlineInBackground: bool(.offlineInBackground),
+            longRoundVideos: bool(.longRoundVideos)
         )
     }
 
@@ -809,6 +822,7 @@ public final class AlkuGramSettingsStore {
         defaults.set(updated.hideNewsAds, forKey: Key.hideNewsAds.rawValue)
         defaults.set(updated.hideAllChatsFolder, forKey: Key.hideAllChatsFolder.rawValue)
         defaults.set(updated.offlineInBackground, forKey: Key.offlineInBackground.rawValue)
+        defaults.set(updated.longRoundVideos, forKey: Key.longRoundVideos.rawValue)
         alkuGramIgnoreCopyProtection = updated.ignoreCopyProtection
         self.publish(updated)
     }

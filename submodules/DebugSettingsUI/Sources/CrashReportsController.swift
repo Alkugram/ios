@@ -17,7 +17,9 @@ import ContextUI
 import BuildConfig
 import AppBundle
 
-private let crashReportBot = "iOSCrashReportsBot"
+// AlkuGram: Telegram's @iOSCrashReportsBot refuses reports from any bundle id but Telegram's ("Crash logs for
+// com.alkugram.ios are not accepted here"); @AlkuHelperbot passes them to the developer.
+private let crashReportBot = "AlkuHelperbot"
 private let crashReportWorkQueue = DispatchQueue(label: "org.telegram.crash-report-ui", qos: .utility)
 
 private struct CrashReportItemTag: ItemListItemTag {
@@ -325,7 +327,7 @@ private final class CrashReportActions {
                             self.alert("Could Not Queue Log", "Please try again. The log remains saved on this device.")
                             return
                         }
-                        self.show(UndoOverlayController(presentationData: self.sharedContext.currentPresentationData.with { $0 }, content: .succeed(text: toTelegramTeam ? "Thank you for helping make Telegram better!" : "Log shared", timeout: nil, customUndoText: nil), action: { _ in
+                        self.show(UndoOverlayController(presentationData: self.sharedContext.currentPresentationData.with { $0 }, content: .succeed(text: toTelegramTeam ? "Thank you for helping make AlkuGram better!" : "Log shared", timeout: nil, customUndoText: nil), action: { _ in
                             return false
                         }))
                     }))

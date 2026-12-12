@@ -241,6 +241,14 @@ extension ChatControllerImpl {
                     }
                     self.resumeMediaRecorder()
                 }
+                // AlkuGram: the parts of a long round video after the first, sent right after it without a reply.
+                controller.alkuGramSendAdditionalMessages = { [weak self] messages, silentPosting, scheduleTime, repeatPeriod in
+                    guard let self else {
+                        return
+                    }
+                    let effectiveSilentPosting = silentPosting ?? self.presentationInterfaceState.interfaceState.silentPosting
+                    self.sendMessages(self.transformEnqueueMessages(messages, silentPosting: effectiveSilentPosting, scheduleTime: scheduleTime, repeatPeriod: repeatPeriod))
+                }
                 self.videoRecorder.set(.single(controller))
             }
         }

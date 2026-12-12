@@ -612,7 +612,8 @@ public final class ChatRecordingPreviewInputPanelNodeImpl: ChatInputPanelNode {
                                 generationTimestamp: 0,
                                 position: 0,
                                 minDuration: 1.0,
-                                maxDuration: 60.0,
+                                // AlkuGram: a long round video (sent in parts) can be trimmed over its whole length.
+                                maxDuration: max(60.0, Double(video.duration)),
                                 isPlaying: false,
                                 tracks: [
                                     MediaScrubberComponent.Track(

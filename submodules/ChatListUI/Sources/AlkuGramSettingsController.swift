@@ -20,6 +20,7 @@ private final class AlkuGramSettingsControllerArguments {
     var openPlugins: () -> Void = {}
     var resetHints: () -> Void = {}
     var notificationDiagnostics: () -> Void = {}
+    var reportProblem: () -> Void = {}
     var openDeleteUnread: () -> Void = {}
     var openLongText: () -> Void = {}
     var openUnreadButton: () -> Void = {}
@@ -84,6 +85,7 @@ private enum AlkuGramToggle: Int32, CaseIterable {
     case showViewsGain
     case showMessageIds
     case voiceAsText
+    case longRoundVideos
     case shareRegistrationDates
     case ignoreCopyProtection
     case massBlockSkipContacts
@@ -124,6 +126,7 @@ private enum AlkuGramToggle: Int32, CaseIterable {
         case .showViewsGain: return \.showViewsGain
         case .showMessageIds: return \.showMessageIds
         case .voiceAsText: return \.voiceAsText
+        case .longRoundVideos: return \.longRoundVideos
         case .shareRegistrationDates: return \.shareRegistrationDates
         case .ignoreCopyProtection: return \.ignoreCopyProtection
         case .massBlockSkipContacts: return \.massBlockSkipContacts
@@ -143,7 +146,7 @@ private enum AlkuGramToggle: Int32, CaseIterable {
             return .island
         case .unreadCountOnAvatars, .buttonContextMenu, .hideAds, .hideNewsAds, .disableBotWidgets, .showViewsGain, .ignoreCopyProtection:
             return .chats
-        case .voiceAsText:
+        case .voiceAsText, .longRoundVideos:
             return .media
         case .hideWallet, .showNumberOwnerWallet, .giftMarketPrices:
             return .ton
@@ -189,6 +192,7 @@ private enum AlkuGramToggle: Int32, CaseIterable {
         case .showViewsGain: return alkuL("Просмотры за сегодня", "Views Today", "今日浏览", "المشاهدات اليوم")
         case .showMessageIds: return alkuL("ID сообщений", "Message IDs", "消息 ID", "مُعرّفات الرسائل")
         case .voiceAsText: return alkuL("Голосовые текстом", "Voice Messages as Text", "语音转文字", "الرسائل الصوتية كنص")
+        case .longRoundVideos: return alkuL("Длинные кружки", "Long Video Messages", "长视频消息", "رسائل فيديو طويلة")
         case .shareRegistrationDates: return alkuL("Уточнять даты регистрации", "Refine Registration Dates", "细化注册日期", "تحسين تواريخ التسجيل")
         case .ignoreCopyProtection: return alkuL("Сохранение в защищённых чатах", "Save in Protected Chats", "在受保护聊天中保存", "الحفظ في الدردشات المحمية")
         case .massBlockSkipContacts: return alkuL("Не блокировать контакты", "Skip Contacts", "跳过联系人", "تخطي جهات الاتصال")
@@ -230,6 +234,7 @@ private enum AlkuGramToggle: Int32, CaseIterable {
         case .ignoreCopyProtection: return alkuL("Скачивание файлов и медиа, копирование текста и скриншоты там, где это запрещено, включая личные чаты. Пересылку из групп и каналов блокирует сервер Telegram. Секретные чаты остаются защищёнными", "Download files and media, copy text and take screenshots where that is restricted, including private chats. Forwarding from groups and channels is blocked by Telegram’s server. Secret chats stay protected", "在受限处（含私聊）下载文件和媒体、复制文字、截图。群组和频道的转发由 Telegram 服务器阻止。秘密聊天仍受保护", "تنزيل الملفات والوسائط ونسخ النص ولقطات الشاشة حيث ذلك مقيّد، بما في ذلك المحادثات الخاصة. إعادة التوجيه من المجموعات والقنوات يحظره خادم Telegram. المحادثات السرية محمية")
         case .shareRegistrationDates: return alkuL("Анонимно отправлять пары «ID, округлённый до 100 000 → месяц регистрации», которые показывает Telegram. Без вашего ID, имён и номеров. Так оценка даты в профилях становится точнее у всех", "Anonymously send the (ID rounded to 100,000 → registration month) pairs Telegram shows. No ID of yours, names or numbers. This makes the date estimate in profiles more accurate for everyone", "匿名发送 Telegram 显示的（ID 四舍五入到 100,000 → 注册月份）配对。不含你的 ID、姓名或号码。这会让大家的资料日期估计更准确", "إرسال مجهول لأزواج (المعرّف مقرّب إلى 100,000 ← شهر التسجيل) التي يعرضها Telegram. بلا معرّفك أو أسمائك أو أرقامك. يجعل تقدير التاريخ في الملفات أدق للجميع")
         case .voiceAsText: return alkuL("Входящие голосовые сразу расшифровываются на устройстве и показываются текстом. Послушать можно как обычно", "Incoming voice messages are transcribed on the device right away and shown as text. You can still listen as usual", "收到的语音消息会立即在设备上转写并以文字显示。仍可照常收听", "تُنسَخ رسائل الصوت الواردة على الجهاز فورًا وتُعرض كنص. يمكنك الاستماع كالمعتاد")
+        case .longRoundVideos: return alkuL("Кружок пишется сколько угодно, а при отправке делится на кружки длиной, как в настройках камеры (до 59 с), и остаток", "A video message records as long as you like and is sent as several, each as long as the camera settings allow (up to 59 s), plus the rest", "视频消息可任意时长录制，发送时按相机设置的时长（最长 59 秒）拆分为多条，外加剩余部分", "تُسجَّل رسالة الفيديو بأي طول وتُرسل كعدة رسائل بطول إعدادات الكاميرا (حتى 59 ث) والباقي")
         case .showMessageIds: return alkuL("Номер сообщения рядом со временем, например «#1234 · 21:08»", "Message number next to the time, e.g. “#1234 · 21:08”", "时间旁的消息编号，例如「#1234 · 21:08」", "رقم الرسالة بجانب الوقت، مثل «#1234 · 21:08»")
         case .showViewsGain: return alkuL("В своих каналах рядом с просмотрами поста — сколько прибавилось за сегодня (с 00:00 по вашему времени), например «1.234 (+340)»", "In your own channels, next to a post’s views — how many it gained today (since 00:00 your time), e.g. “1,234 (+340)”", "在你自己的频道中，帖子浏览量旁显示今日增量（自你时区 00:00 起），例如「1,234 (+340)」", "في قنواتك، بجانب مشاهدات المنشور — ما أُضيف اليوم (من 00:00 بتوقيتك)، مثل «1,234 (+340)»")
         case .hideExpiredSubscriptions: return alkuL("Не показывать закончившиеся подписки в «Мои звёзды»", "Don’t show ended subscriptions in “My Stars”", "不在「My Stars」中显示已结束的订阅", "عدم إظهار الاشتراكات المنتهية في «My Stars»")
@@ -318,6 +323,7 @@ private enum AlkuGramSettingsEntry: ItemListNodeEntry {
     case plugins
     case resetHints
     case notificationDiagnostics
+    case reportProblem
     case admin
     case update(Int)
     case hiddenChats(Int)
@@ -363,6 +369,8 @@ private enum AlkuGramSettingsEntry: ItemListNodeEntry {
             return 100
         case .category:
             return 101
+        case .reportProblem:
+            return 102
         default:
             return self.placement?.0.rawValue ?? 0
         }
@@ -390,6 +398,8 @@ private enum AlkuGramSettingsEntry: ItemListNodeEntry {
             return -4
         case let .category(page):
             return 10_000 + page.rawValue
+        case .reportProblem:
+            return 20_000
         default:
             if let placement = self.placement {
                 return placement.0.rawValue * 100 + placement.1
@@ -416,6 +426,10 @@ private enum AlkuGramSettingsEntry: ItemListNodeEntry {
         case let .islandStyle(value, title, subtitle, checked):
             return ItemListCheckboxItem(presentationData: presentationData, systemStyle: .glass, title: title, subtitle: subtitle, style: .left, checked: checked, zeroSeparatorInsets: false, sectionId: self.section, action: {
                 arguments.setIslandStyle(value)
+            })
+        case .reportProblem:
+            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Сообщить о проблеме", "Report a Problem", "报告问题", "الإبلاغ عن مشكلة"), kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
+                arguments.reportProblem()
             })
         case .notificationDiagnostics:
             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Диагностика уведомлений", "Notification Diagnostics", "通知诊断", "تشخيص الإشعارات"), kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
@@ -534,6 +548,7 @@ private func alkuGramSettingsEntries(settings: AlkuGramSettings, isAdmin: Bool, 
         for category in AlkuGramSettingsPage.allCases where category != .main {
             entries.append(.category(category))
         }
+        entries.append(.reportProblem)
         return entries
     }
 
@@ -702,6 +717,15 @@ public var alkuGramAdminControllerFactory: ((AccountContext) -> ViewController)?
 /// The admin entry is shown only on these accounts; the stats themselves are protected by the server-side admin key.
 private let alkuGramAdminUsernames: Set<String> = ["alkury"]
 
+/// The screen menus and alerts are presented from: the menu's pages are pushed over the main one, and a controller
+/// whose view is off screen has no window, so presenting from the main controller on a category page shows nothing.
+private func alkuGramPresenter(_ controller: ViewController?) -> ViewController? {
+    if let top = (controller?.navigationController as? NavigationController)?.topViewController as? ViewController {
+        return top
+    }
+    return controller
+}
+
 public func alkuGramSettingsController(context: AccountContext) -> ViewController {
     let arguments = AlkuGramSettingsControllerArguments(toggle: { keyPath, value in
         AlkuGramSettingsStore.shared.update { settings in
@@ -765,16 +789,68 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
                 Queue.mainQueue().async {
                     UIPasteboard.general.string = text
                     let presentationData = context.sharedContext.currentPresentationData.with { $0 }
-                    controller?.present(textAlertController(context: context, title: alkuL("Скопировано в буфер", "Copied", "已复制", "تم النسخ"), text: text, actions: [TextAlertAction(type: .defaultAction, title: "OK", action: {})]), in: .window(.root))
+                    alkuGramPresenter(controller)?.present(textAlertController(context: context, title: alkuL("Скопировано в буфер", "Copied", "已复制", "تم النسخ"), text: text, actions: [TextAlertAction(type: .defaultAction, title: "OK", action: {})]), in: .window(.root))
                     let _ = presentationData
                 }
             })
         })
     }
+    arguments.reportProblem = { [weak controller] in
+        var report = AlkuGramDefaultsBackup.diagnosticsReport()
+        UNUserNotificationCenter.current().getNotificationSettings(completionHandler: { settings in
+            let status: String
+            switch settings.authorizationStatus {
+            case .authorized: status = "authorized"
+            case .denied: status = "DENIED"
+            case .notDetermined: status = "not asked"
+            case .provisional: status = "provisional"
+            case .ephemeral: status = "ephemeral"
+            @unknown default: status = "unknown"
+            }
+            let line = "notifications \(status), alerts \(settings.alertSetting == .enabled ? "on" : "OFF"), relay \(AlkuGramWebPush.shared.isEnabled ? "on" : "off") \(AlkuGramWebPush.shared.status)\n"
+            Queue.mainQueue().async {
+                report = line + report
+            }
+        })
+        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+        let text = alkuL("Отчёт о запусках AlkuGram уйдёт разработчику через @AlkuHelperbot. В нём модель телефона, версия iOS и сборки и что приложение сохранило с прошлых запусков: без сообщений, контактов и значений настроек. Опишите проблему в чате с ботом после отправки.", "A report of AlkuGram's launches goes to the developer via @AlkuHelperbot: the phone model, iOS and build versions and what the app kept from earlier launches — no messages, contacts or setting values. Describe the problem in the bot's chat after sending.", "AlkuGram 启动报告将通过 @AlkuHelperbot 发送给开发者：手机型号、iOS 和构建版本，以及应用从之前启动中保留的内容——不含消息、联系人或设置值。发送后请在机器人聊天中描述问题。", "سيُرسل تقرير تشغيل AlkuGram إلى المطوّر عبر @AlkuHelperbot: طراز الهاتف وإصدار iOS والبناء وما احتفظ به التطبيق من التشغيلات السابقة — بلا رسائل أو جهات اتصال أو قيم إعدادات. صف المشكلة في محادثة البوت بعد الإرسال.")
+        alkuGramPresenter(controller)?.present(textAlertController(context: context, title: alkuL("Сообщить о проблеме", "Report a Problem", "报告问题", "الإبلاغ عن مشكلة"), text: text, actions: [
+            TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),
+            TextAlertAction(type: .defaultAction, title: alkuL("Отправить", "Send", "发送", "إرسال"), action: {
+                let _ = (context.engine.peers.resolvePeerByName(name: "AlkuHelperbot", referrer: nil)
+                |> mapToSignal { result -> Signal<EnginePeer?, NoError> in
+                    if case let .result(peer) = result {
+                        return .single(peer)
+                    }
+                    return .complete()
+                }
+                |> take(1)
+                |> timeout(15.0, queue: Queue.mainQueue(), alternate: .single(nil))
+                |> deliverOnMainQueue).start(next: { peer in
+                    guard let peer else {
+                        alkuGramPresenter(controller)?.present(textAlertController(context: context, title: nil, text: alkuL("Не удалось найти @AlkuHelperbot. Проверьте соединение.", "Couldn't find @AlkuHelperbot. Check your connection.", "找不到 @AlkuHelperbot。请检查网络连接。", "تعذّر العثور على @AlkuHelperbot. تحقق من الاتصال."), actions: [TextAlertAction(type: .defaultAction, title: "OK", action: {})]), in: .window(.root))
+                        return
+                    }
+                    let data = Data(report.utf8)
+                    let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "0"
+                    let id = Int64.random(in: Int64.min ... Int64.max)
+                    let resource = LocalFileMediaResource(fileId: id, size: Int64(data.count), isSecretRelated: false)
+                    context.engine.resources.storeResourceData(id: EngineMediaResource.Id(resource.id), data: data)
+                    let file = TelegramMediaFile(fileId: EngineMedia.Id(namespace: Namespaces.Media.LocalFile, id: id), partialReference: nil, resource: resource, previewRepresentations: [], videoThumbnails: [], immediateThumbnailData: nil, mimeType: "text/plain", size: Int64(data.count), attributes: [.FileName(fileName: "AlkuGram-diagnostics-\(build)-\(Int(Date().timeIntervalSince1970)).txt")], alternativeRepresentations: [])
+                    let message: EnqueueMessage = .message(text: "", attributes: [], inlineStickers: [:], mediaReference: .standalone(media: file), threadId: nil, replyToMessageId: nil, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: [])
+                    let _ = (enqueueMessages(account: context.account, peerId: peer.id, messages: [message])
+                    |> deliverOnMainQueue).start(next: { _ in
+                        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                        alkuGramPresenter(controller)?.present(UndoOverlayController(presentationData: presentationData, content: .succeed(text: alkuL("Отчёт отправлен в @AlkuHelperbot", "Report sent to @AlkuHelperbot", "报告已发送至 @AlkuHelperbot", "أُرسل التقرير إلى @AlkuHelperbot"), timeout: nil, customUndoText: nil), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .current)
+                    })
+                })
+            })
+        ]), in: .window(.root))
+    }
     arguments.resetHints = { [weak controller] in
         AlkuGramHints.shared.resetAll()
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
-        controller?.present(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: alkuL("Подсказки снова появятся на экранах, где есть скрытые возможности", "Tips will show again on screens with hidden features", "带有隐藏功能的屏幕会再次显示提示", "ستظهر النصائح مجددًا على الشاشات التي تحتوي ميزات مخفية"), timeout: nil, customUndoText: nil), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .current)
+        alkuGramPresenter(controller)?.present(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: alkuL("Подсказки снова появятся на экранах, где есть скрытые возможности", "Tips will show again on screens with hidden features", "带有隐藏功能的屏幕会再次显示提示", "ستظهر النصائح مجددًا على الشاشات التي تحتوي ميزات مخفية"), timeout: nil, customUndoText: nil), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .current)
     }
     arguments.openUpdate = {
         if let url = UserDefaults.standard.string(forKey: "alkugram.update.latestUrl"), !url.isEmpty {
@@ -797,7 +873,7 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
                 actionSheet?.dismissAnimated()
             })
         ])])
-        controller?.present(actionSheet, in: .window(.root))
+        alkuGramPresenter(controller)?.present(actionSheet, in: .window(.root))
     }
     arguments.openHiddenChats = { [weak controller] in
         alkuGramOpenHiddenChats(context: context, navigationController: controller?.navigationController as? NavigationController)
@@ -831,7 +907,7 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
                 actionSheet?.dismissAnimated()
             })
         ])])
-        controller?.present(actionSheet, in: .window(.root))
+        alkuGramPresenter(controller)?.present(actionSheet, in: .window(.root))
     }
     arguments.openTransferSpeed = { [weak controller] in
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
@@ -852,7 +928,7 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
                 actionSheet?.dismissAnimated()
             })
         ])])
-        controller?.present(actionSheet, in: .window(.root))
+        alkuGramPresenter(controller)?.present(actionSheet, in: .window(.root))
     }
     arguments.setHiddenMessages = { value in
         AlkuGramHidden.shared.isEnabled = value
@@ -861,7 +937,7 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
     }
     arguments.openToncenterKey = { [weak controller] in
         alkuGramOpenToncenterKeyMenu(context: context, present: { [weak controller] c in
-            controller?.present(c, in: .window(.root))
+            alkuGramPresenter(controller)?.present(c, in: .window(.root))
         })
         let _ = controller
     }
@@ -887,7 +963,7 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
                     appleAvailable = true
                 }
                 if isApple && !appleAvailable {
-                    controller?.present(textAlertController(context: context, title: nil, text: alkuL("Переводчик Apple работает с iOS 18.", "Apple's translator needs iOS 18.", "Apple 翻译需要 iOS 18。", "مترجم Apple يتطلب iOS 18."), actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), in: .window(.root))
+                    alkuGramPresenter(controller)?.present(textAlertController(context: context, title: nil, text: alkuL("Переводчик Apple работает с iOS 18.", "Apple's translator needs iOS 18.", "Apple 翻译需要 iOS 18。", "مترجم Apple يتطلب iOS 18."), actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), in: .window(.root))
                     return
                 }
                 AlkuGramSettingsStore.shared.update { settings in
@@ -902,7 +978,7 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
                 actionSheet?.dismissAnimated()
             })
         ])])
-        controller?.present(actionSheet, in: .window(.root))
+        alkuGramPresenter(controller)?.present(actionSheet, in: .window(.root))
     }
     arguments.openExplorer = { [weak controller] in
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
@@ -923,7 +999,7 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
                 actionSheet?.dismissAnimated()
             })
         ])])
-        controller?.present(actionSheet, in: .window(.root))
+        alkuGramPresenter(controller)?.present(actionSheet, in: .window(.root))
     }
     arguments.openLongText = { [weak controller] in
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
@@ -944,7 +1020,7 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
                 actionSheet?.dismissAnimated()
             })
         ])])
-        controller?.present(actionSheet, in: .window(.root))
+        alkuGramPresenter(controller)?.present(actionSheet, in: .window(.root))
     }
     arguments.openDeleteUnread = { [weak controller] in
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
@@ -965,7 +1041,7 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
                 actionSheet?.dismissAnimated()
             })
         ])])
-        controller?.present(actionSheet, in: .window(.root))
+        alkuGramPresenter(controller)?.present(actionSheet, in: .window(.root))
     }
     arguments.openMentionBotsLimit = { [weak controller] in
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
@@ -986,7 +1062,7 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
                 actionSheet?.dismissAnimated()
             })
         ])])
-        controller?.present(actionSheet, in: .window(.root))
+        alkuGramPresenter(controller)?.present(actionSheet, in: .window(.root))
     }
     return controller
 }

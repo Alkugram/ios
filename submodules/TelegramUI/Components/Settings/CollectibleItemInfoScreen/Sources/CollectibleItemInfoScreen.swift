@@ -838,27 +838,7 @@ public class CollectibleItemInfoScreen: ViewControllerComponentContainer {
     }
 }
 
-/// AlkuGram: the coin's (TON, now GRAM) price in USDT at the hour of `timestamp`, from KuCoin's public candles (its history
-/// reaches back to 2022, unlike the free price APIs). The opening price of that hour; nil when there is none.
+/// AlkuGram: the coin's price at the hour of `timestamp` (`AlkuGramPurchaseRate`, shared with the profile's share sheet).
 private func alkuGramLoadPurchaseRate(timestamp: Int32, completion: @escaping (Double?) -> Void) -> URLSessionDataTask? {
-    let start = Int(timestamp) - Int(timestamp) % 3600
-    guard let url = URL(string: "https://api.kucoin.com/api/v1/market/candles?type=1hour&symbol=GRAM-USDT&startAt=\(start)&endAt=\(start + 3600)") else {
-        completion(nil)
-        return nil
-    }
-    let task = URLSession.shared.dataTask(with: url, completionHandler: { data, _, _ in
-        var rate: Double?
-        if let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let candles = json["data"] as? [[String]] {
-            // Newest first: [time, open, close, high, low, volume, turnover].
-            let candle = candles.first(where: { Int($0.first ?? "") == start }) ?? candles.last
-            if let candle, candle.count > 1, let open = Double(candle[1]), open > 0.0 {
-                rate = open
-            }
-        }
-        DispatchQueue.main.async {
-            completion(rate)
-        }
-    })
-    task.resume()
-    return task
+    return AlkuGramPurchaseRate.load(timestamp: timestamp, completion: completion)
 }

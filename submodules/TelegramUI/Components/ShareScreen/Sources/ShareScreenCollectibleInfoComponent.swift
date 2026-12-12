@@ -6,6 +6,7 @@ import ComponentFlow
 import TelegramCore
 import TelegramPresentationData
 import TelegramStringFormatting
+import TelegramUIPreferences
 import MultilineTextComponent
 import LottieComponent
 
@@ -45,6 +46,10 @@ final class ShareScreenCollectibleInfoComponent: Component {
         private var currencySymbolIcon: UIImage?
         private var arrowIcon: UIImage?
         private var component: ShareScreenCollectibleInfoComponent?
+        private weak var state: EmptyComponentState?
+        /// AlkuGram: the coin's rate on the purchase day, once loaded (`AlkuGramPurchaseRate`).
+        private var purchaseRate: Double?
+        private var purchaseRateRequested = false
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -80,7 +85,13 @@ final class ShareScreenCollectibleInfoComponent: Component {
             if cryptoCurrencyText.hasSuffix(".") {
                 cryptoCurrencyText.removeLast()
             }
-            let (currencyText, currencySign, _) = formatCurrencyAmountCustom(info.currencyAmount, currency: info.currency)
+            // AlkuGram: dollars at the rate of the purchase day, not Telegram's figure at today's rate.
+            var currencyAmount = info.currencyAmount
+            let coin = info.cryptoCurrency.uppercased()
+            if let rate = self.purchaseRate ?? AlkuGramPurchaseRate.cached(timestamp: info.purchaseDate), coin == "TON" || coin == "GRAM", info.currency.uppercased() == "USD" {
+                currencyAmount = Int64((rate * Double(info.cryptoCurrencyAmount) / 1_000_000_000.0 * 100.0).rounded())
+            }
+            let (currencyText, currencySign, _) = formatCurrencyAmountCustom(currencyAmount, currency: info.currency)
             let rawText = strings.CollectibleItemInfo_UsernameText("@\(username)", strings.CollectibleItemInfo_StoreName, dateText, "\(cryptoCurrencySign)\(cryptoCurrencyText)", "\(currencySign)\(currencyText)")
             let result = NSMutableAttributedString(string: rawText.string, font: Font.regular(14.0), textColor: component.theme.list.itemPrimaryTextColor)
             for range in rawText.ranges where [0, 1, 3].contains(range.index) {
@@ -158,8 +169,19 @@ final class ShareScreenCollectibleInfoComponent: Component {
             return result
         }
 
-        func update(component: ShareScreenCollectibleInfoComponent, availableSize: CGSize, transition: ComponentTransition) -> CGSize {
+        func update(component: ShareScreenCollectibleInfoComponent, availableSize: CGSize, state: EmptyComponentState, transition: ComponentTransition) -> CGSize {
             self.component = component
+            self.state = state
+            if !self.purchaseRateRequested {
+                self.purchaseRateRequested = true
+                AlkuGramPurchaseRate.load(timestamp: component.info.purchaseDate, completion: { [weak self] rate in
+                    guard let self, let rate else {
+                        return
+                    }
+                    self.purchaseRate = rate
+                    self.state?.updated(transition: .immediate)
+                })
+            }
             let insets = UIEdgeInsets(top: 10.0, left: 50.0, bottom: 10.0, right: 12.0)
             let textSize = self.text.update(
                 transition: .immediate,
@@ -214,6 +236,6 @@ final class ShareScreenCollectibleInfoComponent: Component {
     }
 
     func update(view: View, availableSize: CGSize, state: EmptyComponentState, environment: Environment<Empty>, transition: ComponentTransition) -> CGSize {
-        return view.update(component: self, availableSize: availableSize, transition: transition)
+        return view.update(component: self, availableSize: availableSize, state: state, transition: transition)
     }
 }

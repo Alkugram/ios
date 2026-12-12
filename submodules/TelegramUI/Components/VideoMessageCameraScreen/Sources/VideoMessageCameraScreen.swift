@@ -486,7 +486,9 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                             if isFirstRecording {
                                 controller.node.setupLiveUpload(filePath: recordingData.filePath)
                             }
-                            if duration > alkuGramRoundVideoMaxDuration(quality: AlkuGramSettingsStore.shared.current.roundVideoQuality) - 0.5 {
+                            let alkuGramSettings = AlkuGramSettingsStore.shared.current
+                            let alkuGramLimit = alkuGramSettings.longRoundVideos ? alkuGramLongRoundVideoLimit : alkuGramRoundVideoMaxDuration(quality: alkuGramSettings.roundVideoQuality)
+                            if duration > alkuGramLimit - 0.5 {
                                 controller.onStop()
                             }
                         }
@@ -664,7 +666,7 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
             var showRecordMore = false
             if component.isPreviewing {
                 showViewOnce = true
-                if component.totalDuration < 59.0 {
+                if component.totalDuration < (AlkuGramSettingsStore.shared.current.longRoundVideos ? alkuGramLongRoundVideoLimit - 1.0 : 59.0) {
                     showRecordMore = true
                     viewOnceOffset = 67.0
                 } else {
@@ -1773,7 +1775,14 @@ public class VideoMessageCameraScreen: ViewController {
             }
             
             self.progressView.frame = previewBounds
-            self.progressView.value = CGFloat(self.cameraState.duration / alkuGramRoundVideoMaxDuration(quality: AlkuGramSettingsStore.shared.current.roundVideoQuality))
+            // AlkuGram: a long round video fills the ring once per part it will be sent as.
+            let alkuGramSettings = AlkuGramSettingsStore.shared.current
+            if alkuGramSettings.longRoundVideos {
+                let part = alkuGramRoundVideoChunkDuration(quality: alkuGramSettings.roundVideoQuality)
+                self.progressView.value = CGFloat(self.cameraState.duration.truncatingRemainder(dividingBy: part) / part)
+            } else {
+                self.progressView.value = CGFloat(self.cameraState.duration / alkuGramRoundVideoMaxDuration(quality: alkuGramSettings.roundVideoQuality))
+            }
             
             transition.setAlpha(view: self.additionalPreviewView, alpha: self.cameraState.position == .front ? 1.0 : 0.0)
             
@@ -2224,6 +2233,13 @@ public class VideoMessageCameraScreen: ViewController {
                     qualityPreset: .videoMessage
                 )
                 
+                // AlkuGram: a long recording goes as several round videos of the length the camera settings allow.
+                let alkuGramSettings = AlkuGramSettingsStore.shared.current
+                if alkuGramSettings.longRoundVideos && finalDuration > alkuGramRoundVideoMaxDuration(quality: alkuGramSettings.roundVideoQuality) - 0.5 {
+                    self.alkuGramSendInParts(values: values, results: results, videoPaths: videoPaths, dimensions: dimensions, fallbackThumbnail: thumbnailImage, startTime: startTime, duration: finalDuration, partDuration: alkuGramRoundVideoChunkDuration(quality: alkuGramSettings.roundVideoQuality), silentPosting: silentPosting, scheduleTime: scheduleTime, repeatPeriod: repeatPeriod, messageEffect: messageEffect)
+                    return
+                }
+                
                 var resourceAdjustments: VideoMediaResourceAdjustments? = nil
                 if let valuesData = try? JSONEncoder().encode(values) {
                     let data = EngineMemoryBuffer(data: valuesData)
@@ -2309,6 +2325,123 @@ public class VideoMessageCameraScreen: ViewController {
         })
     }
     
+    /// AlkuGram: sends the parts of a long round video after the first, which goes through `completion` (it closes the
+    /// camera and animates the send). Set by the chat; without it the parts after the first are not sent.
+    public var alkuGramSendAdditionalMessages: (([EnqueueMessage], Bool?, Int32?, Int32?) -> Void)?
+
+    /// AlkuGram: cuts the recording into round videos of `partDuration` (a last piece under a second joins the one
+    /// before it), each exported from the recorded segments with its own trim range, and sends them in order.
+    private func alkuGramSendInParts(values: MediaEditorValues, results: [VideoMessageCameraScreen.CaptureResult], videoPaths: [String], dimensions: PixelDimensions, fallbackThumbnail: UIImage, startTime: Double, duration: Double, partDuration: Double, silentPosting: Bool?, scheduleTime: Int32?, repeatPeriod: Int32?, messageEffect: ChatSendMessageEffect?) {
+        let end = startTime + duration
+        var ranges: [Range<Double>] = []
+        var position = startTime
+        while position < end - 0.001 {
+            let partEnd = min(end, position + partDuration)
+            ranges.append(position ..< partEnd)
+            position = partEnd
+        }
+        if ranges.count > 1, let last = ranges.last, last.upperBound - last.lowerBound < 1.0 {
+            ranges.removeLast()
+            let previous = ranges.removeLast()
+            ranges.append(previous.lowerBound ..< last.upperBound)
+        }
+        Logger.shared.log("VideoMessageCamera", "long round video \(Int(duration))s sent as \(ranges.count) parts of up to \(Int(partDuration))s")
+
+        let asset = composition(with: results)
+        let imageGenerator = AVAssetImageGenerator(asset: asset)
+        imageGenerator.maximumSize = dimensions.cgSize
+        imageGenerator.appliesPreferredTrackTransform = true
+        imageGenerator.requestedTimeToleranceBefore = .zero
+        imageGenerator.requestedTimeToleranceAfter = CMTime(seconds: 0.5, preferredTimescale: 600)
+        let times = ranges.map { NSValue(time: CMTime(seconds: $0.lowerBound, preferredTimescale: 600)) }
+        var thumbnails: [Int: UIImage] = [:]
+        var remaining = times.count
+        let lock = NSLock()
+        imageGenerator.generateCGImagesAsynchronously(forTimes: times, completionHandler: { [weak self] requestedTime, image, _, _, _ in
+            lock.lock()
+            if let image, let index = times.firstIndex(where: { CMTimeCompare($0.timeValue, requestedTime) == 0 }) {
+                thumbnails[index] = UIImage(cgImage: image)
+            }
+            remaining -= 1
+            let isLast = remaining == 0
+            let collected = thumbnails
+            lock.unlock()
+            guard isLast else {
+                return
+            }
+            Queue.mainQueue().async {
+                guard let self else {
+                    return
+                }
+                var messages: [EnqueueMessage] = []
+                for (index, range) in ranges.enumerated() {
+                    messages.append(self.alkuGramPartMessage(values: values.withUpdatedVideoTrimRange(range), videoPaths: videoPaths, dimensions: dimensions, thumbnail: collected[index] ?? fallbackThumbnail, duration: range.upperBound - range.lowerBound, messageEffect: index == 0 ? messageEffect : nil))
+                }
+                guard let first = messages.first else {
+                    self.completion(nil, nil, nil, nil)
+                    return
+                }
+                let rest = Array(messages.dropFirst())
+                self.completion(first, silentPosting, scheduleTime, repeatPeriod)
+                if !rest.isEmpty {
+                    self.alkuGramSendAdditionalMessages?(rest, silentPosting, scheduleTime, repeatPeriod)
+                }
+            }
+        })
+    }
+
+    private func alkuGramPartMessage(values: MediaEditorValues, videoPaths: [String], dimensions: PixelDimensions, thumbnail: UIImage, duration: Double, messageEffect: ChatSendMessageEffect?) -> EnqueueMessage {
+        var resourceAdjustments: VideoMediaResourceAdjustments?
+        if let valuesData = try? JSONEncoder().encode(values) {
+            let data = EngineMemoryBuffer(data: valuesData)
+            let digest = EngineMemoryBuffer(data: data.md5Digest())
+            resourceAdjustments = VideoMediaResourceAdjustments(data: data, digest: digest, isStory: false)
+        }
+        let resource = LocalFileVideoMediaResource(randomId: Int64.random(in: Int64.min ... Int64.max), paths: videoPaths, adjustments: resourceAdjustments)
+        let exportConfiguration = recommendedVideoExportConfiguration(values: values, duration: duration, frameRate: 30.0)
+        let outputDimensions = PixelDimensions(
+            width: Int32(exportConfiguration.videoSettings[AVVideoWidthKey] as? Int ?? Int(dimensions.width)),
+            height: Int32(exportConfiguration.videoSettings[AVVideoHeightKey] as? Int ?? Int(dimensions.height))
+        )
+
+        var previewRepresentations: [TelegramMediaImageRepresentation] = []
+        let thumbnailResource = LocalFileMediaResource(fileId: Int64.random(in: Int64.min ... Int64.max))
+        let thumbnailSize = dimensions.cgSize.aspectFitted(CGSize(width: 320.0, height: 320.0))
+        if let thumbnailData = scaleImageToPixelSize(image: thumbnail, size: thumbnailSize)?.jpegData(compressionQuality: 0.4) {
+            self.context.engine.resources.storeResourceData(id: EngineMediaResource.Id(thumbnailResource.id), data: thumbnailData)
+            previewRepresentations.append(TelegramMediaImageRepresentation(dimensions: PixelDimensions(thumbnailSize), resource: thumbnailResource, progressiveSizes: [], immediateThumbnailData: nil, hasVideo: false, isPersonal: false))
+        }
+        let tempFile = EngineTempBox.shared.tempFile(fileName: "file")
+        defer {
+            EngineTempBox.shared.dispose(tempFile)
+        }
+        if let data = compressImageToJPEG(thumbnail, quality: 0.7, tempFilePath: tempFile.path) {
+            self.context.engine.resources.storeCachedRepresentation(resource: EngineMediaResource(resource), representation: CachedVideoFirstFrameRepresentation(), data: data)
+        }
+
+        let media = TelegramMediaFile(fileId: EngineMedia.Id(namespace: Namespaces.Media.LocalFile, id: Int64.random(in: Int64.min ... Int64.max)), partialReference: nil, resource: resource, previewRepresentations: previewRepresentations, videoThumbnails: [], immediateThumbnailData: nil, mimeType: "video/mp4", size: nil, attributes: [.FileName(fileName: "video.mp4"), .Video(duration: duration, size: outputDimensions, flags: [.instantRoundVideo], preloadSize: nil, coverTime: nil, videoCodec: nil)], alternativeRepresentations: [])
+
+        var attributes: [EngineMessage.Attribute] = []
+        if self.cameraState.isViewOnceEnabled {
+            attributes.append(AutoremoveTimeoutMessageAttribute(timeout: viewOnceTimeout, countdownBeginTime: nil))
+        }
+        if let messageEffect {
+            attributes.append(EffectMessageAttribute(id: messageEffect.id))
+        }
+        return .message(
+            text: "",
+            attributes: attributes,
+            inlineStickers: [:],
+            mediaReference: .standalone(media: media),
+            threadId: nil,
+            replyToMessageId: nil,
+            replyToStoryId: nil,
+            localGroupingKey: nil,
+            correlationId: nil,
+            bubbleUpEmojiOrStickersets: []
+        )
+    }
+
     fileprivate var waitingForNextResult = false
     /// From a press until its segment's recorder has written something.
     fileprivate var isAwaitingFirstRecordedFrame = false

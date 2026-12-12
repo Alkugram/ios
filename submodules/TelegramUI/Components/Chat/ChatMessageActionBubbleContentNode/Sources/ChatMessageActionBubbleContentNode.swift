@@ -990,6 +990,11 @@ public class ChatMessageActionBubbleContentNode: ChatMessageBubbleContentNode {
             return ChatMessageBubbleContentTapAction(content: .ignore)
         }
         
+        if let backgroundNode = self.backgroundNode, backgroundNode.frame.contains(point), gesture == .tap, let peerId = alkuGramJoinedPeerId(item.message) {
+            // AlkuGram: a "joined" / "added" notice opens that user's profile wherever it is tapped, not only on the
+            // name, which can be empty or a single letter.
+            return ChatMessageBubbleContentTapAction(content: .peerMention(peerId: peerId, mention: "", openProfile: true))
+        }
         if let backgroundNode = self.backgroundNode, backgroundNode.frame.contains(point) {
             if let item = self.item, item.message.media.contains(where: { $0 is TelegramMediaStory }) {
                 return ChatMessageBubbleContentTapAction(content: .none)
@@ -999,5 +1004,24 @@ public class ChatMessageActionBubbleContentNode: ChatMessageBubbleContentNode {
         } else {
             return ChatMessageBubbleContentTapAction(content: .none)
         }
+    }
+}
+
+/// AlkuGram: the user a membership notice is about: who joined, or the one user added or removed. Nil for other notices
+/// and for a notice about several users.
+private func alkuGramJoinedPeerId(_ message: EngineRawMessage) -> EnginePeer.Id? {
+    guard let action = message.media.first(where: { $0 is TelegramMediaAction }) as? TelegramMediaAction else {
+        return nil
+    }
+    switch action.action {
+    case .joinedChannel, .joinedByLink, .joinedByRequest:
+        return message.author?.id
+    case let .addedMembers(peerIds), let .removedMembers(peerIds):
+        if peerIds.count == 1 {
+            return peerIds[0]
+        }
+        return nil
+    default:
+        return nil
     }
 }

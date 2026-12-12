@@ -29,6 +29,7 @@ swift_library(
         "//submodules/AppBundle",
         "//submodules/ItemListUI",
         "//submodules/TelegramStringFormatting",
+        "//submodules/TelegramUIPreferences",
         "//submodules/PresentationDataUtils",
         "//submodules/ShareController",
         "//submodules/SaveToCameraRoll",

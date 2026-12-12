@@ -575,7 +575,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         })
         // AlkuGram: personal-team signing can't grant the App Group entitlement, so the group container is
         // unavailable; fall back to the app's own Library directory (no extensions share it then).
-        let maybeAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName) ?? FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first
+        let realAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName)
+        let maybeAppGroupUrl = realAppGroupUrl ?? FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first
         
         let buildConfig = BuildConfig(baseAppBundleId: baseAppBundleId)
         self.buildConfig = buildConfig
@@ -729,7 +730,14 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             rootPath = rootPathForBasePath(appGroupUrl.path)
         }
         if !isUITest {
-            performAppGroupUpgrades(appGroupPath: appGroupUrl.path, rootPath: rootPath)
+            if realAppGroupUrl != nil {
+                performAppGroupUpgrades(appGroupPath: appGroupUrl.path, rootPath: rootPath)
+            } else {
+                // AlkuGram: without an App Group the base is the app's own Library, and the upgrade deletes every
+                // folder there but "telegram-data" and "Library": Library/Preferences (every UserDefaults setting,
+                // so a re-signed install started over at each launch), Caches, WebKit and the rest.
+                let _ = try? FileManager.default.createDirectory(atPath: rootPath, withIntermediateDirectories: true, attributes: nil)
+            }
         }
         
         let deviceSpecificEncryptionParameters = BuildConfig.deviceSpecificEncryptionParameters(rootPath, baseAppBundleId: baseAppBundleId)
@@ -2368,11 +2376,13 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         Logger.shared.log("App \(self.episodeId)", "register for notifications: didRegisterForRemoteNotificationsWithDeviceToken (deviceToken: \(hexString(deviceToken)))")
+        AlkuGramDefaultsBackup.notePushRegistration("token received")
         self.notificationTokenPromise.set(.single(deviceToken))
     }
     
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         Logger.shared.log("App \(self.episodeId)", "register for notifications: didFailToRegisterForRemoteNotificationsWithError (error: \(error))")
+        AlkuGramDefaultsBackup.notePushRegistration("FAILED: \((error as NSError).domain) \((error as NSError).code) \(error.localizedDescription)")
     }
     
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable : Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
