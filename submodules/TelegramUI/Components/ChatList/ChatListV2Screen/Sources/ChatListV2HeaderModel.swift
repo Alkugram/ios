@@ -42,7 +42,8 @@ final class ChatListV2HeaderModel {
     var rightButton: NavigationBarComponent.Button?
     var proxyButton: NavigationBarComponent.Button?
     var storyButton: NavigationBarComponent.Button?
-    /// AlkuGram: the logo that opens the client's settings (plugins included); a long press opens hidden chats.
+    /// AlkuGram: the logo that opens the client's settings (plugins included); outside App Store builds a long press
+    /// opens hidden chats.
     var alkuGramButton: NavigationBarComponent.Button?
     private(set) var toolbar: Toolbar?
 
@@ -770,6 +771,18 @@ final class ChatListV2HeaderModel {
                 
                 // AlkuGram: entry point to the client's settings, as on the old chat list (CLC alkuGramButton).
                 let context = self.context
+                // A long press on the logo opens hidden chats; the App Store build has no hidden chats.
+                #if ALKUGRAM_APPSTORE
+                let alkuGramLogoContextAction: ((UIView, ContextGesture?) -> Void)? = nil
+                #else
+                let alkuGramLogoContextAction: ((UIView, ContextGesture?) -> Void)? = { [weak self] _, gesture in
+                    gesture?.cancel()
+                    guard let self, let screen = self.screen else {
+                        return
+                    }
+                    alkuGramOpenHiddenChats(context: context, navigationController: screen.navigationController as? NavigationController)
+                }
+                #endif
                 self.alkuGramButton = NavigationBarComponent.Button(id: "alkugram",
                     content: .image(alkuGramNavigationLogoImage),
                     action: { [weak self] _ in
@@ -778,13 +791,7 @@ final class ChatListV2HeaderModel {
                         }
                         (screen.navigationController as? NavigationController)?.pushViewController(alkuGramSettingsController(context: context))
                     },
-                    contextAction: { [weak self] _, gesture in
-                        gesture?.cancel()
-                        guard let self, let screen = self.screen else {
-                            return
-                        }
-                        alkuGramOpenHiddenChats(context: context, navigationController: screen.navigationController as? NavigationController)
-                    }
+                    contextAction: alkuGramLogoContextAction
                 )
             } else {
                 self.alkuGramButton = nil

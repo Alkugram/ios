@@ -258,10 +258,12 @@ public func stringForMessageTimestampStatus(
         }
     }
     
+    #if !ALKUGRAM_APPSTORE
     // AlkuGram: mark messages that were deleted by the other side but kept locally.
     if AlkuGramSettingsStore.shared.current.showDeletedMark, message.attributes.contains(where: { $0 is RetainedDeletedMessageAttribute }) {
         dateText = "🗑\u{2009}" + dateText
     }
+    #endif
     
     return dateText
 }

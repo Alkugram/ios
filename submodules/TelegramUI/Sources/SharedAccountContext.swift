@@ -243,9 +243,11 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     }
     
     private let registeredNotificationTokensDisposable = MetaDisposable()
+    #if !ALKUGRAM_APPSTORE
     private let alkuGramPresenceDisposable = MetaDisposable()
     private let alkuGramHiddenDisposable = MetaDisposable()
     private var alkuGramPresenceObserver: NSObjectProtocol?
+    #endif
     
     public let mediaManager: MediaManager
     public let contactDataManager: DeviceContactDataManager?
@@ -1250,7 +1252,9 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         let _ = managedCleanupAccounts(networkArguments: networkArguments, accountManager: self.accountManager, rootPath: rootPath, auxiliaryMethods: makeTelegramAccountAuxiliaryMethods(uploadInBackground: appDelegate?.uploadInBackround), encryptionParameters: encryptionParameters).start()
         
         self.updateNotificationTokensRegistration()
+        #if !ALKUGRAM_APPSTORE
         self.updateAlkuGramPresence()
+        #endif
         
         if applicationBindings.isMainApp {
             self.widgetDataContext = WidgetDataContext(basePath: self.basePath, inForeground: self.applicationBindings.applicationInForeground, activeAccounts: self.activeAccountContexts
@@ -1953,6 +1957,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         }*/
     }
     
+    #if !ALKUGRAM_APPSTORE
     /// AlkuGram: the "Alk" badge registry. Each signed-in account registers itself (or is removed) with Telegram's
     /// signature as proof, and the list of AlkuGram users is downloaded with the token that earns.
     private func updateAlkuGramPresence() {
@@ -1995,12 +2000,17 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             return combineLatest(contexts.map { AlkuGramHidden.shared.registerIfNeeded(engine: $0.engine) })
         }).start())
     }
+    #endif
 
     public func updateNotificationTokensRegistration() {
         // AlkuGram: the APNs environment follows the embedded provisioning profile rather than the build flavor,
         // so a debug build signed for distribution (or a release build signed for development) still registers
         // its token with the environment Apple actually issued it for.
+        #if ALKUGRAM_APPSTORE
+        let sandbox = alkuGramApsSandbox
+        #else
         let sandbox = AlkuGramWebPush.apsSandbox
+        #endif
         
         let settings = self.accountManager.sharedData(keys: [ApplicationSpecificSharedDataKeys.inAppNotificationSettings])
         |> map { sharedData -> (allAccounts: Bool, includeMuted: Bool) in
@@ -2053,13 +2063,25 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                 let appliedAps: Signal<Bool, NoError>
                 let appliedVoip: Signal<Never, NoError>
                 
+                #if !ALKUGRAM_APPSTORE
                 // AlkuGram: Telegram can't reach this app's APNs token with its own keys, so while a push relay is
                 // set each account subscribes to Web Push on the relay instead (see AlkuGramWebPush).
                 let webPushSubscription = apsNotificationToken.flatMap { token in
                     AlkuGramWebPush.shared.subscription(apsToken: token, sandbox: AlkuGramWebPush.apsSandbox, accountRecordId: account.account.id.int64)
                 }
+                #endif
 
                 if !activeProductionUserIds.contains(account.account.peerId.id) && !activeTestingUserIds.contains(account.account.peerId.id) {
+                    #if ALKUGRAM_APPSTORE
+                    if let apsNotificationToken {
+                        appliedAps = account.engine.accountData.unregisterNotificationToken(token: apsNotificationToken, type: .aps(encrypt: false), otherAccountUserIds: (account.account.testingEnvironment ? allTestingUserIds : allProductionUserIds).filter({ $0 != account.account.peerId.id }))
+                        |> map { _ -> Bool in
+                        }
+                        |> then(.single(true))
+                    } else {
+                        appliedAps = .single(true)
+                    }
+                    #else
                     if let webPushSubscription {
                         appliedAps = account.engine.accountData.alkuGramUnregisterWebPush(endpoint: webPushSubscription.endpoint, p256dh: webPushSubscription.p256dh, auth: webPushSubscription.auth, otherAccountUserIds: (account.account.testingEnvironment ? allTestingUserIds : allProductionUserIds).filter({ $0 != account.account.peerId.id }))
                         |> map { _ -> Bool in
@@ -2073,6 +2095,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                     } else {
                         appliedAps = .single(true)
                     }
+                    #endif
                     
                     appliedVoip = self.voipNotificationToken
                     |> distinctUntilChanged(isEqual: { $0 == $1 })
@@ -2083,6 +2106,13 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                         return account.engine.accountData.unregisterNotificationToken(token: token, type: .voip, otherAccountUserIds: (account.account.testingEnvironment ? allTestingUserIds : allProductionUserIds).filter({ $0 != account.account.peerId.id }))
                     }
                 } else {
+                    #if ALKUGRAM_APPSTORE
+                    if let apsNotificationToken {
+                        appliedAps = account.engine.accountData.registerNotificationToken(token: apsNotificationToken, type: .aps(encrypt: true), sandbox: sandbox, otherAccountUserIds: (account.account.testingEnvironment ? activeTestingUserIds : activeProductionUserIds).filter({ $0 != account.account.peerId.id }), excludeMutedChats: !settings.includeMuted)
+                    } else {
+                        appliedAps = .single(true)
+                    }
+                    #else
                     if let webPushSubscription, let apsNotificationToken {
                         AlkuGramWebPush.shared.lastApsToken = apsNotificationToken
                         let accountRecordId = account.account.id.int64
@@ -2122,6 +2152,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                     } else {
                         appliedAps = .single(true)
                     }
+                    #endif
                     appliedVoip = self.voipNotificationToken
                     |> distinctUntilChanged(isEqual: { $0 == $1 })
                     |> mapToSignal { token -> Signal<Never, NoError> in
@@ -2453,8 +2484,13 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     }
     
     public func makeDebugSettingsController(context: AccountContext?) -> ViewController? {
+        #if ALKUGRAM_APPSTORE
+        // The App Store build has no debug menu (the `enableLog` link only turns file logging on).
+        return nil
+        #else
         let controller = debugController(sharedContext: self, context: context)
         return controller
+        #endif
     }
     
     public func openCreateGroupCallUI(context: AccountContext, peerIds: [EnginePeer.Id], parentController: ViewController) {
@@ -5912,3 +5948,17 @@ private func makeChatMessageFeedItemTheme(_ theme: PresentationTheme) -> Present
     )
     return theme.withUpdated(chat: theme.chat.withUpdated(message: message))
 }
+
+#if ALKUGRAM_APPSTORE
+/// The APNs environment the embedded provisioning profile grants (an App Store install has none: production).
+private let alkuGramApsSandbox: Bool = {
+    guard let path = Bundle.main.path(forResource: "embedded", ofType: "mobileprovision"), let data = try? Data(contentsOf: URL(fileURLWithPath: path)) else {
+        return false
+    }
+    let text = String(decoding: data, as: UTF8.self)
+    guard let keyRange = text.range(of: "<key>aps-environment</key>") else {
+        return false
+    }
+    return text[keyRange.upperBound...].prefix(64).contains("development")
+}()
+#endif

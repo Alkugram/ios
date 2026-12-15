@@ -1,4 +1,5 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
+load("//build-system:alkugram_appstore.bzl", "ALKUGRAM_APPSTORE_COPTS", "alkugram_appstore_exclude")
 load("@build_bazel_rules_apple//apple:ios.bzl", "ios_unit_test")
 load("@build_bazel_rules_apple//apple/testing/default_runner:ios_test_runner.bzl", "ios_test_runner")
 
@@ -9,13 +10,18 @@ swift_library(
     # (SyncCore/generate-swiftpm.sh); Bazel uses the copy it generates itself.
     srcs = glob(
         ["Sources/**/*.swift"],
-        exclude = ["Sources/**/SwiftPMGenerated/**"],
+        exclude = ["Sources/**/SwiftPMGenerated/**"] + alkugram_appstore_exclude([
+            "Sources/Utils/AlkuGramStorySpy.swift",
+            "Sources/Utils/AlkuGramToncenterKey.swift",
+            "Sources/Utils/AlkuGramRegistrationMonths.swift",
+            "Sources/Utils/AlkuGramBotMessageTracking.swift",
+        ]),
     ) + ["//submodules/TelegramCore/SyncCore:SyncCoreBindingsSwift"],
     copts = [
         "-warnings-as-errors",
         "-DTELEGRAM_NEWS_FEED_API",
         "-DTELEGRAM_BOT_PROFILE_WIDGET_API",
-    ],
+    ] + ALKUGRAM_APPSTORE_COPTS,
     deps = [
         "//submodules/TelegramCore/SyncCore:LeanSyncCoreC",
         "//submodules/TelegramApi:TelegramApi",

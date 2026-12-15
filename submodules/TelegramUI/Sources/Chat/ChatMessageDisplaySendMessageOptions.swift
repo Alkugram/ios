@@ -376,6 +376,9 @@ func chatMessageDisplaySendMessageOptions(selfController: ChatControllerImpl, no
 
 /// AlkuGram: the Send menu's hidden-mode item, for chats where hidden messages can work.
 private func alkuGramHiddenModeMenuItem(selfController: ChatControllerImpl) -> (isOn: Bool, toggle: () -> Void)? {
+    #if ALKUGRAM_APPSTORE
+    return nil
+    #else
     guard let peerId = selfController.chatLocation.peerId, selfController.presentationInterfaceState.interfaceState.editMessage == nil else {
         return nil
     }
@@ -392,4 +395,5 @@ private func alkuGramHiddenModeMenuItem(selfController: ChatControllerImpl) -> (
     return (isOn, { [weak selfController] in
         selfController?.alkuGramToggleHiddenMode()
     })
+    #endif
 }

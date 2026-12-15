@@ -152,6 +152,9 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
     private let title: ComponentView<Empty>
     private let descriptionNode: TextNode
     private let shareNode: HighlightableButtonNode
+    /// AlkuGram: opens the chat at the message the playing track was sent in.
+    private let alkuGramGoToMessageNode: HighlightableButtonNode
+    var alkuGramRequestGoToMessage: ((EngineMessage.Id) -> Void)?
     private let artistButton: HighlightTrackingButtonNode
     
     private var profileAudio: ComponentView<Empty>?
@@ -269,6 +272,9 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
         
         self.shareNode = HighlightableButtonNode()
         self.shareNode.setImage(generateTintedImage(image: UIImage(bundleImageName: "GlobalMusicPlayer/Share"), color: presentationData.theme.list.itemPrimaryTextColor), for: [])
+        self.alkuGramGoToMessageNode = HighlightableButtonNode()
+        self.alkuGramGoToMessageNode.setImage(generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/GoToMessage"), color: presentationData.theme.list.itemPrimaryTextColor), for: [])
+        self.alkuGramGoToMessageNode.isHidden = true
         
         self.scrubberNode = MediaPlayerScrubbingNode(content: .standard(lineHeight: 7.0, lineCap: .round, scrubberHandle: .none, backgroundColor: presentationData.theme.list.controlSecondaryColor.withMultipliedAlpha(0.5), foregroundColor: presentationData.theme.list.itemPrimaryTextColor, bufferingColor: presentationData.theme.list.itemPrimaryTextColor.withAlphaComponent(0.4), chapters: []))
         self.leftDurationLabel = MediaPlayerTimeTextNode(textColor: presentationData.theme.list.itemSecondaryTextColor, textFont: Font.medium(12.0))
@@ -327,6 +333,7 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
         self.addSubnode(self.descriptionNode)
         self.addSubnode(self.artistButton)
         self.addSubnode(self.shareNode)
+        self.addSubnode(self.alkuGramGoToMessageNode)
         
         self.addSubnode(self.leftDurationLabel)
         self.addSubnode(self.rightDurationLabel)
@@ -387,6 +394,7 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
                 strongSelf.currentItemId = valueItemId
                 strongSelf.scrubberNode.ignoreSeekId = nil
                 itemUpdated = true
+                strongSelf.alkuGramUpdateGoToMessage()
             }
             
             var rateButtonIsHidden = true
@@ -576,6 +584,9 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
         self.rateButton.accessibilityTraits = [.button]
         
         self.shareNode.addTarget(self, action: #selector(self.sharePressed), forControlEvents: .touchUpInside)
+        self.alkuGramGoToMessageNode.addTarget(self, action: #selector(self.alkuGramGoToMessagePressed), forControlEvents: .touchUpInside)
+        self.alkuGramGoToMessageNode.accessibilityLabel = alkuL("Перейти к сообщению", "Go to Message", "转到消息", "الانتقال إلى الرسالة")
+        self.alkuGramGoToMessageNode.accessibilityTraits = [.button]
         self.orderButton.addTarget(self, action: #selector(self.orderPressed), forControlEvents: .touchUpInside)
         self.loopingButton.addTarget(self, action: #selector(self.loopingPressed), forControlEvents: .touchUpInside)
         self.backwardButton.addTarget(self, action: #selector(self.backwardPressed), forControlEvents: .touchUpInside)
@@ -753,6 +764,7 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
         
         self.backgroundNode.image = self.hasPlainBackground ? generatePlainBackground(theme: presentationData.theme) : generateBackground(theme: presentationData.theme)
         self.shareNode.setImage(generateTintedImage(image: UIImage(bundleImageName: "GlobalMusicPlayer/Share"), color: presentationData.theme.list.itemPrimaryTextColor), for: [])
+        self.alkuGramGoToMessageNode.setImage(generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/GoToMessage"), color: presentationData.theme.list.itemPrimaryTextColor), for: [])
         self.scrubberNode.updateColors(backgroundColor: presentationData.theme.list.controlSecondaryColor.withMultipliedAlpha(0.5), foregroundColor: presentationData.theme.list.itemPrimaryTextColor)
         self.leftDurationLabel.textColor = presentationData.theme.list.itemSecondaryTextColor
         self.rightDurationLabel.textColor = presentationData.theme.list.itemSecondaryTextColor
@@ -785,7 +797,7 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
         let sideInset: CGFloat = 20.0
         
         let infoLabelsLeftInset: CGFloat = self.alkuGramFullScreen ? 0.0 : 53.0
-        let infoLabelsRightInset: CGFloat = 32.0
+        let infoLabelsRightInset: CGFloat = self.alkuGramGoToMessageNode.isHidden ? 32.0 : 72.0
         
         let infoVerticalOrigin: CGFloat = 21.0
         
@@ -969,6 +981,7 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
         self.updateLabels(transition: transition)
         
         transition.updateFrame(node: self.shareNode, frame: CGRect(origin: CGPoint(x: width - rightInset - sideInset - 34.0, y: infoVerticalOrigin), size: CGSize(width: 42.0, height: 42.0)))
+        transition.updateFrame(node: self.alkuGramGoToMessageNode, frame: CGRect(origin: CGPoint(x: width - rightInset - sideInset - 34.0 - (self.shareNode.isHidden ? 0.0 : 40.0), y: infoVerticalOrigin), size: CGSize(width: 42.0, height: 42.0)))
         
         let albumArtSize = CGSize(width: 46.0, height: 46.0)
         let makeAlbumArtLayout = self.albumArtNode.asyncLayout()
@@ -1104,12 +1117,32 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
         self.requestCollapse?()
     }
     
+    /// AlkuGram: the button shows only for a track that is a message in a chat (not a plugin's or a local file).
+    private func alkuGramUpdateGoToMessage() {
+        var hidden = true
+        if let itemId = self.currentItemId as? PeerMessagesMediaPlaylistItemId, itemId.messageId.namespace == Namespaces.Message.Cloud {
+            hidden = false
+        }
+        if self.alkuGramGoToMessageNode.isHidden != hidden {
+            self.alkuGramGoToMessageNode.isHidden = hidden
+            self.requestLayout?(.immediate)
+        }
+    }
+    
+    @objc private func alkuGramGoToMessagePressed() {
+        if let itemId = self.currentItemId as? PeerMessagesMediaPlaylistItemId, itemId.messageId.namespace == Namespaces.Message.Cloud {
+            self.alkuGramRequestGoToMessage?(itemId.messageId)
+        }
+    }
+    
     @objc func sharePressed() {
+        #if !ALKUGRAM_APPSTORE
         // AlkuGram: a plugin's track is not a Telegram file yet; sharing downloads it and sends it as audio.
         if self.currentItemId is AlkuGramPluginPlaylistItemId {
             AlkuGramPluginMusic.shared.sendCurrentTrack()
             return
         }
+        #endif
         if let itemId = self.currentItemId as? PeerMessagesMediaPlaylistItemId {
             if itemId.messageId.namespace == Namespaces.Message.Cloud {
                 let _ = (self.engine.data.get(TelegramEngine.EngineData.Item.Messages.Message(id: itemId.messageId))
@@ -1401,6 +1434,7 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
         self.backwardButton.icon = generateTintedImage(image: UIImage(bundleImageName: "GlobalMusicPlayer/Previous"), color: self.alkuGramPrimaryColor)
         self.forwardButton.icon = generateTintedImage(image: UIImage(bundleImageName: "GlobalMusicPlayer/Next"), color: self.alkuGramPrimaryColor)
         self.shareNode.setImage(generateTintedImage(image: UIImage(bundleImageName: "GlobalMusicPlayer/Share"), color: self.alkuGramPrimaryColor), for: [])
+        self.alkuGramGoToMessageNode.setImage(generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/GoToMessage"), color: self.alkuGramPrimaryColor), for: [])
         self.scrubberNode.updateColors(backgroundColor: self.alkuGramScrubberBackgroundColor, foregroundColor: self.alkuGramProgressColor)
         self.leftDurationLabel.textColor = self.alkuGramSecondaryColor
         self.rightDurationLabel.textColor = self.alkuGramSecondaryColor

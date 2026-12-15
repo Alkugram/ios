@@ -106,12 +106,14 @@ final class ChatListContainerItemNode: ASDisplayNode {
         self.addSubnode(self.listNode)
         self.view.addSubview(self.edgeEffectView)
         
+        #if !ALKUGRAM_APPSTORE
         if let folderId = self.alkuGramFolderId {
             self.alkuGramLockDisposable = (combineLatest(AlkuGramChatRules.shared.lockedFolders, AlkuGramChatRules.shared.lockGeneration)
             |> deliverOnMainQueue).start(next: { [weak self] lockedFolders, _ in
                 self?.alkuGramUpdateLockCover(locked: lockedFolders.contains(folderId) && !AlkuGramChatRules.shared.isFolderUnlocked(folderId))
             })
         }
+        #endif
         
         self.listNode.isEmptyUpdated = { [weak self] isEmptyState, _, transition in
             guard let strongSelf = self else {
@@ -287,6 +289,7 @@ final class ChatListContainerItemNode: ASDisplayNode {
         }
     }
     
+    #if !ALKUGRAM_APPSTORE
     private func alkuGramUpdateLockCover(locked: Bool) {
         if locked {
             if self.alkuGramLockCover != nil {
@@ -327,6 +330,7 @@ final class ChatListContainerItemNode: ASDisplayNode {
             self?.alkuGramUpdateLockCover(locked: false)
         })
     }
+    #endif
 
     deinit {
         self.pollFilterUpdatesDisposable?.dispose()

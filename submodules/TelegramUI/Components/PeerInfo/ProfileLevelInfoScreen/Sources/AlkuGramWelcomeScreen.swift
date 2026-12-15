@@ -95,12 +95,20 @@ private final class AlkuGramWelcomeSheetContent: Component {
                 let text: String
                 let icon: String
             }
+            #if ALKUGRAM_APPSTORE
+            let items: [Item] = [
+                Item(title: alkuL("Цены подарков", "Gift Prices", "礼物价格", "أسعار الهدايا"), text: alkuL("Цены коллекционных подарков с маркетов Portals и MRKT.", "Collectible gift prices from the Portals and MRKT marketplaces.", "来自 Portals 和 MRKT 市场的收藏礼物价格。", "أسعار الهدايا القابلة للجمع من سوقي Portals وMRKT."), icon: "Chat/Context Menu/Forward"),
+                Item(title: alkuL("Звук и видео", "Sound and Video", "声音和视频", "الصوت والفيديو"), text: alkuL("Эквалайзер, шумоподавление голосовых, длинные видеосообщения.", "Equalizer, voice message noise reduction, long video messages.", "均衡器、语音消息降噪、长视频消息。", "معادل الصوت، تقليل ضوضاء الرسائل الصوتية، رسائل فيديو طويلة."), icon: "Chat/Context Menu/Customize"),
+                Item(title: alkuL("Оформление под себя", "Your Own Look", "个性化外观", "مظهرك الخاص"), text: alkuL("Жидкое стекло, прозрачность пузырей, секунды во времени, точные просмотры.", "Liquid glass, bubble transparency, seconds in time, exact view counts.", "液态玻璃、气泡透明度、时间精确到秒、精确浏览次数。", "زجاج سائل، شفافية الفقاعات، الثواني في الوقت، وأعداد المشاهدات الدقيقة."), icon: "Chat/Context Menu/Customize")
+            ]
+            #else
             let items: [Item] = [
                 Item(title: alkuL("Невидимость", "Invisibility", "隐身", "الاختفاء"), text: alkuL("Читайте без галочек и не светитесь «в сети».", "Read without read receipts and without showing “online”.", "阅读时不显示已读回执，也不显示「在线」。", "اقرأ دون إشعارات القراءة ودون إظهار «متصل»."), icon: "Chat/Context Menu/EyeLocked"),
                 Item(title: alkuL("Ничего не пропадёт", "Nothing Disappears", "内容不丢失", "لا يختفي شيء"), text: alkuL("Удалённые и исчезающие сообщения, прежние версии правок остаются у вас.", "Deleted and disappearing messages and previous edit versions stay with you.", "已删除和消失的消息以及先前的编辑版本会保留在你这里。", "تبقى الرسائل المحذوفة والختامية وإصدارات التعديل السابقة لديك."), icon: "Chat/Context Menu/Delete"),
                 Item(title: alkuL("Больше в чатах", "More in Chats", "更多聊天", "المزيد في المحادثات"), text: alkuL("Повтор отправки, вечная активность, переход к оригиналу пересланного, авторы у треков.", "Repeat sending, endless activity, jump to the original of forwards, track artists.", "重复发送、持续活动、跳转到转发原文、曲目作者。", "تكرار الإرسال، النشاط الدائم، الانتقال إلى أصل إعادة التوجيه، فنانو المقطع."), icon: "Chat/Context Menu/Forward"),
                 Item(title: alkuL("Оформление под себя", "Your Own Look", "个性化外观", "مظهرك الخاص"), text: alkuL("Жидкое стекло, прозрачность пузырей, секунды во времени, точные просмотры.", "Liquid glass, bubble transparency, seconds in time, exact view counts.", "液态玻璃、气泡透明度、时间精确到秒、精确浏览次数。", "زجاج سائل، شفافية الفقاعات، الثواني في الوقت، وأعداد المشاهدات الدقيقة."), icon: "Chat/Context Menu/Customize")
             ]
+            #endif
 
             for i in 0 ..< items.count {
                 if i != 0 {

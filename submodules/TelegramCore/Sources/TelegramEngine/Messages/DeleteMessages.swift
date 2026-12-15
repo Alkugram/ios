@@ -23,6 +23,10 @@ func addMessageMediaResourceIdsToRemove(message: Message, resourceIds: inout [Me
 }
 
 func partitionRetainedDeletedMessageIds(_ ids: [MessageId], transaction: Transaction) -> (retain: [MessageId], delete: [MessageId]) {
+    #if ALKUGRAM_APPSTORE
+    // A message the server deleted is deleted here too, as in Telegram.
+    return ([], ids)
+    #else
     var retain: [MessageId] = []
     var delete: [MessageId] = []
     let tracksBots = alkuGramTracksBotMessages()
@@ -36,6 +40,7 @@ func partitionRetainedDeletedMessageIds(_ ids: [MessageId], transaction: Transac
         }
     }
     return (retain, delete)
+    #endif
 }
 
 /// AlkuGram: applies a deletion the server reported (an update, a MESSAGE_DELETED push handled by the notification

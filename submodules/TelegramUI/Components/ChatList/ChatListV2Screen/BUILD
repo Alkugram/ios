@@ -1,3 +1,4 @@
+load("//build-system:alkugram_appstore.bzl", "ALKUGRAM_APPSTORE_COPTS", "alkugram_appstore_exclude")
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
 
 # Chat list v2 (docs/superpowers/specs/2026-11-18-chat-list-v2-design.md).
@@ -9,7 +10,7 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ],
+    ] + ALKUGRAM_APPSTORE_COPTS,
     deps = [
         "//submodules/AccountContext:AccountContext",
         "//submodules/Display:Display",

@@ -1125,6 +1125,9 @@ extension ChatControllerImpl {
                             shouldOpenScheduledMessages = true
                         }
                         
+                        #if ALKUGRAM_APPSTORE
+                        signal = enqueueMessages(account: strongSelf.context.account, peerId: peerId, messages: transformedMessages)
+                        #else
                         if AlkuGramHidden.shared.isHiddenMode(accountPeerId: strongSelf.context.account.peerId, peerId: peerId) {
                             // AlkuGram: hidden mode seals the texts first; on failure nothing goes out.
                             let account = strongSelf.context.account
@@ -1134,6 +1137,7 @@ extension ChatControllerImpl {
                         } else {
                             signal = enqueueMessages(account: strongSelf.context.account, peerId: peerId, messages: transformedMessages)
                         }
+                        #endif
                         
                         // AlkuGram: repeat the just-sent message(s) if "send several times" was requested.
                         if let repeatSend = strongSelf.alkuGramPendingRepeatSend {

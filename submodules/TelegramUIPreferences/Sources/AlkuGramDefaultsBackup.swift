@@ -275,6 +275,7 @@ public enum AlkuGramDefaultsBackup {
             lines.append("notification extension MISSING")
         }
         lines.append("apns \(UserDefaults.standard.string(forKey: pushRegistrationKey) ?? "no result yet")")
+        lines.append(contentsOf: AlkuGramAppGroup.describe(baseBundleId: Bundle.main.bundleIdentifier ?? ""))
         return lines
     }
 

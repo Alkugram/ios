@@ -4012,8 +4012,9 @@ extension ProfileGiftsContext.State.StarGift {
                     self.reference = .message(messageId: EngineMessage.Id(peerId: fromPeer.id, namespace: Namespaces.Message.Cloud, id: msgId))
                 } else if case .unique = gift {
                     self.reference = .message(messageId: EngineMessage.Id(peerId: PeerId(namespace: Namespaces.Peer.CloudUser, id: PeerId.Id._internalFromInt64Value(0)), namespace: Namespaces.Message.Cloud, id: msgId))
-                } else if nameHiddenFlagIsSet {
+                } else if alkuGramKeepsAnonymousGiftReference && nameHiddenFlagIsSet {
                     // AlkuGram: an anonymous gift keeps its message id, so the sender can be found from the message's chat.
+                    // Not in the App Store build, where an anonymous gift stays anonymous.
                     self.reference = .message(messageId: EngineMessage.Id(peerId: PeerId(namespace: Namespaces.Peer.CloudUser, id: PeerId.Id._internalFromInt64Value(0)), namespace: Namespaces.Message.Cloud, id: msgId))
                 } else {
                     self.reference = nil
@@ -5210,3 +5211,9 @@ func _internal_getStarGiftUpgradeAttributes(account: Account, giftId: Int64) -> 
     }
     |> switchToLatest
 }
+
+#if ALKUGRAM_APPSTORE
+private let alkuGramKeepsAnonymousGiftReference = false
+#else
+private let alkuGramKeepsAnonymousGiftReference = true
+#endif

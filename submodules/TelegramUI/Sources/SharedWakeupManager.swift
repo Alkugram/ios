@@ -1185,6 +1185,9 @@ public final class SharedWakeupManager {
                     account.shouldBeServiceTaskMaster.set(.single(.never))
                 }
                 account.shouldExplicitelyKeepWorkerConnections.set(.single(tasks.backgroundAudio || tasks.backgroundLocation || tasks.importantTasks.pendingStoryCount != 0 || tasks.importantTasks.pendingMessageCount != 0))
+                #if ALKUGRAM_APPSTORE
+                account.shouldKeepOnlinePresence.set(.single(self.inForeground && primary))
+                #else
                 // AlkuGram ghost mode: never report "online", so others keep seeing "last seen … ago".
                 // "Always online" keeps the presence up while the app still runs in the background.
                 let isPrimary = primary
@@ -1192,6 +1195,7 @@ public final class SharedWakeupManager {
                 account.shouldKeepOnlinePresence.set(AlkuGramSettingsStore.shared.settings |> map { settings -> Bool in
                     return isPrimary && (inForeground || settings.alwaysOnline) && !settings.ghostMode
                 })
+                #endif
                 account.applicationInForeground.set(.single(self.inForeground))
                 account.shouldKeepBackgroundDownloadConnections.set(.single(tasks.backgroundDownloads))
             }

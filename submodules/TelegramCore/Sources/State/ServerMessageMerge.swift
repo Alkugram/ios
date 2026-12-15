@@ -41,6 +41,7 @@ func mergedServerMessageUpdate(previous previousMessage: Message, updated messag
         updatedMedia = previousMessage.media
     }
 
+    #if !ALKUGRAM_APPSTORE
     // AlkuGram: keep every previous text so the chat can show what was edited.
     let previousHistory = (previousMessage.attributes.first(where: { $0 is EditHistoryMessageAttribute }) as? EditHistoryMessageAttribute)?.previousTexts ?? []
     updatedAttributes.removeAll(where: { $0 is EditHistoryMessageAttribute })
@@ -49,6 +50,7 @@ func mergedServerMessageUpdate(previous previousMessage: Message, updated messag
     } else if !previousHistory.isEmpty {
         updatedAttributes.append(EditHistoryMessageAttribute(previousTexts: Array(previousHistory.suffix(EditHistoryMessageAttribute.maxStoredVersions))))
     }
+    #endif
 
     return message.withUpdatedLocalTags(updatedLocalTags).withUpdatedFlags(updatedFlags).withUpdatedAttributes(updatedAttributes).withUpdatedMedia(updatedMedia)
 }

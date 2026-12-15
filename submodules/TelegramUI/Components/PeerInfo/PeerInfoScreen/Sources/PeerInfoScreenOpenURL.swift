@@ -301,12 +301,9 @@ extension PeerInfoScreenNode {
                 progress?.set(.single(false))
                 
                 if let initialData {
-                    if isMainUsername {
-                        openShare(initialData.collectibleItemInfo)
-                    } else {
-                        self.view.endEditing(true)
-                        self.controller?.push(self.context.sharedContext.makeCollectibleItemInfoScreen(context: self.context, initialData: initialData))
-                    }
+                    // AlkuGram: a collectible main username opens its card too; sharing is in the card's menu.
+                    self.view.endEditing(true)
+                    self.controller?.push(self.context.sharedContext.makeCollectibleItemInfoScreen(context: self.context, initialData: initialData))
                 } else {
                     openShare(nil)
                 }

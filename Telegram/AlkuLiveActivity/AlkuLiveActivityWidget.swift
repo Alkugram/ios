@@ -109,6 +109,7 @@ private struct TransferRow: View {
     }
 }
 
+#if !ALKUGRAM_APPSTORE
 @available(iOS 16.2, *)
 private struct ChatActivityRow: View {
     let activity: AlkuGramActivityChat
@@ -130,6 +131,7 @@ private struct ChatActivityRow: View {
         }
     }
 }
+#endif
 
 @available(iOS 16.2, *)
 private struct MessageRow: View {
@@ -157,6 +159,7 @@ private struct MessageRow: View {
     }
 }
 
+#if !ALKUGRAM_APPSTORE
 @available(iOS 16.2, *)
 private struct TogglePill: View {
     let title: String
@@ -190,6 +193,7 @@ private struct TogglesRow: View {
         }
     }
 }
+#endif
 
 @available(iOS 16.2, *)
 private struct StatusRow: View {
@@ -238,15 +242,19 @@ private struct BlocksView: View {
             if let downloads = self.state.downloads {
                 TransferRow(icon: "arrow.down.circle.fill", title: language.text("Загрузка", "Downloading", "正在下载", "جارٍ التنزيل"), transfer: downloads, cancel: nil, language: language)
             }
+            #if !ALKUGRAM_APPSTORE
             if let activity = self.state.chatActivity {
                 ChatActivityRow(activity: activity, language: language)
             }
+            #endif
             if self.state.connection != nil || (self.state.unreadCount ?? 0) > 0 {
                 StatusRow(state: self.state)
             }
+            #if !ALKUGRAM_APPSTORE
             if self.state.spyMode != nil {
                 TogglesRow(state: self.state)
             }
+            #endif
         }
     }
 }
@@ -260,11 +268,13 @@ private func compactIcon(_ state: AlkuGramActivityContentState) -> String {
         return "arrow.up.circle.fill"
     } else if state.downloads != nil {
         return "arrow.down.circle.fill"
-    } else if state.chatActivity != nil {
-        return "keyboard"
-    } else {
-        return "paperplane.fill"
     }
+    #if !ALKUGRAM_APPSTORE
+    if state.chatActivity != nil {
+        return "keyboard"
+    }
+    #endif
+    return "paperplane.fill"
 }
 
 @available(iOS 16.2, *)
@@ -272,6 +282,19 @@ private struct CompactTrailing: View {
     let state: AlkuGramActivityContentState
 
     var body: some View {
+        #if ALKUGRAM_APPSTORE
+        if let message = self.state.message, self.state.uploads == nil, self.state.downloads == nil {
+            Text("\(message.count)").monospacedDigit().foregroundColor(accent)
+        } else if let uploads = self.state.uploads {
+            Text("\(Int((uploads.progress * 100.0).rounded()))%").monospacedDigit().foregroundColor(accent)
+        } else if let downloads = self.state.downloads {
+            Text("\(Int((downloads.progress * 100.0).rounded()))%").monospacedDigit().foregroundColor(accent)
+        } else if let unread = self.state.unreadCount, unread > 0 {
+            Text("\(unread)").monospacedDigit().foregroundColor(accent)
+        } else {
+            Text("AG").font(.system(size: 13, weight: .heavy)).foregroundColor(accent)
+        }
+        #else
         if let message = self.state.message, self.state.uploads == nil, self.state.downloads == nil {
             Text("\(message.count)").monospacedDigit().foregroundColor(accent)
         } else if let uploads = self.state.uploads {
@@ -285,6 +308,7 @@ private struct CompactTrailing: View {
         } else {
             Text("AG").font(.system(size: 13, weight: .heavy)).foregroundColor(accent)
         }
+        #endif
     }
 }
 

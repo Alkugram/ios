@@ -141,7 +141,9 @@ func infoItems(
         let ItemAgentProvidersInfo = 9102
         let ItemCommunity = 10000
         let ItemUserId = 11000
+        #if !ALKUGRAM_APPSTORE
         let ItemPhoneOwner = 11001
+        #endif
         let ItemUsernameOrigin = 11002
         
         if let cachedUserData = data.cachedData as? CachedUserData, cachedUserData.flags.contains(.unofficialSecurityRisk) {
@@ -201,6 +203,7 @@ func infoItems(
         } else if let registration = AlkuGramRegistrationEstimate.monthString(userId: user.id.id._internalGetInt64Value()) {
             userIdDisplay += " · \(registration)"
         }
+        if AlkuGramSettingsStore.shared.current.showProfileIdRow {
         items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemUserId, label: "ID", text: userIdDisplay, textColor: .primary, action: { _, _ in
             UIPasteboard.general.string = userIdString
             if let controller = interaction.getController() {
@@ -209,6 +212,7 @@ func infoItems(
         }, requestLayout: { animated in
             interaction.requestLayout(animated)
         }))
+        }
         
         if let phone = user.phone {
             let formattedPhone = formatPhoneNumber(context: context, number: phone)
@@ -251,6 +255,7 @@ func infoItems(
             }, requestLayout: { animated in
                 interaction.requestLayout(animated)
             }))
+            #if !ALKUGRAM_APPSTORE
             if let ownership = data.alkuGramNumberOwnership, let address = ownership.address, AlkuGramSettingsStore.shared.current.showNumberOwnerWallet {
                 let shortAddress = address.count > 12 ? "\(address.prefix(6))…\(address.suffix(6))" : address
                 let ownerLabel: String
@@ -278,6 +283,7 @@ func infoItems(
                     interaction.requestLayout(animated)
                 }))
             }
+            #endif
         }
         if let mainUsername = user.addressName {
             var additionalUsernames: String?

@@ -117,6 +117,7 @@ public func chatListItemStrings(strings: PresentationStrings, nameDisplayOrder: 
                 messageText = message.text
                 richTextPreview = nil
                 messageEntities = message._asMessage().textEntitiesAttribute?.entities ?? []
+                #if !ALKUGRAM_APPSTORE
                 // AlkuGram hidden messages: the real text (or just that there is one) for a device it was sealed
                 // for, the cover without its invisible tail for any other.
                 if AlkuGramHidden.containsPayload(messageText) {
@@ -127,6 +128,7 @@ public func chatListItemStrings(strings: PresentationStrings, nameDisplayOrder: 
                         messageText = AlkuGramHidden.coverOnly(messageText)
                     }
                 }
+                #endif
                 for entity in messageEntities {
                     if case let .CustomEmoji(_, fileId) = entity.type {
                         if customEmojiRanges == nil {

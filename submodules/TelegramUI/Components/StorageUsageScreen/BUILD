@@ -1,3 +1,4 @@
+load("//build-system:alkugram_appstore.bzl", "ALKUGRAM_APPSTORE_COPTS", "alkugram_appstore_exclude")
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
 
 swift_library(
@@ -8,7 +9,7 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ],
+    ] + ALKUGRAM_APPSTORE_COPTS,
     deps = [
         "//submodules/AsyncDisplayKit:AsyncDisplayKit",
         "//submodules/TelegramUI/Components/MessageWidget/MessageWidgetStorage",

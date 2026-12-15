@@ -356,7 +356,7 @@ final class StoryItemContentComponent: Component {
                             useLargeThumbnail: false,
                             autoFetchFullSizeThumbnail: false,
                             tempFilePath: nil,
-                            captureProtected: component.item.isForwardingDisabled && !alkuGramIgnoreCopyProtection,
+                            captureProtected: component.item.isForwardingDisabled && !alkuGramStoryCopyProtectionIgnored,
                             hintDimensions: file.dimensions?.cgSize,
                             storeAfterDownload: nil,
                             displayImage: false,
@@ -777,7 +777,7 @@ final class StoryItemContentComponent: Component {
                 availableReactions: component.availableReactions,
                 entityFiles: component.entityFiles,
                 size: size,
-                isCaptureProtected: component.item.isForwardingDisabled && !alkuGramIgnoreCopyProtection,
+                isCaptureProtected: component.item.isForwardingDisabled && !alkuGramStoryCopyProtectionIgnored,
                 attemptSynchronous: synchronousLoad,
                 isActive: self.progressMode.mode == .play,
                 transition: transition
@@ -972,7 +972,7 @@ final class StoryItemContentComponent: Component {
                         storyId: component.item.id,
                         media: messageMedia,
                         size: availableSize,
-                        isCaptureProtected: component.item.isForwardingDisabled && !alkuGramIgnoreCopyProtection,
+                        isCaptureProtected: component.item.isForwardingDisabled && !alkuGramStoryCopyProtectionIgnored,
                         attemptSynchronous: synchronousLoad,
                         transition: transition
                     )
@@ -1151,7 +1151,7 @@ final class StoryItemContentComponent: Component {
                         storyId: component.item.id,
                         media: messageMedia,
                         size: availableSize,
-                        isCaptureProtected: component.item.isForwardingDisabled && !alkuGramIgnoreCopyProtection,
+                        isCaptureProtected: component.item.isForwardingDisabled && !alkuGramStoryCopyProtectionIgnored,
                         attemptSynchronous: synchronousLoad,
                         transition: transition
                     )
@@ -1487,3 +1487,12 @@ final class StoryItemContentComponent: Component {
         return view.update(component: self, availableSize: availableSize, state: state, environment: environment, transition: transition)
     }
 }
+
+/// AlkuGram: "Save in Protected Chats" lifts a story's capture and save protection. Not in App Store builds.
+#if ALKUGRAM_APPSTORE
+private let alkuGramStoryCopyProtectionIgnored = false
+#else
+private var alkuGramStoryCopyProtectionIgnored: Bool {
+    return alkuGramIgnoreCopyProtection
+}
+#endif

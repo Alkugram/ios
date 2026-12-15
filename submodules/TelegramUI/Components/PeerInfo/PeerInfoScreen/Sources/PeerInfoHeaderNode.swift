@@ -1897,6 +1897,9 @@ final class PeerInfoHeaderNode: ASDisplayNode {
             self.alkuGramWalletPill = nil
         }
 
+        #if ALKUGRAM_APPSTORE
+        let alkuGramPresenceBadgeSize: CGSize? = nil
+        #else
         var alkuGramPresenceBadgeSize: CGSize?
         if case let .user(user) = peer, user.botInfo == nil, AlkuGramPresence.shared.isAlkuGramUser(userId: user.id.id._internalGetInt64Value()) {
             let badge: UIView
@@ -1928,6 +1931,7 @@ final class PeerInfoHeaderNode: ASDisplayNode {
             badge.removeFromSuperview()
             self.alkuGramPresenceBadge = nil
         }
+        #endif
         
         var titleHorizontalOffset: CGFloat = 0.0
         var titleExpandedHorizontalOffset: CGFloat = 0.0

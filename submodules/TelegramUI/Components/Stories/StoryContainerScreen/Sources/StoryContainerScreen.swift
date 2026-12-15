@@ -451,10 +451,12 @@ private final class StoryContainerScreenComponent: Component {
         private let interactionGuide = ComponentView<Empty>()
         private var isDisplayingInteractionGuide: Bool = false
         
+        #if !ALKUGRAM_APPSTORE
         /// AlkuGram: the Spy Mode question was answered, so the story may start.
         func alkuAskingChanged() {
             self.state?.updated(transition: .immediate)
         }
+        #endif
         private var displayInteractionGuideDisposable: Disposable?
         
         private var previousSeekTime: Double?
@@ -1669,10 +1671,12 @@ private final class StoryContainerScreenComponent: Component {
             if self.isDisplayingInteractionGuide {
                 isProgressPaused = true
             }
+            #if !ALKUGRAM_APPSTORE
             // AlkuGram: nothing plays while the viewer asks whether to watch in Spy Mode.
             if let controller = environment.controller() as? StoryContainerScreen, controller.alkuIsAsking {
                 isProgressPaused = true
             }
+            #endif
             
             var contentDerivedBottomInset: CGFloat = environment.safeInsets.bottom
             
@@ -2360,6 +2364,7 @@ public class StoryContainerScreen: ViewControllerComponentContainer, KeyShortcut
     public var customBackAction: (() -> Void)?
     public var performReorderAction: (() -> Void)?
     
+    #if !ALKUGRAM_APPSTORE
     // AlkuGram: asks before someone else's stories are viewed whether to watch in Spy Mode, so the author does not see
     // the view. Views are held (AlkuGramStorySpy) from here until the answer.
     private let alkuContent: StoryContentContext
@@ -2371,6 +2376,7 @@ public class StoryContainerScreen: ViewControllerComponentContainer, KeyShortcut
         }
     }
     private var alkuAskDisposable: Disposable?
+    #endif
     
     public init(
         context: AccountContext,
@@ -2379,7 +2385,9 @@ public class StoryContainerScreen: ViewControllerComponentContainer, KeyShortcut
         transitionOut: @escaping (EnginePeer.Id, AnyHashable) -> TransitionOut?
     ) {
         self.context = context
+        #if !ALKUGRAM_APPSTORE
         self.alkuContent = content
+        #endif
         
         super.init(context: context, component: StoryContainerScreenComponent(
             context: context,
@@ -2397,11 +2405,13 @@ public class StoryContainerScreen: ViewControllerComponentContainer, KeyShortcut
         
         self.context.sharedContext.hasPreloadBlockingContent.set(.single(true))
         
+        #if !ALKUGRAM_APPSTORE
         let alkuSettings = AlkuGramSettingsStore.shared.current
         if !alkuSettings.spyMode && alkuSettings.askSpyStories {
             self.alkuIsAsking = true
             AlkuGramStorySpy.beginAsking()
         }
+        #endif
     }
     
     required public init(coder aDecoder: NSCoder) {
@@ -2411,13 +2421,16 @@ public class StoryContainerScreen: ViewControllerComponentContainer, KeyShortcut
     deinit {
         self.context.sharedContext.hasPreloadBlockingContent.set(.single(false))
         self.focusedItemPromise.set(.single(nil))
+        #if !ALKUGRAM_APPSTORE
         self.alkuAskDisposable?.dispose()
         if self.alkuIsAsking {
             // Closed before an answer: nothing was chosen, so nothing is reported.
             AlkuGramStorySpy.finishAsking(spy: true)
         }
+        #endif
     }
     
+    #if !ALKUGRAM_APPSTORE
     private func alkuAskSpyIfNeeded() {
         Logger.shared.log("AlkuGramStorySpy", "viewer appeared, asking=\(self.alkuIsAsking)")
         guard self.alkuIsAsking, self.alkuAskDisposable == nil else {
@@ -2479,6 +2492,8 @@ public class StoryContainerScreen: ViewControllerComponentContainer, KeyShortcut
         })
     }
     
+    #endif
+    
     override public func containerLayoutUpdated(_ layout: ContainerViewLayout, transition: ContainedViewLayoutTransition) {
         super.containerLayoutUpdated(layout, transition: transition)
     }
@@ -2488,7 +2503,9 @@ public class StoryContainerScreen: ViewControllerComponentContainer, KeyShortcut
         
         self.view.disablesInteractiveModalDismiss = true
         
+        #if !ALKUGRAM_APPSTORE
         self.alkuAskSpyIfNeeded()
+        #endif
         
         if !self.didAnimateIn {
             self.didAnimateIn = true

@@ -791,11 +791,14 @@ private final class NotificationServiceHandler {
 
         let appGroupName = "group.\(baseAppBundleId)"
         try! PasscodeEnvironment.shared.configure(PasscodeConfiguration(appGroupIdentifier: appGroupName, processRole: .appExtension))
-        let maybeAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName)
+        // AlkuGram: a re-signed build keeps its data in another granted group once the app has moved it there.
+        let maybeAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName) ?? AlkuGramAppGroup.fallbackGroupUrl(baseBundleId: baseAppBundleId, requireData: true)
 
         guard let appGroupUrl = maybeAppGroupUrl else {
             return nil
         }
+
+        AlkuGramAppGroup.noteExtensionRun("received, account data opened", groupUrl: appGroupUrl)
 
         let rootPath = rootPathForBasePath(appGroupUrl.path)
 
@@ -871,6 +874,10 @@ private final class NotificationServiceHandler {
         // AlkuGram: a push forwarded by AlkuGram's relay carries Telegram's Web Push body in "wp" instead of the
         // "p" Telegram encrypts for its own apps. It is decrypted with the subscription keys and converted to the
         // dictionary the rest of this handler reads from a decrypted "p". The relay echoes the account record id.
+        #if ALKUGRAM_APPSTORE
+        let webPushPayload: [String: Any]? = nil
+        let webPushAccountRecordId: Int64? = nil
+        #else
         var webPushPayload: [String: Any]?
         let webPushAccountRecordId = AlkuGramWebPush.accountRecordId(payload)
         if payload["wp"] != nil {
@@ -884,6 +891,7 @@ private final class NotificationServiceHandler {
                 updateCurrentContent(NotificationContent(isLockedMessage: nil))
             }
         }
+        #endif
 
         let payloadData: Data
         if webPushPayload != nil {
@@ -2774,6 +2782,7 @@ final class NotificationService: UNNotificationServiceExtension {
                         
                         strongSelf.contentHandler = nil
                         
+                        alkuGramNoteExtensionRun(content.with({ $0 }) != nil ? "shown" : "shown as received (account not read)")
                         if let content = content.with({ $0 }) {
                             let generated = content.generate()
                             // AlkuGram: Telegram can push one message twice (two sessions or two tokens of this
@@ -2805,6 +2814,7 @@ final class NotificationService: UNNotificationServiceExtension {
                         return
                     }
                     Logger.shared.log("NotificationService \(episode)", "Couldn't handle payload, completing at once")
+                    alkuGramNoteExtensionRun("couldn't handle the payload")
                     strongSelf.contentHandler = nil
                     strongSelf.impl = nil
                     if isRelayedWebPush {
@@ -2829,6 +2839,7 @@ final class NotificationService: UNNotificationServiceExtension {
             self.contentHandler = nil
             
             Logger.shared.log("NotificationService \(self.episode ?? "???")", "Completing due to serviceExtensionTimeWillExpire")
+            alkuGramNoteExtensionRun("timed out")
             
             if let content = self.content.with({ $0 }) {
                 contentHandler(content.generate())
@@ -2836,6 +2847,17 @@ final class NotificationService: UNNotificationServiceExtension {
                 contentHandler(initialContent)
             }
         }
+    }
+}
+
+/// AlkuGram: records the last push's outcome in the data group for the app's diagnostics
+/// (`AlkuGramAppGroup.describe`). Does nothing when the extension can't reach the group.
+private func alkuGramNoteExtensionRun(_ stage: String) {
+    guard let bundleId = Bundle.main.bundleIdentifier, let range = bundleId.range(of: ".", options: .backwards) else {
+        return
+    }
+    if let groupUrl = AlkuGramAppGroup.dataGroupUrl(baseBundleId: String(bundleId[..<range.lowerBound])) {
+        AlkuGramAppGroup.noteExtensionRun(stage, groupUrl: groupUrl)
     }
 }
 

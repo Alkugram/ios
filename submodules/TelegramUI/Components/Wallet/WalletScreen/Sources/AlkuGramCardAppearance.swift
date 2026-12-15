@@ -17,6 +17,26 @@ struct AlkuGramCardAppearance: Codable, Equatable {
     }
 }
 
+#if ALKUGRAM_APPSTORE
+/// AlkuGram: the App Store build keeps the card appearance on this device only: nothing is published to or fetched
+/// from AlkuGram's server, so other users' cards always show as standard.
+public final class AlkuGramCardAppearanceSync {
+    public static let shared = AlkuGramCardAppearanceSync()
+
+    private init() {
+    }
+
+    public func update(accountUserIds: [Int64], enabled: Bool) {
+    }
+
+    func ownAppearanceChanged() {
+    }
+
+    func appearance(userId: Int64) -> Signal<AlkuGramCardAppearance?, NoError> {
+        return .single(nil)
+    }
+}
+#else
 /// Publishes the accounts' own card appearance to AlkuGram's server (next to the user registry) and fetches other
 /// users'. Records stay keyed by `AlkuGramPresence.hash` (the old SHA-256 key), not the Argon2id badge hash; the first write sets a per-account
 /// secret, so nobody else can replace a user's card.
@@ -172,3 +192,4 @@ public final class AlkuGramCardAppearanceSync {
         }
     }
 }
+#endif

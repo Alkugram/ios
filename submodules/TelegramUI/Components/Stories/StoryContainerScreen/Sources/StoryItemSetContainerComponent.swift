@@ -3405,7 +3405,7 @@ public final class StoryItemSetContainerComponent: Component {
                             }
                         },
                         timeoutAction: nil,
-                        forwardAction: (!isLiveStream && component.slice.item.storyItem.isPublic) ? { [weak self] in
+                        forwardAction: (!isLiveStream && component.slice.item.storyItem.isPublic && (alkuGramStoryForwardIgnoresRestriction || !component.slice.item.storyItem.isForwardingDisabled)) ? { [weak self] in
                             guard let self else {
                                 return
                             }
@@ -7554,6 +7554,27 @@ public final class StoryItemSetContainerComponent: Component {
                             self.beginPictureInPicture()
                         })))
                     } else {
+                        #if ALKUGRAM_APPSTORE
+                        // As in Telegram: saving needs Premium and is not offered when the author disabled forwarding.
+                        if !component.slice.item.storyItem.isForwardingDisabled {
+                            let saveText: String = component.strings.Story_Context_SaveToGallery
+                            items.append(.action(ContextMenuActionItem(text: saveText, icon: { theme in
+                                return generateTintedImage(image: UIImage(bundleImageName: accountUser.isPremium ? "Chat/Context Menu/Download" : "Chat/Context Menu/DownloadLocked"), color: theme.contextMenu.primaryColor)
+                            }, action: { [weak self] _, a in
+                                a(.default)
+                                
+                                guard let self else {
+                                    return
+                                }
+                                
+                                if accountUser.isPremium {
+                                    self.requestSave()
+                                } else {
+                                    self.presentSaveUpgradeScreen()
+                                }
+                            })))
+                        }
+                        #else
                         // AlkuGram: any story can be saved, without Premium and even when the author disabled
                         // forwarding (it can be screenshotted anyway).
                         let saveText: String = component.strings.Story_Context_SaveToGallery
@@ -7567,6 +7588,7 @@ public final class StoryItemSetContainerComponent: Component {
                             }
                             self.requestSave()
                         })))
+                        #endif
                     }
                     
                     if case .user = component.slice.effectivePeer, !isLiveStream {
@@ -8079,3 +8101,11 @@ private func optionsRateImage(rate: String, isLarge: Bool, color: UIColor = .whi
         UIGraphicsPopContext()
     })
 }
+
+/// AlkuGram: a public story whose author disabled forwarding still offers Forward (its link, see
+/// `StoryItemSetContainerViewSendMessage`); App Store builds keep Telegram's rule.
+#if ALKUGRAM_APPSTORE
+private let alkuGramStoryForwardIgnoresRestriction = false
+#else
+private let alkuGramStoryForwardIgnoresRestriction = true
+#endif

@@ -409,6 +409,10 @@ private func alkuGramAppendForwardAttribution(messageText: inout String, attribu
 
 /// True when Telegram's server will reject messages.forwardMessages for this message.
 private func alkuGramSourceForbidsServerForward(transaction: Transaction, message: Message) -> Bool {
+    #if ALKUGRAM_APPSTORE
+    // Copy protection applies as in Telegram: a protected message is never resent as the user's own.
+    return false
+    #else
     if !alkuGramIgnoreCopyProtection {
         return false
     }
@@ -430,6 +434,7 @@ private func alkuGramSourceForbidsServerForward(transaction: Transaction, messag
         return true
     }
     return false
+    #endif
 }
 
 private func filterMessageAttributesForOutgoingMessage(_ attributes: [MessageAttribute]) -> [MessageAttribute] {
@@ -845,9 +850,18 @@ private func alkuGramForwardAsCopy(sourceMessage: Message, forwardAttributes: [M
     let hidesNames = forwardAttributes.contains(where: { ($0 as? ForwardOptionsMessageAttribute)?.hideNames == true })
     let reply = forwardAttributes.first(where: { $0 is ReplyMessageAttribute }) as? ReplyMessageAttribute
     let isOneTime = forwardAttributes.contains(where: { ($0 as? AutoremoveTimeoutMessageAttribute)?.timeout == viewOnceTimeout })
+    #if ALKUGRAM_APPSTORE
+    // Kept deleted messages and kept one-time media do not exist in this build; only a forward without names that
+    // answers a message goes as a copy.
+    let _ = (isDeleted, isOneTime)
+    guard hidesNames && reply != nil else {
+        return nil
+    }
+    #else
     guard isDeleted || isOneTime || (hidesNames && reply != nil) else {
         return nil
     }
+    #endif
     var copiedMedia: Media?
     for media in sourceMessage.media {
         if media is TelegramMediaWebpage {

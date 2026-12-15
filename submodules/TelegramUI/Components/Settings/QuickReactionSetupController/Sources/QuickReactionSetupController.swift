@@ -14,9 +14,11 @@ import WebPBinding
 import EmojiStatusSelectionComponent
 import EntityKeyboard
 
+#if !ALKUGRAM_APPSTORE
 private func alkuGramTripleReactionTitle(_ index: Int) -> String {
     return alkuL("Реакция \(index + 1)", "Reaction \(index + 1)", "反应 \(index + 1)", "تفاعل \(index + 1)")
 }
+#endif
 
 private final class QuickReactionSetupControllerArguments {
     let context: AccountContext
@@ -40,7 +42,9 @@ private final class QuickReactionSetupControllerArguments {
 private enum QuickReactionSetupControllerSection: Int32 {
     case demo
     case items
+#if !ALKUGRAM_APPSTORE
     case triple
+#endif
 }
 
 public enum QuickReactionSetupEntryTag: ItemListItemTag, Equatable {
@@ -62,10 +66,12 @@ private enum QuickReactionSetupControllerEntry: ItemListNodeEntry {
         case demoDescription
         case quickReaction
         case quickReactionDescription
+#if !ALKUGRAM_APPSTORE
         case tripleHeader
         case tripleToggle
         case tripleReaction(Int)
         case tripleDescription
+#endif
     }
     
     case demoHeader(String)
@@ -73,10 +79,12 @@ private enum QuickReactionSetupControllerEntry: ItemListNodeEntry {
     case demoDescription(String)
     case quickReaction(String, MessageReaction.Reaction, AvailableReactions)
     case quickReactionDescription(String)
+#if !ALKUGRAM_APPSTORE
     case tripleHeader
     case tripleToggle(Bool)
     case tripleReaction(Int, MessageReaction.Reaction, AvailableReactions)
     case tripleDescription
+#endif
     
     var section: ItemListSectionId {
         switch self {
@@ -84,8 +92,10 @@ private enum QuickReactionSetupControllerEntry: ItemListNodeEntry {
             return QuickReactionSetupControllerSection.demo.rawValue
         case .quickReaction, .quickReactionDescription:
             return QuickReactionSetupControllerSection.items.rawValue
+#if !ALKUGRAM_APPSTORE
         case .tripleHeader, .tripleToggle, .tripleReaction, .tripleDescription:
             return QuickReactionSetupControllerSection.triple.rawValue
+#endif
         }
     }
     
@@ -101,6 +111,7 @@ private enum QuickReactionSetupControllerEntry: ItemListNodeEntry {
             return .quickReaction
         case .quickReactionDescription:
             return .quickReactionDescription
+#if !ALKUGRAM_APPSTORE
         case .tripleHeader:
             return .tripleHeader
         case .tripleToggle:
@@ -109,6 +120,7 @@ private enum QuickReactionSetupControllerEntry: ItemListNodeEntry {
             return .tripleReaction(index)
         case .tripleDescription:
             return .tripleDescription
+#endif
         }
     }
     
@@ -124,6 +136,7 @@ private enum QuickReactionSetupControllerEntry: ItemListNodeEntry {
             return 3
         case .quickReactionDescription:
             return 4
+#if !ALKUGRAM_APPSTORE
         case .tripleHeader:
             return 5
         case .tripleToggle:
@@ -132,6 +145,7 @@ private enum QuickReactionSetupControllerEntry: ItemListNodeEntry {
             return 7 + index
         case .tripleDescription:
             return 20
+#endif
         }
     }
     
@@ -161,6 +175,7 @@ private enum QuickReactionSetupControllerEntry: ItemListNodeEntry {
             } else {
                 return false
             }
+#if !ALKUGRAM_APPSTORE
         case .tripleHeader, .tripleDescription:
             return lhs.stableId == rhs.stableId
         case let .tripleToggle(value):
@@ -175,6 +190,7 @@ private enum QuickReactionSetupControllerEntry: ItemListNodeEntry {
             } else {
                 return false
             }
+#endif
         case let .quickReactionDescription(text):
             if case .quickReactionDescription(text) = rhs {
                 return true
@@ -220,6 +236,7 @@ private enum QuickReactionSetupControllerEntry: ItemListNodeEntry {
             })
         case let .quickReactionDescription(text):
             return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
+#if !ALKUGRAM_APPSTORE
         case .tripleHeader:
             return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("ТРОЙНОЕ НАЖАТИЕ", "TRIPLE TAP", "三击", "النقر ثلاث مرات"), sectionId: self.section)
         case let .tripleToggle(value):
@@ -236,6 +253,7 @@ private enum QuickReactionSetupControllerEntry: ItemListNodeEntry {
             })
         case .tripleDescription:
             return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Быстро нажмите на сообщение три раза, чтобы поставить все три реакции сразу. Несколько реакций на одно сообщение доступны с Telegram Premium.", "Quickly tap a message three times to add all three reactions at once. Several reactions on one message require Telegram Premium.", "快速点按消息三次可一次添加全部三种反应。一条消息多个反应需要 Telegram Premium。", "انقر الرسالة ثلاث مرات بسرعة لإضافة الثلاث تفاعلات دفعة واحدة. عدة تفاعلات على رسالة واحدة تتطلب Telegram Premium.")), sectionId: self.section)
+#endif
         }
     }
 }
@@ -273,6 +291,7 @@ private func quickReactionSetupControllerEntries(
         
         entries.append(.quickReactionDescription(presentationData.strings.Settings_QuickReactionSetup_ChooseQuickReactionInfo))
         
+#if !ALKUGRAM_APPSTORE
         entries.append(.tripleHeader)
         entries.append(.tripleToggle(alkuGramSettings.tripleTapEnabled))
         if alkuGramSettings.tripleTapEnabled {
@@ -282,6 +301,7 @@ private func quickReactionSetupControllerEntries(
             }
         }
         entries.append(.tripleDescription)
+#endif
     }
     
     return entries
@@ -302,7 +322,14 @@ public func quickReactionSetupController(
     let _ = dismissImpl
     
     var openQuickReactionImpl: (() -> Void)?
+    #if ALKUGRAM_APPSTORE
+    let openTripleReaction: (Int) -> Void = { _ in }
+    #else
     var openTripleReactionImpl: ((Int) -> Void)?
+    let openTripleReaction: (Int) -> Void = { index in
+        openTripleReactionImpl?(index)
+    }
+    #endif
     
     let actionsDisposable = DisposableSet()
     
@@ -318,9 +345,7 @@ public func quickReactionSetupController(
                 return state
             }
         },
-        openTripleReaction: { index in
-            openTripleReactionImpl?(index)
-        }
+        openTripleReaction: openTripleReaction
     )
     
     let settings = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Configuration.ApplicationSpecificPreference(key: PreferencesKeys.reactionSettings))
@@ -458,6 +483,7 @@ public func quickReactionSetupController(
         })
     }
     
+#if !ALKUGRAM_APPSTORE
     openTripleReactionImpl = { [weak controller] index in
         guard let controller else {
             return
@@ -505,6 +531,7 @@ public func quickReactionSetupController(
             }
         ), in: .window(.root))
     }
+#endif
     
     dismissImpl = { [weak controller] in
         guard let controller = controller else {

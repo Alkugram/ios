@@ -576,7 +576,15 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         // AlkuGram: personal-team signing can't grant the App Group entitlement, so the group container is
         // unavailable; fall back to the app's own Library directory (no extensions share it then).
         let realAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName)
-        let maybeAppGroupUrl = realAppGroupUrl ?? FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first
+        let libraryUrl = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first
+        // A re-signed build may have other App Groups than group.<bundle id>: the data moves into one of them once, so
+        // the notification extension can read the account and decrypt pushes (`AlkuGramAppGroup`). The group's root
+        // may be shared with the signer's other apps, so `performAppGroupUpgrades` (which deletes its folders) skips it.
+        var alkuGramFallbackGroupUrl: URL?
+        if realAppGroupUrl == nil, let libraryUrl, let groupUrl = AlkuGramAppGroup.fallbackGroupUrl(baseBundleId: baseAppBundleId, requireData: false), AlkuGramAppGroup.moveDataIfNeeded(from: libraryUrl, to: groupUrl) {
+            alkuGramFallbackGroupUrl = groupUrl
+        }
+        let maybeAppGroupUrl = realAppGroupUrl ?? alkuGramFallbackGroupUrl ?? libraryUrl
         
         let buildConfig = BuildConfig(baseAppBundleId: baseAppBundleId)
         self.buildConfig = buildConfig
@@ -1373,9 +1381,12 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                 return alkuGramAdminController(context: context)
             }
             #endif
+            #if !ALKUGRAM_APPSTORE
             AlkuGramRegistrationCollector.shared.setup()
+            #endif
             AlkuGramStatsPinger.shared.setup(accountCount: sharedContext.activeAccountContexts |> map { $0.1.count }, inForeground: applicationBindings.applicationInForeground)
             AlkuGramCrashReporter.shared.uploadPendingReport()
+            #if !ALKUGRAM_APPSTORE
             // Ghost mode: never online, and no "typing…" that would give the account away either.
             // "Offline When Minimized": in the background the account is kept offline the same way, unless "Always
             // Online" is on. Typing stays allowed (alkuGramSuppressInputActivity below reads ghost mode only).
@@ -1400,6 +1411,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             let _ = (applicationBindings.applicationInForeground |> distinctUntilChanged |> filter { !$0 }).start(next: { _ in
                 AlkuGramChatRules.shared.lockAll()
             })
+            #endif
             #if !ALKUGRAM_APPSTORE
             AlkuGramUpdateChecker.shared.setup(primaryContext: sharedContext.activeAccountContexts |> map { value -> AccountContext? in return value.0 }, inForeground: applicationBindings.applicationInForeground)
             #endif
@@ -2004,9 +2016,12 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         if let window = self.window {
             // AlkuGram: the Dynamic Island decoration overlay lives in the same scene.
             AlkuGramIslandOverlay.shared.attach(scene: scene, mainWindow: window)
+            #if !ALKUGRAM_APPSTORE
+            // Plugins' interface effects (no plugins in the App Store build).
             if let mainWindow = self.mainWindow {
                 AlkuGramSnowOverlay.shared.attach(scene: scene, hostWindow: window, mainWindow: mainWindow)
             }
+            #endif
         }
 
         for context in connectionOptions.urlContexts {

@@ -166,7 +166,9 @@ func applyMediaResourceChanges(from: RichTextMessageAttribute, to: RichTextMessa
 
 func applyUpdateMessage(postbox: Postbox, stateManager: AccountStateManager, message: Message, cacheReferenceKey: CachedSentMediaReferenceKey?, result: Api.Updates, accountPeerId: PeerId, pendingMessageEvent: @escaping (PeerPendingMessageDelivered) -> Void) -> Signal<Void, NoError> {
     // AlkuGram ghost mode: the server has just shown the account online for this send.
+    #if !ALKUGRAM_APPSTORE
     alkuGramOnlineRevealingActionPipe.putNext(Void())
+    #endif
     return postbox.transaction { transaction -> Void in
         let messageId: Int32?
         var apiMessage: Api.Message?
@@ -525,7 +527,9 @@ func applyUpdateMessage(postbox: Postbox, stateManager: AccountStateManager, mes
 }
 
 func applyUpdateGroupMessages(postbox: Postbox, stateManager: AccountStateManager, messages: [Message], result: Api.Updates, pendingMessageEvents: @escaping ([PeerPendingMessageDelivered]) -> Void) -> Signal<Void, NoError> {
+    #if !ALKUGRAM_APPSTORE
     alkuGramOnlineRevealingActionPipe.putNext(Void())
+    #endif
     guard !messages.isEmpty else {
         return .single(Void())
     }

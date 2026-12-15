@@ -25,8 +25,10 @@ final class AlkuGramLiveActivityController {
         var settings: AlkuGramSettings = AlkuGramSettingsStore.shared.current
         var uploads: [EngineMessage.Id: (progress: Float, size: Int64)] = [:]
         var downloads: [(progress: Float, size: Int64)] = []
+        #if !ALKUGRAM_APPSTORE
         var activities: [AlkuGramFakeActivityManager.Entry] = []
         var activityTitle: String = ""
+        #endif
         var connection: ConnectionStatus?
         var unreadCount: Int = 0
         var message: AlkuGramActivityMessage?
@@ -89,11 +91,13 @@ final class AlkuGramLiveActivityController {
             self?.inputs.settings = settings
             self?.scheduleUpdate()
         }))
+        #if !ALKUGRAM_APPSTORE
         self.disposables.add((AlkuGramFakeActivityManager.shared.entries.get() |> deliverOnMainQueue).start(next: { [weak self] entries in
             self?.inputs.activities = entries
             self?.updateActivityTitle()
             self?.scheduleUpdate()
         }))
+        #endif
         self.disposables.add((primaryContext |> deliverOnMainQueue).start(next: { [weak self] context in
             self?.attach(context: context)
         }))
@@ -239,10 +243,13 @@ final class AlkuGramLiveActivityController {
                 alkuGramPostLocalNotification(accountId: accountId, message: message, title: title, text: text, senderName: senderName, senderId: avatarPeer?.id.toInt64() ?? 0, chatTitle: chatTitle, isGroup: isGroup, avatarData: avatarData)
             })
         }))
+        #if !ALKUGRAM_APPSTORE
         self.updateActivityTitle()
+        #endif
         self.scheduleUpdate()
     }
 
+    #if !ALKUGRAM_APPSTORE
     private func updateActivityTitle() {
         guard let context = self.inputs.context, let first = self.inputs.activities.first else {
             self.inputs.activityTitle = ""
@@ -257,6 +264,7 @@ final class AlkuGramLiveActivityController {
             self.scheduleUpdate()
         })
     }
+    #endif
 
     private func scheduleUpdate() {
         if self.updateTimer != nil {
@@ -312,11 +320,15 @@ final class AlkuGramLiveActivityController {
 
         let uploads = self.transfer(Array(self.inputs.uploads.values), sample: &self.uploadSample, speed: &self.uploadSpeed)
         let downloads = self.transfer(self.inputs.downloads, sample: &self.downloadSample, speed: &self.downloadSpeed)
+        #if ALKUGRAM_APPSTORE
+        let hasWork = uploads != nil || downloads != nil
+        #else
         var chatActivity: AlkuGramActivityChat?
         if let first = self.inputs.activities.first {
             chatActivity = AlkuGramActivityChat(text: first.activity.title + "…", chatTitle: self.inputs.activityTitle, since: first.since, additionalCount: self.inputs.activities.count - 1)
         }
         let hasWork = uploads != nil || downloads != nil || chatActivity != nil
+        #endif
 
         var connection: String?
         if settings.liveActivityConnection, let status = self.inputs.connection {
@@ -332,6 +344,19 @@ final class AlkuGramLiveActivityController {
             }
         }
 
+        #if ALKUGRAM_APPSTORE
+        let state = AlkuGramActivityContentState(
+            uploads: settings.liveActivityUploads ? uploads : nil,
+            downloads: settings.liveActivityDownloads ? downloads : nil,
+            connection: connection,
+            backgroundSince: self.backgroundSince,
+            unreadCount: settings.liveActivityUnread ? self.inputs.unreadCount : nil,
+            isEnglish: alkuGramIsEnglish,
+            isConnected: connection == alkuL("В сети", "Online", "在线", "متصل"),
+            message: settings.liveActivityMessages ? self.inputs.message : nil,
+            uiLanguage: alkuGramLanguage.rawValue
+        )
+        #else
         let state = AlkuGramActivityContentState(
             uploads: settings.liveActivityUploads ? uploads : nil,
             downloads: settings.liveActivityDownloads ? downloads : nil,
@@ -347,6 +372,7 @@ final class AlkuGramLiveActivityController {
             message: settings.liveActivityMessages ? self.inputs.message : nil,
             uiLanguage: alkuGramLanguage.rawValue
         )
+        #endif
 
         let shouldExist = self.inputs.context != nil && settings.backgroundActivityEnabled && settings.liveActivityEnabled && ActivityAuthorizationInfo().areActivitiesEnabled && (settings.liveActivityAlways || settings.liveActivityMessages || hasWork)
 
@@ -413,6 +439,7 @@ final class AlkuGramLiveActivityController {
                 if let context = self.inputs.context, !self.inputs.uploads.isEmpty {
                     let _ = context.engine.messages.deleteMessagesInteractively(messageIds: Array(self.inputs.uploads.keys), type: .forLocalPeer).startStandalone()
                 }
+            #if !ALKUGRAM_APPSTORE
             case .stopActivity:
                 AlkuGramFakeActivityManager.shared.stopAll()
             case .toggleSpy:
@@ -433,6 +460,7 @@ final class AlkuGramLiveActivityController {
                     settings.alwaysOnline = !settings.alwaysOnline
                     return settings
                 }
+            #endif
             case .openMessage:
                 let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
                 func value(_ name: String) -> String? {

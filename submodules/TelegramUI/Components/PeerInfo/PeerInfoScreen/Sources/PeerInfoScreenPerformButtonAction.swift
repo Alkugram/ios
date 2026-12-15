@@ -1289,9 +1289,12 @@ extension PeerInfoScreenNode {
                     }
                 }
                 
-                // AlkuGram: per-chat privacy rules (lock, hide, don't read, don't show typing).
+                // AlkuGram: per-chat privacy rules (lock, hide, don't read, don't show typing) and chat export; the
+                // App Store build has only the export.
                 do {
+                    #if !ALKUGRAM_APPSTORE
                     let rulesPeerId = strongSelf.chatLocation.peerId ?? strongSelf.peerId
+                    #endif
                     if !items.isEmpty {
                         items.append(.separator)
                     }
@@ -1305,6 +1308,7 @@ extension PeerInfoScreenNode {
                             c?.popItems()
                         })))
                         subItems.append(.separator)
+                        #if !ALKUGRAM_APPSTORE
                         let rules: [(AlkuGramChatRule, String)] = [
                             (.locked, alkuL("Вход по Face ID", "Lock with Face ID", "使用 Face ID 锁定", "القفل باستخدام Face ID")),
                             (.hidden, alkuL("Скрыть из списка чатов", "Hide from Chat List", "从聊天列表中隐藏", "إخفاء من قائمة الدردشات")),
@@ -1349,6 +1353,7 @@ extension PeerInfoScreenNode {
                             })))
                         }
                         subItems.append(.separator)
+                        #endif
                         subItems.append(.action(ContextMenuActionItem(text: alkuL("Экспорт чата", "Export Chat", "导出聊天", "تصدير المحادثة"), textLayout: .secondLineWithValue(alkuL("HTML-страница с фоном", "HTML page with a background", "带背景的 HTML 页面", "صفحة HTML بخلفية")), icon: { theme in
                             generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Share"), color: theme.contextMenu.primaryColor)
                         }, action: { [weak self] _, f in

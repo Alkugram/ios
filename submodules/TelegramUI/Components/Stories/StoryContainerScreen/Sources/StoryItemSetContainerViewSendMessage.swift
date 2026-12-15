@@ -1318,6 +1318,7 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
                     self.alkuGramShareStory(view: view, asMedia: false)
                 }))
             }
+            #if !ALKUGRAM_APPSTORE
             if alkuGramIgnoreCopyProtection, let mediaTitle = alkuGramStoryCopyTitle(focusedItem.storyItem.media) {
                 alkuGramItems.append(ActionSheetButtonItem(title: mediaTitle, color: .accent, action: { [weak self, weak view, weak actionSheet] in
                     actionSheet?.dismissAnimated()
@@ -1327,6 +1328,7 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
                     self.alkuGramShareStory(view: view, asMedia: true)
                 }))
             }
+            #endif
             alkuGramItems.append(ActionSheetButtonItem(title: presentationData.strings.Story_Context_CopyLink, color: .accent, action: { [weak self, weak view, weak actionSheet] in
                 actionSheet?.dismissAnimated()
 
@@ -1687,12 +1689,16 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
 
         let linkSignal: Signal<String?, NoError> = storyItem.isPublic ? context.engine.messages.exportStoryLink(peerId: peer.id, id: storyItem.id) : .single(nil)
 
+        #if ALKUGRAM_APPSTORE
+        let mediaSignal: Signal<EngineRawMedia?, NoError> = .single(nil)
+        #else
         let mediaSignal: Signal<EngineRawMedia?, NoError>
         if asMedia, let peerReference = PeerReference(peer) {
             mediaSignal = alkuGramLocalStoryCopy(context: context, peerReference: peerReference, storyId: storyItem.id, media: storyItem.media._asMedia())
         } else {
             mediaSignal = .single(nil)
         }
+        #endif
 
         let progress = OverlayStatusController(theme: presentationData.theme, type: .loading(cancelled: nil))
         if asMedia {
@@ -4745,6 +4751,7 @@ public class StoryProgressPauseContext {
 }
 
 
+#if !ALKUGRAM_APPSTORE
 /// AlkuGram: the menu title for sending a story's media as a copy, or nil when the story has no photo or video.
 private func alkuGramStoryCopyTitle(_ media: EngineMedia) -> String? {
     switch media._asMedia() {
@@ -4828,3 +4835,4 @@ private func alkuGramLocalStoryCopy(context: AccountContext, peerReference: Peer
         return nil
     }
 }
+#endif

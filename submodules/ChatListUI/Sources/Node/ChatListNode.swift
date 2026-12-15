@@ -2475,7 +2475,7 @@ public final class ChatListNode: ListViewImpl {
         } else {
             sideListParentPeer = .single(nil)
         }
-        let accountIsPremium = combineLatest(
+        let accountPeerState = combineLatest(
             context.engine.data.subscribe(
                 TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)
             ),
@@ -2485,6 +2485,10 @@ public final class ChatListNode: ListViewImpl {
             return ChatListNodeAccountPeerState(isPremium: accountPeer?.isPremium ?? false, parentPeer: parentPeer)
         }
         |> distinctUntilChanged
+        #if ALKUGRAM_APPSTORE
+        let accountIsPremium = accountPeerState
+        #else
+        let accountIsPremium = accountPeerState
         // AlkuGram: rebuild the list when a chat is hidden or shown again.
         |> mapToSignal { accountState -> Signal<ChatListNodeAccountPeerState, NoError> in
             return AlkuGramChatRules.shared.rules
@@ -2502,6 +2506,7 @@ public final class ChatListNode: ListViewImpl {
             |> distinctUntilChanged
             |> map { _ in accountState }
         }
+        #endif
         
         let chatListNodeViewTransition = combineLatest(queue: viewProcessingQueue,
             hideArchivedFolderByDefault,

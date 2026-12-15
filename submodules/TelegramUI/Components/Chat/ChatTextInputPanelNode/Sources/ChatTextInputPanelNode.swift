@@ -2672,17 +2672,21 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
             
             if let customPlaceholder = self.customPlaceholder {
                 updatedPlaceholder = customPlaceholder
-            } else if let context = self.context, let peerId = interfaceState.chatLocation.peerId, interfaceState.interfaceState.editMessage == nil {
-                // AlkuGram: a chat in hidden mode says so where the text goes.
-                let hiddenMode = AlkuGramHidden.shared.isHiddenMode(accountPeerId: context.account.peerId, peerId: peerId)
-                if hiddenMode {
-                    updatedPlaceholder = alkuL("🤫 Скрытое сообщение", "🤫 Hidden message", "🤫 隐藏消息", "🤫 رسالة مخفية")
-                } else if self.alkuGramShowsHiddenPlaceholder {
-                    updatedPlaceholder = updatedPlaceholder ?? self.alkuGramPlainPlaceholder
+            } else {
+                #if !ALKUGRAM_APPSTORE
+                if let context = self.context, let peerId = interfaceState.chatLocation.peerId, interfaceState.interfaceState.editMessage == nil {
+                    // AlkuGram: a chat in hidden mode says so where the text goes.
+                    let hiddenMode = AlkuGramHidden.shared.isHiddenMode(accountPeerId: context.account.peerId, peerId: peerId)
+                    if hiddenMode {
+                        updatedPlaceholder = alkuL("🤫 Скрытое сообщение", "🤫 Hidden message", "🤫 隐藏消息", "🤫 رسالة مخفية")
+                    } else if self.alkuGramShowsHiddenPlaceholder {
+                        updatedPlaceholder = updatedPlaceholder ?? self.alkuGramPlainPlaceholder
+                    }
+                    if hiddenMode != self.alkuGramShowsHiddenPlaceholder {
+                        self.alkuGramShowsHiddenPlaceholder = hiddenMode
+                    }
                 }
-                if hiddenMode != self.alkuGramShowsHiddenPlaceholder {
-                    self.alkuGramShowsHiddenPlaceholder = hiddenMode
-                }
+                #endif
             }
             
             var sendButtonHasApplyIcon = interfaceState.interfaceState.editMessage != nil

@@ -240,6 +240,22 @@ final class OverlayAudioPlayerControllerImpl: ViewController, OverlayAudioPlayer
             }
         )
         
+        // AlkuGram: the player's "go to message" button closes the player and opens the chat at the track's message.
+        self.controllerNode.alkuGramRequestGoToMessage = { [weak self] messageId in
+            guard let self, let navigationController = self.parentNavigationController else {
+                return
+            }
+            let context = self.context
+            let _ = (context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: messageId.peerId))
+            |> deliverOnMainQueue).start(next: { [weak self] peer in
+                guard let peer else {
+                    return
+                }
+                self?.dismiss()
+                context.sharedContext.navigateToChatController(NavigateToChatControllerParams(navigationController: navigationController, context: context, chatLocation: .peer(peer), subject: .message(id: .id(messageId), highlight: ChatControllerSubject.MessageHighlight(quote: nil), timecode: nil, setupReply: false), keepStack: .always, useExisting: true))
+            })
+        }
+        
         self.ready.set(self.controllerNode.ready.get())
         
         self.displayNodeDidLoad()

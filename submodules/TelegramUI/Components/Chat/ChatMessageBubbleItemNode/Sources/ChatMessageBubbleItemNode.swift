@@ -608,6 +608,11 @@ private func mapVisibility(_ visibility: ListViewItemNodeVisibility, boundsSize:
     }
 }
 
+#if ALKUGRAM_APPSTORE
+private func alkuGramPerformQuickReaction(item: ChatMessageItem, message: Message) {
+    item.controllerInteraction.updateMessageReaction(message, .default, false, nil)
+}
+#else
 /// AlkuGram: last double tap on a message, for detecting a following third tap.
 private var alkuGramLastDoubleTap: (messageId: EngineMessage.Id, time: Double)?
 /// AlkuGram: the quick reaction of a double tap, held back briefly so a third tap can replace it.
@@ -628,6 +633,7 @@ private func alkuGramPerformQuickReaction(item: ChatMessageItem, message: Messag
     alkuGramPendingDoubleTapReaction = timer
     timer.start()
 }
+#endif
 
 public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewItemNode {
     public class ContentContainer {
@@ -2286,6 +2292,9 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             needsShareButton = false
         }
 
+        #if ALKUGRAM_APPSTORE
+        let alkuGramSideButton = false
+        #else
         // AlkuGram: room for the edit history side button (placed in apply, same conditions).
         var alkuGramSideButton = false
         if !needsShareButton, !needsSummarizeButton, !item.presentationData.isPreview, let editHistory = item.message.attributes.first(where: { $0 is EditHistoryMessageAttribute }) as? EditHistoryMessageAttribute, !editHistory.previousTexts.isEmpty {
@@ -2293,6 +2302,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             let isBot = (item.message.author as? TelegramUser)?.botInfo != nil || (item.message.peers[item.message.id.peerId] as? TelegramUser)?.botInfo != nil
             alkuGramSideButton = settings.showEditHistory && (settings.trackBotMessages || !isBot)
         }
+        #endif
         let needsSideSpace = needsShareButton || alkuGramSideButton
 
         var tmpWidth: CGFloat
@@ -4593,7 +4603,11 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         strongSelf.backgroundWallpaperNode.setType(type: backgroundType, theme: item.presentationData.theme, essentialGraphics: graphics, maskMode: strongSelf.backgroundMaskMode, backgroundNode: presentationContext.backgroundNode)
         strongSelf.shadowNode.setType(type: backgroundType, hasWallpaper: hasWallpaper, graphics: graphics)
         
+        #if ALKUGRAM_APPSTORE
+        let retainedDeleted = false
+        #else
         let retainedDeleted = AlkuGramSettingsStore.shared.current.dimDeletedMessages && item.message.attributes.contains(where: { $0 is RetainedDeletedMessageAttribute })
+        #endif
         let bubbleOpacity = retainedDeleted ? min(item.presentationData.chatBubbleCorners.messageOpacity, 0.4) : item.presentationData.chatBubbleCorners.messageOpacity
         let liquidGlass = item.presentationData.chatBubbleCorners.liquidGlass && !retainedDeleted && !hideBackground
         strongSelf.backgroundNode.setCustomAppearance(opacity: bubbleOpacity, liquidGlass: liquidGlass, cornerRadius: CGFloat(item.presentationData.chatBubbleCorners.mainRadius), auxiliaryCornerRadius: CGFloat(item.presentationData.chatBubbleCorners.auxiliaryRadius), isDark: item.presentationData.theme.theme.overallDarkAppearance)
@@ -6227,6 +6241,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             summarizeButtonNode.removeFromSupernode()
         }
         
+        #if !ALKUGRAM_APPSTORE
         // AlkuGram: edited messages get a side button that switches the edit history between the smart
         // word diff and all earlier versions.
         var needsEditHistoryButton = false
@@ -6252,6 +6267,8 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             strongSelf.alkuGramEditHistoryButtonNode = nil
             buttonNode.removeFromSupernode()
         }
+        
+        #endif
         
         if needsShareButton {
             if strongSelf.shareButtonNode == nil {
@@ -6819,6 +6836,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         switch recognizer.state {
         case .ended:
             if let (gesture, location) = recognizer.lastRecognizedGestureAndLocation, let item = self.item {
+                #if !ALKUGRAM_APPSTORE
                 // AlkuGram: a tap right after a double tap on the same message is a triple tap — it replaces the
                 // quick reaction with the three configured ones.
                 if case .doubleTap = gesture {
@@ -6847,6 +6865,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                         }
                     }
                 }
+                #endif
                 if let action = self.gestureRecognized(gesture: gesture, location: location, recognizer: nil) {
                     if case .doubleTap = gesture {
                         self.mainContainerNode.cancelGesture()

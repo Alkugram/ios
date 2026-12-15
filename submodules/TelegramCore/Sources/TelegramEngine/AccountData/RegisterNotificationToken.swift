@@ -55,6 +55,7 @@ func _internal_registerNotificationToken(account: Account, token: Data, type: No
     }
 }
 
+#if !ALKUGRAM_APPSTORE
 /// AlkuGram: the token strings for a Web Push subscription. Telegram identifies a subscription by the exact
 /// string, and JSONSerialization orders a dictionary's keys by its per-launch hash seed, so builds that used it
 /// registered one of four orderings. The first string is the canonical one registered from now on; unregistering
@@ -108,3 +109,4 @@ func _internal_alkuGramUnregisterWebPush(account: Account, endpoint: String, p25
     })
     |> ignoreValues
 }
+#endif

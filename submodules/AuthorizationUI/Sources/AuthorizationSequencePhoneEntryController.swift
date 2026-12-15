@@ -148,7 +148,9 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
                 return
             }
             strongSelf.view.endEditing(true)
+            #if !ALKUGRAM_APPSTORE
             self?.present(debugController(sharedContext: strongSelf.sharedContext, context: nil, modal: true), in: .window(.root), with: ViewControllerPresentationArguments(presentationAnimation: .modalSheet))
+            #endif
         }, hasOtherAccounts: self.otherAccountPhoneNumbers.0 != nil)
         self.controllerNode.accountUpdated = { [weak self] account in
             guard let strongSelf = self else {

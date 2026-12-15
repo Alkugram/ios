@@ -449,6 +449,7 @@ public class ChatMessageTextBubbleContentNode: ChatMessageBubbleContentNode {
                 }
                 
                 
+#if !ALKUGRAM_APPSTORE
                 // AlkuGram hidden messages: the real text for a device it was sealed for, the cover without its
                 // invisible tail for any other.
                 if invoice == nil, story == nil, AlkuGramHidden.containsPayload(rawText) {
@@ -465,6 +466,7 @@ public class ChatMessageTextBubbleContentNode: ChatMessageBubbleContentNode {
                         rawText = AlkuGramHidden.coverOnly(rawText)
                     }
                 }
+#endif
                 
                 if incoming && item.associatedData.isSuspiciousPeer, let entities = messageEntities {
                     messageEntities = entities.filter(\.isShownFromSuspiciousPeer)
@@ -652,6 +654,7 @@ public class ChatMessageTextBubbleContentNode: ChatMessageBubbleContentNode {
                 // index `rawText`, not the string above, so indexing with them lands on the wrong
                 // characters — or out of bounds.
 
+#if !ALKUGRAM_APPSTORE
                 // AlkuGram: show earlier versions of an edited message below the current text, newest first.
                 if let editHistory = item.message.attributes.first(where: { $0 is EditHistoryMessageAttribute }) as? EditHistoryMessageAttribute, !editHistory.previousTexts.isEmpty, !item.presentationData.isPreview, AlkuGramSettingsStore.shared.current.showEditHistory, AlkuGramSettingsStore.shared.current.trackBotMessages || !((item.message.author as? TelegramUser)?.botInfo != nil || (item.message.peers[item.message.id.peerId] as? TelegramUser)?.botInfo != nil) {
                     let updatedString = NSMutableAttributedString(attributedString: attributedText)
@@ -701,6 +704,7 @@ public class ChatMessageTextBubbleContentNode: ChatMessageBubbleContentNode {
                     attributedText = updatedString
                     }
                 }
+#endif
 
                 var customTruncationToken: ((UIFont, Bool) -> NSAttributedString?)?
                 var maximumNumberOfLines: Int = 0
@@ -2031,6 +2035,7 @@ public class ChatMessageTextBubbleContentNode: ChatMessageBubbleContentNode {
 /// `inserted` are UTF-16 ranges in the new text; `removed` are old fragments with the UTF-16 offset
 /// in the new text where they used to be. Returns nil when there's nothing useful to show
 /// (no change, or the text was rewritten almost completely — a word salad helps nobody).
+#if !ALKUGRAM_APPSTORE
 struct AlkuGramWordDiff {
     struct Removal {
         let location: Int
@@ -2187,6 +2192,7 @@ func alkuGramWordDiff(old: String, new: String) -> AlkuGramWordDiff? {
     }
     return AlkuGramWordDiff(inserted: inserted, removed: removed)
 }
+#endif
 
 extension ChatMessageTextBubbleContentNode: ChatMessageQuoteSourceContentNode {
     public var hasTextSelection: Bool {

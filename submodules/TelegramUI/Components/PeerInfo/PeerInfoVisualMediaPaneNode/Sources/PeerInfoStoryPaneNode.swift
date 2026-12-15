@@ -1160,7 +1160,7 @@ private final class SparseItemGridBindingImpl: SparseItemGridBinding {
     }
 
     func createLayer(item: SparseItemGrid.Item) -> SparseItemGridLayer? {
-        if let item = item as? VisualMediaItem, item.story.isForwardingDisabled && !alkuGramIgnoreCopyProtection {
+        if let item = item as? VisualMediaItem, item.story.isForwardingDisabled && !alkuGramStoryCopyProtectionIgnored {
             let layer = ItemLayer()
             setLayerDisableScreenshots(layer, true)
             return layer
@@ -5868,3 +5868,12 @@ private final class ItemExtractedContentSource: ContextExtractedContentSource {
         return ContextControllerPutBackViewInfo(contentAreaInScreenSpace: mainWindowScreenBounds)
     }
 }
+
+/// AlkuGram: "Save in Protected Chats" lifts a story's capture and save protection. Not in App Store builds.
+#if ALKUGRAM_APPSTORE
+private let alkuGramStoryCopyProtectionIgnored = false
+#else
+private var alkuGramStoryCopyProtectionIgnored: Bool {
+    return alkuGramIgnoreCopyProtection
+}
+#endif

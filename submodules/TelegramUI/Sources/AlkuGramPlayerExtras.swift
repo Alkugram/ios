@@ -290,7 +290,25 @@ final class AlkuGramPlayerChipsView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    #if ALKUGRAM_APPSTORE
+    func update(hasLyrics: Bool, lyricsShown: Bool, queueShown: Bool, equalizerActive: Bool, sleepText: String?, theme: PresentationTheme, style: AlkuGramPlayerStyle? = nil) {
+        self.update(hasLyrics: hasLyrics, lyricsShown: lyricsShown, queueShown: queueShown, equalizerActive: equalizerActive, sleepText: sleepText, theme: theme, extraChips: [], style: style)
+    }
+    #else
     func update(hasLyrics: Bool, lyricsShown: Bool, queueShown: Bool, equalizerActive: Bool, sleepText: String?, theme: PresentationTheme, hasServices: Bool = false, pluginButtons: [AlkuGramPluginMusic.Button] = [], style: AlkuGramPlayerStyle? = nil) {
+        var extraChips: [(Chip, String, String, Bool)] = []
+        if hasServices {
+            extraChips.append((.services, "music.note.list", alkuL("Сервисы", "Services", "服务", "الخدمات"), false))
+        }
+        for button in pluginButtons {
+            let icon = button.icon.flatMap { UIImage(systemName: $0) != nil ? $0 : nil } ?? "puzzlepiece.extension"
+            extraChips.append((.plugin(button.owner + "/" + button.id), icon, button.title, false))
+        }
+        self.update(hasLyrics: hasLyrics, lyricsShown: lyricsShown, queueShown: queueShown, equalizerActive: equalizerActive, sleepText: sleepText, theme: theme, extraChips: extraChips, style: style)
+    }
+    #endif
+
+    private func update(hasLyrics: Bool, lyricsShown: Bool, queueShown: Bool, equalizerActive: Bool, sleepText: String?, theme: PresentationTheme, extraChips: [(Chip, String, String, Bool)], style: AlkuGramPlayerStyle?) {
         self.textColor = style?.textColor ?? theme.list.itemPrimaryTextColor
         let accent = style?.accent ?? self.textColor
         let buttonStyle = style?.buttonStyle ?? .default
@@ -303,13 +321,7 @@ final class AlkuGramPlayerChipsView: UIView {
         chips.append((.queue, "list.bullet", alkuL("Очередь", "Queue", "队列", "قائمة الانتظار"), queueShown))
         chips.append((.equalizer, "slider.vertical.3", alkuL("Эквалайзер", "Equalizer", "均衡器", "المعادل"), equalizerActive))
         chips.append((.sleep, "moon.zzz", sleepText ?? alkuL("Таймер", "Sleep", "睡眠", "نوم"), sleepText != nil))
-        if hasServices {
-            chips.append((.services, "music.note.list", alkuL("Сервисы", "Services", "服务", "الخدمات"), false))
-        }
-        for button in pluginButtons {
-            let icon = button.icon.flatMap { UIImage(systemName: $0) != nil ? $0 : nil } ?? "puzzlepiece.extension"
-            chips.append((.plugin(button.owner + "/" + button.id), icon, button.title, false))
-        }
+        chips.append(contentsOf: extraChips)
 
         if self.buttons.map({ $0.0 }) != chips.map({ $0.0 }) {
             for (_, button) in self.buttons {

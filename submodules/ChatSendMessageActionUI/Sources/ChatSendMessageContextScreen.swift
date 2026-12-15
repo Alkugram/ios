@@ -606,6 +606,7 @@ final class ChatSendMessageContextScreenComponent: Component {
                         }
                     )))
                     
+                    #if !ALKUGRAM_APPSTORE
                     if let repeatSend = sendMessage.repeatSend {
                         items.append(.action(ContextMenuActionItem(
                             id: AnyHashable("alkugramRepeat"),
@@ -621,6 +622,7 @@ final class ChatSendMessageContextScreenComponent: Component {
                             }
                         )))
                     }
+                    #endif
                     
                     if sendMessage.canSendWhenOnline && canSchedule {
                         items.append(.action(ContextMenuActionItem(
@@ -645,6 +647,7 @@ final class ChatSendMessageContextScreenComponent: Component {
                         )))
                     }
                 }
+                #if !ALKUGRAM_APPSTORE
                 if let hiddenMode = sendMessage.hiddenMode {
                     items.append(.action(ContextMenuActionItem(
                         id: AnyHashable("alkugramHidden"),
@@ -660,6 +663,7 @@ final class ChatSendMessageContextScreenComponent: Component {
                         }
                     )))
                 }
+                #endif
                 
                 if canSchedule {
                     items.append(.action(ContextMenuActionItem(

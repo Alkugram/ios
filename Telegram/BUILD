@@ -1,3 +1,4 @@
+load("//build-system:alkugram_appstore.bzl", "ALKUGRAM_APPSTORE_COPTS")
 load(":framework_exported_symbols.bzl", "framework_exported_symbols")
 load("@rules_cc//cc:objc_library.bzl", "objc_library")
 
@@ -1504,6 +1505,7 @@ swift_library(
     srcs = glob([
         "AlkuLiveActivity/**/*.swift",
     ]),
+    copts = ALKUGRAM_APPSTORE_COPTS,
     deps = [
         "//submodules/AlkuGramLiveActivityAttributes:AlkuGramLiveActivityAttributes",
     ],

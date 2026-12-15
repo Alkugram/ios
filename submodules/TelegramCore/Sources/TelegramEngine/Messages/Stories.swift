@@ -2108,6 +2108,9 @@ func _internal_deleteStories(account: Account, peerId: PeerId, ids: [Int32]) -> 
 }
 
 func _internal_markStoryAsSeen(account: Account, peerId: PeerId, id: Int32, asPinned: Bool) -> Signal<Never, NoError> {
+    #if ALKUGRAM_APPSTORE
+    return _internal_markStoryAsSeenReporting(account: account, peerId: peerId, id: id, asPinned: asPinned, report: true)
+    #else
     // AlkuGram: Spy Mode keeps the view on this device, see AlkuGramStorySpy.
     return Signal { subscriber in
         let disposable = MetaDisposable()
@@ -2118,6 +2121,7 @@ func _internal_markStoryAsSeen(account: Account, peerId: PeerId, id: Int32, asPi
         }
         return disposable
     }
+    #endif
 }
 
 private func _internal_markStoryAsSeenReporting(account: Account, peerId: PeerId, id: Int32, asPinned: Bool, report: Bool) -> Signal<Never, NoError> {

@@ -54,11 +54,13 @@ public extension Peer {
                 if rule.reason == "sensitive" {
                     continue
                 }
+                #if !ALKUGRAM_APPSTORE
                 // AlkuGram: not distributed through the App Store, so iOS-only restrictions (App Store Review
                 // Guidelines 1.1) don't apply. Restrictions for all platforms (legal takedowns) still do.
                 if rule.platform == "ios" {
                     continue
                 }
+                #endif
                 if rule.appliesTo(platform: platform, contentSettings: contentSettings) {
                     if !contentSettings.ignoreContentRestrictionReasons.contains(rule.reason) {
                         return rule.text
@@ -276,10 +278,12 @@ public extension Peer {
     }
     
     var isCopyProtectionEnabled: Bool {
+#if !ALKUGRAM_APPSTORE
         if alkuGramIgnoreCopyProtection {
             // AlkuGram: see Message.isCopyProtected().
             return false
         }
+#endif
         switch self {
         case let group as TelegramGroup:
             return group.flags.contains(.copyProtectionEnabled)
@@ -649,6 +653,12 @@ public extension PeerId {
     }
 }
 
+#if ALKUGRAM_APPSTORE
+/// Copy protection applies as in Telegram.
+public func alkuGramCopyProtectionLifted(for peerId: PeerId) -> Bool {
+    return false
+}
+#else
 private let alkuGramIgnoreCopyProtectionValue = Atomic<Bool>(value: false)
 
 /// AlkuGram: the setting lifts copy, save and screenshot limits everywhere except secret chats.
@@ -666,3 +676,4 @@ public var alkuGramIgnoreCopyProtection: Bool {
         let _ = alkuGramIgnoreCopyProtectionValue.swap(newValue)
     }
 }
+#endif

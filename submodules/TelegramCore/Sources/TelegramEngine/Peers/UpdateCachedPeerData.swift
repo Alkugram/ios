@@ -98,7 +98,9 @@ func fetchAndUpdateSupplementalCachedPeerData(peerId rawPeerId: PeerId, accountP
                             let (settings, chats, users) = (peerSettingsData.settings, peerSettingsData.chats, peerSettingsData.users)
                             peerStatusSettings = PeerStatusSettings(apiSettings: settings)
                             parsedPeers = AccumulatedPeers(transaction: transaction, chats: chats, users: users)
+#if !ALKUGRAM_APPSTORE
                             alkuGramReportRegistrationMonth(peerId: peer.id, settings: peerStatusSettings)
+#endif
                         }
                         
                         updatePeers(transaction: transaction, accountPeerId: accountPeerId, peers: parsedPeers)
@@ -376,7 +378,9 @@ func _internal_fetchAndUpdateCachedPeerData(accountPeerId: PeerId, peerId rawPee
                                         let pinnedMessageId = userFullPinnedMsgId.flatMap({ MessageId(peerId: peerId, namespace: Namespaces.Message.Cloud, id: $0) })
                                     
                                         let peerStatusSettings = PeerStatusSettings(apiSettings: userFullSettings)
+#if !ALKUGRAM_APPSTORE
                                         alkuGramReportRegistrationMonth(peerId: peerId, settings: peerStatusSettings)
+#endif
                                         
                                         let hasScheduledMessages = (userFullFlags & 1 << 12) != 0
                                         

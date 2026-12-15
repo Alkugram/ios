@@ -5960,11 +5960,12 @@ private final class GiftViewSheetContent: CombinedComponent {
                     ), at: hasOriginalInfo ? tableItems.count - 1 : tableItems.count)
                     
                     if let market = state.alkuMarketInfo, let estimate = market.estimate ?? market.collectionFloor, !isDismantled {
-                        // AlkuGram: Value is the market estimate (Portals' model × backdrop floor), Telegram's own
-                        // value follows in grey; then where this gift is listed and the model's average sale price.
+                        // AlkuGram: Value is the market estimate (`alkuGramValuate`: Portals' and MRKT's sales, Portals' listings) with
+                        // its dollar price at the coin's current rate in grey; then the range when the estimate is
+                        // uncertain, where this gift is listed, and the sales the estimate leans on.
                         let valueString = NSMutableAttributedString(string: "≈" + alkuGramFormatTon(estimate), font: tableFont, textColor: tableTextColor)
-                        if let valueAmount = uniqueGift.valueAmount, let valueCurrency = uniqueGift.valueCurrency {
-                            valueString.append(NSAttributedString(string: "  ~\(formatCurrencyAmount(valueAmount, currency: valueCurrency))", font: Font.regular(13.0), textColor: theme.list.itemSecondaryTextColor))
+                        if let usdRate = market.usdRate {
+                            valueString.append(NSAttributedString(string: "  " + alkuGramFormatUsd(estimate, rate: usdRate), font: Font.regular(13.0), textColor: theme.list.itemSecondaryTextColor))
                         }
                         // A different id from Telegram's own value row: a row keeps one component type per id.
                         var marketRows: [TableComponent.Item] = [.init(
@@ -5972,18 +5973,34 @@ private final class GiftViewSheetContent: CombinedComponent {
                             title: strings.Gift_Unique_Value,
                             component: AnyComponent(MultilineTextComponent(text: .plain(valueString)))
                         )]
+                        if let valuation = market.valuation, let range = valuation.range {
+                            let rangeString = NSMutableAttributedString(string: alkuGramFormatTonRange(range), font: tableFont, textColor: tableTextColor)
+                            if valuation.lowConfidence {
+                                rangeString.append(NSAttributedString(string: "  " + alkuL("мало данных", "few sales", "数据少", "بيانات قليلة"), font: Font.regular(13.0), textColor: theme.list.itemSecondaryTextColor))
+                            }
+                            marketRows.append(.init(
+                                id: "alkuValueRange",
+                                title: alkuL("Диапазон", "Range", "区间", "النطاق"),
+                                component: AnyComponent(MultilineTextComponent(text: .plain(rangeString)))
+                            ))
+                        }
                         if let listedPrice = market.listedPrice {
                             marketRows.append(.init(
                                 id: "alkuListed",
                                 title: alkuL("Выставлен", "Listed", "已上架", "مُدرَج"),
-                                component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: "Portals · " + alkuGramFormatTon(listedPrice), font: tableFont, textColor: tableTextColor))))
+                                component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: (market.listedMarket ?? .portals).title + " · " + alkuGramFormatTon(listedPrice), font: tableFont, textColor: tableTextColor))))
                             ))
                         }
-                        if let averageSale = market.averageSale {
+                        if let salesMedian = market.salesMedian, market.salesCount > 0 {
+                            // Sales with this backdrop when it carries a premium, of this model otherwise.
+                            let salesString = NSMutableAttributedString(string: alkuL("медиана ", "median ", "中位数 ", "الوسيط ") + alkuGramFormatTon(salesMedian), font: tableFont, textColor: tableTextColor)
+                            let countText = market.salesCount >= 20 ? "20+" : "\(market.salesCount)"
+                            let ofWhat = market.salesAreOfBackdrop ? alkuL("фон", "backdrop", "背景", "الخلفية") : alkuL("модель", "model", "模型", "النموذج")
+                            salesString.append(NSAttributedString(string: "  \(ofWhat) · \(countText)", font: Font.regular(13.0), textColor: theme.list.itemSecondaryTextColor))
                             marketRows.append(.init(
                                 id: "alkuAverageSale",
                                 title: alkuL("Сделки, 7 дн.", "Sales, 7 days", "销售，7 天", "مبيعات، 7 أيام"),
-                                component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: alkuL("в среднем ", "average ", "平均 ", "متوسط ") + alkuGramFormatTon(averageSale), font: tableFont, textColor: tableTextColor))))
+                                component: AnyComponent(MultilineTextComponent(text: .plain(salesString)))
                             ))
                         }
                         tableItems.insert(contentsOf: marketRows, at: hasOriginalInfo ? tableItems.count - 1 : tableItems.count)

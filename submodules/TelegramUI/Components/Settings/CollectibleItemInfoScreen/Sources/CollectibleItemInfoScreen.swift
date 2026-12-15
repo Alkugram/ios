@@ -674,29 +674,37 @@ private final class CollectibleItemInfoScreenComponent: Component {
                     })
                 }
             )
+            let dismiss: () -> Void = { [weak self] in
+                guard let self else {
+                    return
+                }
+                self.sheetAnimateOut.invoke(Action { _ in
+                    if let controller = environment.controller() {
+                        controller.dismiss(completion: nil)
+                    }
+                })
+            }
+            let content: AnyComponent<ViewControllerComponentContainer.Environment>
+            switch component.initialData.subject {
+            case let .username(username):
+                // AlkuGram: usernames have a card of their own.
+                content = AnyComponent(UsernameCardContentComponent(
+                    context: component.context,
+                    username: username.username,
+                    info: username.info,
+                    dismiss: dismiss
+                ))
+            case .phoneNumber:
+                content = AnyComponent(CollectibleItemInfoScreenContentComponent(
+                    context: component.context,
+                    initialData: component.initialData,
+                    dismiss: dismiss
+                ))
+            }
             let _ = self.sheet.update(
                 transition: transition,
                 component: AnyComponent(SheetComponent(
-                    content: AnyComponent(CollectibleItemInfoScreenContentComponent(
-                        context: component.context,
-                        initialData: component.initialData,
-                        dismiss: { [weak self] in
-                            guard let self else {
-                                return
-                            }
-                            self.sheetAnimateOut.invoke(Action { [weak self] _ in
-                                if let controller = environment.controller() {
-                                    controller.dismiss(completion: nil)
-                                }
-                                
-                                guard let self else {
-                                    return
-                                }
-                                //TODO:open info
-                                let _ = self
-                            })
-                        }
-                    )),
+                    content: content,
                     style: .glass,
                     backgroundColor: .color(environment.theme.list.modalPlainBackgroundColor),
                     animateOut: self.sheetAnimateOut

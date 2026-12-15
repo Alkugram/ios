@@ -274,7 +274,9 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
     private var didDisplayEmptyGreeting = false
     private var validEmptyNodeLayout: (CGSize, UIEdgeInsets, CGFloat, CGFloat)?
     var restrictedNode: ChatRecentActionsEmptyNode?
+    #if !ALKUGRAM_APPSTORE
     private var publicChannelPreview: AlkuGramPublicChannelPreviewView?
+    #endif
     
     private(set) var validLayout: (ContainerViewLayout, CGFloat)?
     private var visibleAreaInset = UIEdgeInsets()
@@ -1038,8 +1040,13 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
                 break
             }
         }
+        #if ALKUGRAM_APPSTORE
+        let alkuGramHidesAds = false
+        #else
         // AlkuGram: "hide ads" skips sponsored messages entirely (they are never requested).
-        if let displayAdPeer, !AlkuGramSettingsStore.shared.current.hideAds {
+        let alkuGramHidesAds = AlkuGramSettingsStore.shared.current.hideAds
+        #endif
+        if let displayAdPeer, !alkuGramHidesAds {
             self.adMessagesContext = context.engine.messages.adMessages(peerId: displayAdPeer, activateManually: true)
         } else {
             self.adMessagesContext = nil
@@ -2702,9 +2709,11 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
             restrictedNode.update(rect: contentBounds, within: contentBounds.size, transition: transition)
             restrictedNode.updateLayout(presentationData: ChatPresentationData(theme: ChatPresentationThemeData(theme: self.chatPresentationInterfaceState.theme, wallpaper: self.chatPresentationInterfaceState.chatWallpaper), fontSize: self.chatPresentationInterfaceState.fontSize, strings: self.chatPresentationInterfaceState.strings, dateTimeFormat: self.chatPresentationInterfaceState.dateTimeFormat, nameDisplayOrder: self.chatPresentationInterfaceState.nameDisplayOrder, disableAnimations: false, largeEmoji: false, chatBubbleCorners: PresentationChatBubbleCorners(mainRadius: 0.0, auxiliaryRadius: 0.0, mergeBubbleCorners: false)), backgroundNode: self.backgroundNode, size: contentBounds.size, transition: transition)
         }
+        #if !ALKUGRAM_APPSTORE
         if let publicChannelPreview = self.publicChannelPreview {
             publicChannelPreview.frame = contentBounds
         }
+        #endif
         
         let (duration, curve) = listViewAnimationDurationAndCurve(transition: transition)
         
@@ -4310,7 +4319,9 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
             }
             
             var restrictionText: String?
+            #if !ALKUGRAM_APPSTORE
             var publicPreviewName: String?
+            #endif
             if let peer = chatPresentationInterfaceState.renderedPeer?.peer, let restrictionTextValue = peer.restrictionText(platform: "ios", contentSettings: self.context.currentContentSettings.with { $0 }), !restrictionTextValue.isEmpty {
                 restrictionText = restrictionTextValue
             } else if chatPresentationInterfaceState.isNotAccessible {
@@ -4318,15 +4329,52 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
                     restrictionText = chatPresentationInterfaceState.strings.Community_Chat_JoinToView
                 } else if case .replyThread = self.chatLocation {
                     restrictionText = chatPresentationInterfaceState.strings.CommentsGroup_ErrorAccessDenied
-                } else if let name = chatPresentationInterfaceState.renderedPeer?.peer?.addressName, !name.isEmpty {
-                    publicPreviewName = name
                 } else if let peer = chatPresentationInterfaceState.renderedPeer?.peer as? TelegramChannel, case .broadcast = peer.info {
+                    #if ALKUGRAM_APPSTORE
                     restrictionText = chatPresentationInterfaceState.strings.Channel_ErrorAccessDenied
+                    #else
+                    if let name = peer.addressName, !name.isEmpty {
+                        publicPreviewName = name
+                    } else {
+                        restrictionText = chatPresentationInterfaceState.strings.Channel_ErrorAccessDenied
+                    }
+                    #endif
                 } else {
+                    #if ALKUGRAM_APPSTORE
                     restrictionText = chatPresentationInterfaceState.strings.Group_ErrorAccessDenied
+                    #else
+                    if let name = chatPresentationInterfaceState.renderedPeer?.peer?.addressName, !name.isEmpty {
+                        publicPreviewName = name
+                    } else {
+                        restrictionText = chatPresentationInterfaceState.strings.Group_ErrorAccessDenied
+                    }
+                    #endif
                 }
             }
             
+            #if ALKUGRAM_APPSTORE
+            if let restrictionText = restrictionText {
+                if self.restrictedNode == nil {
+                    let restrictedNode = ChatRecentActionsEmptyNode(theme: chatPresentationInterfaceState.theme, chatWallpaper: chatPresentationInterfaceState.chatWallpaper, chatBubbleCorners: chatPresentationInterfaceState.bubbleCorners, hasIcon: false)
+                    self.historyNodeContainer.supernode?.insertSubnode(restrictedNode, aboveSubnode: self.historyNodeContainer)
+                    self.restrictedNode = restrictedNode
+                }
+                self.restrictedNode?.setup(title: "", text: processedPeerRestrictionText(restrictionText))
+                self.historyNodeContainer.isHidden = true
+                self.navigateButtons.isHidden = true
+                self.loadingNode.isHidden = true
+                self.loadingPlaceholderNode?.isHidden = true
+                self.emptyNode?.isHidden = true
+                self.updateIsLoading(isLoading: false, earlier: false, animated: false)
+            } else if let restrictedNode = self.restrictedNode {
+                self.restrictedNode = nil
+                restrictedNode.removeFromSupernode()
+                self.historyNodeContainer.isHidden = false
+                self.navigateButtons.isHidden = false
+                self.loadingNode.isHidden = false
+                self.emptyNode?.isHidden = false
+            }
+            #else
             if let publicPreviewName = publicPreviewName {
                 if let restrictedNode = self.restrictedNode {
                     self.restrictedNode = nil
@@ -4371,6 +4419,7 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
                     self.emptyNode?.isHidden = false
                 }
             }
+            #endif
             
             if let openStickersDisposable = self.openStickersDisposable {
                 if case .media = chatPresentationInterfaceState.inputMode {
@@ -6648,6 +6697,7 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
         }
     }
 
+    #if !ALKUGRAM_APPSTORE
     private func installPublicChannelPreview(username: String) {
         if let publicChannelPreview = self.publicChannelPreview, publicChannelPreview.username == username {
             return
@@ -6666,7 +6716,10 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
         self.publicChannelPreview?.removeFromSuperview()
         self.publicChannelPreview = nil
     }
+    #endif
 }
+
+#if !ALKUGRAM_APPSTORE
 
 private final class AlkuGramPublicChannelPreviewView: UIView, WKNavigationDelegate {
     let username: String
@@ -6716,3 +6769,4 @@ private final class AlkuGramPublicChannelPreviewView: UIView, WKNavigationDelega
         decisionHandler(.cancel)
     }
 }
+#endif

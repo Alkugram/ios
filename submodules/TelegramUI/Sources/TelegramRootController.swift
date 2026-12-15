@@ -102,8 +102,10 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
         return self.contactsTabController
     }
     private var chatTabControllers: [Int64: ChatController] = [:]
+    #if !ALKUGRAM_APPSTORE
     /// Plugin music services on the bar ("m:" tokens), by service key.
     private var musicTabControllers: [String: AlkuGramPluginMusicSearchController] = [:]
+    #endif
     private var musicServicesObserver: NSObjectProtocol?
     private var chatTabTitleDisposables: [Int64: Disposable] = [:]
     public var callListController: CallListController?
@@ -273,12 +275,15 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
             peerInfoScreen.parentController = self
             accountSettingsController = peerInfoScreen
         }
+        #if !ALKUGRAM_APPSTORE
+        // The App Store build has no debug menu (Telegram's opens after tapping the Settings tab 10 times).
         accountSettingsController.tabBarItemDebugTapAction = { [weak self] in
             guard let strongSelf = self else {
                 return
             }
             strongSelf.pushViewController(debugController(sharedContext: strongSelf.context.sharedContext, context: strongSelf.context))
         }
+        #endif
 
         self.callListController = callListController
         self.newsController = newsController
@@ -319,7 +324,8 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
         })
         
         // AlkuGram: one-time welcome sheet after the first sign-in on this device.
-        if AlkuGramWelcomeScreen.shouldShow {
+        let alkuGramShowsWelcome = AlkuGramWelcomeScreen.shouldShow
+        if alkuGramShowsWelcome {
             Queue.mainQueue().after(1.0) { [weak self] in
                 guard let self, AlkuGramWelcomeScreen.shouldShow else {
                     return
@@ -334,7 +340,9 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
                 })
                 self.pushViewController(controller)
             }
-        } else if !AlkuGramToncenterKey.prompted && AlkuGramToncenterKey.apiKey == nil {
+        }
+        #if !ALKUGRAM_APPSTORE
+        if !alkuGramShowsWelcome && !AlkuGramToncenterKey.prompted && AlkuGramToncenterKey.apiKey == nil {
             // AlkuGram: the one-time toncenter key question (after the welcome sheet's launch, never on top of it).
             Queue.mainQueue().after(2.0) { [weak self] in
                 guard let self, let rootController = self.rootTabController else {
@@ -345,6 +353,7 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
                 })
             }
         }
+        #endif
     }
         
     public func updateRootControllers(showCallsTab: Bool, showNewsTab: Bool) {
@@ -395,14 +404,18 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
             default:
                 if token.hasPrefix("p:"), let value = Int64(token.dropFirst(2)) {
                     controllers.append(self.makeChatTabController(peerId: EnginePeer.Id(value)))
-                } else if let service = AlkuGramTabBar.musicService(token: token), let controller = self.makeMusicTabController(service: service) {
+                }
+                #if !ALKUGRAM_APPSTORE
+                if !token.hasPrefix("p:"), let service = AlkuGramTabBar.musicService(token: token), let controller = self.makeMusicTabController(service: service) {
                     controllers.append(controller)
                 }
+                #endif
             }
         }
         return controllers
     }
 
+    #if !ALKUGRAM_APPSTORE
     private func makeMusicTabController(service: AlkuGramTabBar.MusicService) -> AlkuGramPluginMusicSearchController? {
         guard let provider = AlkuGramPluginMusic.shared.providers.first(where: { $0.key == service.key }) else {
             return nil
@@ -420,6 +433,7 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
         self.musicTabControllers[service.key] = controller
         return controller
     }
+    #endif
 
     private func makeContactsTabController() -> ContactsController {
         if let contactsTabController = self.contactsTabController {

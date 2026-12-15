@@ -126,6 +126,7 @@ public extension TelegramEngine {
             return _internal_unregisterNotificationToken(account: self.account, token: token, type: type, otherAccountUserIds: otherAccountUserIds)
         }
 
+        #if !ALKUGRAM_APPSTORE
         /// AlkuGram: Web Push registration for the push relay (see RegisterNotificationToken.swift).
         public func alkuGramRegisterWebPush(endpoint: String, p256dh: String, auth: String, otherAccountUserIds: [PeerId.Id]) -> Signal<String?, NoError> {
             return _internal_alkuGramRegisterWebPush(account: self.account, endpoint: endpoint, p256dh: p256dh, auth: auth, otherAccountUserIds: otherAccountUserIds)
@@ -134,6 +135,7 @@ public extension TelegramEngine {
         public func alkuGramUnregisterWebPush(endpoint: String, p256dh: String, auth: String, otherAccountUserIds: [PeerId.Id]) -> Signal<Never, NoError> {
             return _internal_alkuGramUnregisterWebPush(account: self.account, endpoint: endpoint, p256dh: p256dh, auth: auth, otherAccountUserIds: otherAccountUserIds)
         }
+        #endif
 
         public func registerNotificationToken(token: Data, type: NotificationTokenType, sandbox: Bool, otherAccountUserIds: [PeerId.Id], excludeMutedChats: Bool) -> Signal<Bool, NoError> {
             return _internal_registerNotificationToken(account: self.account, token: token, type: type, sandbox: sandbox, otherAccountUserIds: otherAccountUserIds, excludeMutedChats: excludeMutedChats)

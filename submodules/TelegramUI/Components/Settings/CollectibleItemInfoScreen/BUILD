@@ -35,6 +35,9 @@ swift_library(
         "//submodules/UndoUI",
         "//submodules/TelegramUI/Components/LottieComponent",
         "//submodules/TelegramUIPreferences",
+        "//submodules/TelegramUI/Components/GlassBarButtonComponent",
+        "//submodules/TelegramUI/Components/Gifts/TableComponent",
+        "//submodules/ContextUI",
     ],
     visibility = [
         "//visibility:public",

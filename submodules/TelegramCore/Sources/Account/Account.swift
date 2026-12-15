@@ -1799,9 +1799,11 @@ public class Account {
     }
     
     public func updateLocalInputActivity(peerId: PeerActivitySpace, activity: PeerInputActivity, isPresent: Bool) {
+        #if !ALKUGRAM_APPSTORE
         if isPresent, alkuGramSuppressInputActivity?(peerId.peerId) == true {
             return
         }
+        #endif
         self.localInputActivityManager.transaction { manager in
             if isPresent {
                 manager.addActivity(chatPeerId: peerId, peerId: self.peerId, activity: activity)
@@ -1812,9 +1814,11 @@ public class Account {
     }
     
     public func acquireLocalInputActivity(peerId: PeerActivitySpace, activity: PeerInputActivity) -> Disposable {
+        #if !ALKUGRAM_APPSTORE
         if alkuGramSuppressInputActivity?(peerId.peerId) == true {
             return EmptyDisposable
         }
+        #endif
         return self.localInputActivityManager.acquireActivity(chatPeerId: peerId, peerId: self.peerId, activity: activity)
     }
     
@@ -1825,8 +1829,10 @@ public class Account {
     }
 }
 
+#if !ALKUGRAM_APPSTORE
 /// AlkuGram: set by the app — true for chats where "typing…" and other activity must not be sent.
 public var alkuGramSuppressInputActivity: ((PeerId) -> Bool)?
+#endif
 
 public func accountNetworkUsageStats(account: Account, reset: ResetNetworkUsageStats) -> Signal<NetworkUsageStats, NoError> {
     return networkUsageStats(basePath: account.basePath, reset: reset)

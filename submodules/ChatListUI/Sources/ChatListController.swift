@@ -843,6 +843,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
             }
             var items: [ContextMenuItem] = []
             if let id = id {
+                #if !ALKUGRAM_APPSTORE
                 // AlkuGram: lock the folder with Face ID / the passcode.
                 let isLocked = AlkuGramChatRules.shared.isFolderLocked(id)
                 items.append(.action(ContextMenuActionItem(text: isLocked ? alkuL("Снять защиту папки", "Unlock Folder", "解除文件夹保护", "فتح المجلد") : alkuL("Защитить папку Face ID", "Lock Folder with Face ID", "使用 Face ID 锁定文件夹", "قفل المجلد باستخدام Face ID"), icon: { theme in
@@ -859,6 +860,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                         AlkuGramChatRules.shared.setFolderLocked(id, true)
                     }
                 })))
+                #endif
                 items.append(.action(ContextMenuActionItem(text: self.presentationData.strings.ChatList_EditFolder, icon: { theme in
                     return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Edit"), color: theme.contextMenu.primaryColor)
                 }, action: { [weak self] c, f in
@@ -2779,6 +2781,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
         guard case .chatList(groupId: .root) = self.location, self.isNodeLoaded, self.view.window != nil, !self.isSearchActive, !self.chatListDisplayNode.isEditing else {
             return
         }
+        #if !ALKUGRAM_APPSTORE
         if AlkuGramHints.shared.canShow(.chatListLogo) {
             if let buttonView = self.chatListHeaderView()?.rightButtonViews["alkugram"], buttonView.window != nil, !buttonView.isHidden, buttonView.alpha > 0.0, buttonView.bounds.width > 0.0, buttonView.bounds.height > 0.0 {
                 let sourceRect = buttonView.convert(buttonView.bounds, to: nil)
@@ -2793,6 +2796,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                 AlkuGramHints.shared.present(.folderLock, context: self.context, in: self, sourceRect: sourceRect, arrow: .top, text: alkuL("Зажмите вкладку папки — её можно **закрыть Face ID**", "Press and hold a folder tab to **lock it with Face ID**", "长按文件夹标签页可**用 Face ID 锁定**", "اضغط مطولًا على علامة تبويب المجلد **لقفلها بـ Face ID**"))
             }
         }
+        #endif
     }
 
     func dismissAllUndoControllers() {
@@ -7864,6 +7868,18 @@ private final class ChatListLocationContext {
                 
                 // AlkuGram: entry point to the custom-build settings (spy / ghost modes).
                 let context = self.context
+                #if ALKUGRAM_APPSTORE
+                let alkuGramLogoLongPress: ((UIView, ContextGesture?) -> Void)? = nil
+                #else
+                let alkuGramLogoLongPress: ((UIView, ContextGesture?) -> Void)? = { [weak self] _, gesture in
+                    gesture?.cancel()
+                    // Long press on the logo: hidden chats, behind Face ID / the passcode.
+                    guard let self, let parentController = self.parentController else {
+                        return
+                    }
+                    alkuGramOpenHiddenChats(context: context, navigationController: parentController.navigationController as? NavigationController)
+                }
+                #endif
                 self.alkuGramButton = NavigationBarComponent.Button(id: "alkugram",
                     content: .image(alkuGramNavigationLogoImage),
                     action: { [weak self] _ in
@@ -7872,14 +7888,7 @@ private final class ChatListLocationContext {
                         }
                         (parentController.navigationController as? NavigationController)?.pushViewController(alkuGramSettingsController(context: context))
                     },
-                    contextAction: { [weak self] _, gesture in
-                        gesture?.cancel()
-                        // Long press on the logo: hidden chats, behind Face ID / the passcode.
-                        guard let self, let parentController = self.parentController else {
-                            return
-                        }
-                        alkuGramOpenHiddenChats(context: context, navigationController: parentController.navigationController as? NavigationController)
-                    }
+                    contextAction: alkuGramLogoLongPress
                 )
             } else {
                 self.alkuGramButton = nil

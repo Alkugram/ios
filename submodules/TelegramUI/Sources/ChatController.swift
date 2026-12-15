@@ -6554,6 +6554,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         }
         self.moreBarButton.addTarget(self, action: #selector(self.moreButtonPressed), forControlEvents: .touchUpInside)
         
+        #if !ALKUGRAM_APPSTORE
         self.alkuActivityNavigationButton = ChatNavigationButton(action: .spacer, buttonItem: UIBarButtonItem(customDisplayNode: self.alkuActivityBarButton)!)
         self.alkuActivityBarButton.contextAction = { [weak self] sourceNode, gesture in
             guard let self else {
@@ -6563,6 +6564,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         }
         self.alkuActivityBarButton.addTarget(self, action: #selector(self.alkuActivityButtonPressed), forControlEvents: .touchUpInside)
         self.updateAlkuGramActivityButton()
+        #endif
         
         self.navigationItem.titleView = self.chatTitleView
         self.chatTitleView?.tapAction = { [weak self] in
@@ -7319,8 +7321,10 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         self.navigationBar?.updatePresentationData(NavigationBarPresentationData(theme: navigationBarTheme, strings: NavigationBarStrings(presentationStrings: self.presentationData.strings)), transition: .immediate)
         
         self.moreBarButton.updateColor(color: presentationTheme.chat.inputPanel.panelControlColor)
+        #if !ALKUGRAM_APPSTORE
         self.alkuActivityBarButton.updateColor(color: presentationTheme.chat.inputPanel.panelControlColor)
         self.updateAlkuGramActivityButton()
+        #endif
     }
     
     /// The chat's pinned list: `.unresolved` until it has answered, i.e. the history has loaded and the `.pinned`
@@ -7694,7 +7698,9 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
     
     override public func loadDisplayNode() {
         self.loadDisplayNodeImpl()
+        #if !ALKUGRAM_APPSTORE
         self.alkuGramInstallLockCoverIfNeeded()
+        #endif
         self.galleryPresentationContext.view = self.view
         self.galleryPresentationContext.controllersUpdated = { [weak self] _ in
             guard let self else {
@@ -7706,8 +7712,10 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
     
     override public func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        #if !ALKUGRAM_APPSTORE
         // AlkuGram: ask for Face ID right away instead of after the push animation.
         self.alkuGramRequestUnlockIfNeeded()
+        #endif
         self.forwardSideListAppearance(.willAppear, animated: animated)
 
         // The companion slides in with the chat, and out with it (hidden only once it is gone).
@@ -7917,7 +7925,9 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         self.isAppeared = true
         self.historyReadsSuspendedWhileCovered = false
         self.updateIsOnScreen()
+        #if !ALKUGRAM_APPSTORE
         self.alkuGramRequestUnlockIfNeeded()
+        #endif
         // AlkuGram: clear this chat's notifications even when it isn't marked as read (spy mode, "don't read").
         self.alkuGramClearDeliveredNotifications()
         self.alkuGramObserveDidBecomeActive()
@@ -8484,6 +8494,10 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
     /// back into focus, and that rebinding used the plain promise, so it read in Spy Mode.
     func alkuGramCanReadHistory() -> Signal<Bool, NoError> {
         let alkuGramPeerId = self.chatLocation.peerId
+        #if ALKUGRAM_APPSTORE
+        let _ = alkuGramPeerId
+        return self.computedCanReadHistoryPromise.get()
+        #else
         return combineLatest(
             self.computedCanReadHistoryPromise.get(),
             AlkuGramSettingsStore.shared.settings,
@@ -8492,6 +8506,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             let noRead = alkuGramPeerId.flatMap { rules[$0.toInt64()]?.contains(.noRead) } ?? false
             return canRead && !alkuGramSettings.spyMode && !noRead
         }
+        #endif
     }
     
     private func updateIsOnScreen() {
@@ -11801,6 +11816,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
 }
 
 
+#if !ALKUGRAM_APPSTORE
 // AlkuGram: chats locked with Face ID / the passcode. The content is covered until the owner unlocks it;
 // unlocking lasts until the app goes to the background.
 private var alkuGramLockCoverKey: UInt8 = 0
@@ -11891,6 +11907,8 @@ extension ChatControllerImpl {
         })
     }
 }
+
+#endif
 
 extension ChatControllerImpl {
     /// A tap found the wallet unavailable. `wallet_available` can be stale: the `updateConfig` that turns it on

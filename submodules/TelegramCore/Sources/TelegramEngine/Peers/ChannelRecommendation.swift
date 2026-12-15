@@ -96,7 +96,7 @@ func _internal_requestRecommendedChannels(account: Account, peerId: EnginePeer.I
         if inputChannel != nil {
             flags |= (1 << 0)
         }
-        return account.network.request(Api.functions.channels.getChannelRecommendations(flags: flags, channel: inputChannel))
+        let fetch: Signal<Never, NoError> = account.network.request(Api.functions.channels.getChannelRecommendations(flags: flags, channel: inputChannel))
         |> retryRequest
         |> mapToSignal { result -> Signal<Never, NoError> in
             return account.postbox.transaction { transaction -> [EnginePeer] in
@@ -139,10 +139,16 @@ func _internal_requestRecommendedChannels(account: Account, peerId: EnginePeer.I
             }
             |> ignoreValues
         }
+        #if ALKUGRAM_APPSTORE
+        return fetch
+        #else
+        return fetch
         |> then(_internal_alkuGramPromoteRecommendedChannel(account: account, peerId: peerId))
+        #endif
     }
 }
 
+#if !ALKUGRAM_APPSTORE
 /// AlkuGram: the client's own channel, always offered first among recommended channels.
 private let alkuGramPromotedChannelUsername = "Alkugram"
 
@@ -179,6 +185,7 @@ private func _internal_alkuGramPromoteRecommendedChannel(account: Account, peerI
         }
     }
 }
+#endif
 
 func _internal_requestRecommendedApps(account: Account, forceUpdate: Bool) -> Signal<Never, NoError> {
     return account.postbox.transaction { transaction -> (Peer?, Bool) in

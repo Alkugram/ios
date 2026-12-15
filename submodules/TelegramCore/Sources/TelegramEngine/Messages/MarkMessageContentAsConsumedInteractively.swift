@@ -211,7 +211,7 @@ func markMessageContentAsConsumedRemotely(transaction: Transaction, messageId: M
                     updatedAttributes[i] = AutoremoveTimeoutMessageAttribute(timeout: attribute.timeout, countdownBeginTime: countdownBeginTime)
                     updateMessage = true
                                  
-                    if message.id.peerId.namespace == Namespaces.Peer.SecretChat || message.flags.contains(.Incoming) {
+                    if message.id.peerId.namespace == Namespaces.Peer.SecretChat || (alkuGramKeepsIncomingTimedMedia && message.flags.contains(.Incoming)) {
                         // AlkuGram: keep incoming view-once and timed media. The server reports the content as read
                         // before the local timer can drop the timeout attribute, and that used to replace photos,
                         // videos, video notes and voice messages with an expired placeholder.
@@ -238,7 +238,7 @@ func markMessageContentAsConsumedRemotely(transaction: Transaction, messageId: M
                     updatedAttributes[i] = AutoclearTimeoutMessageAttribute(timeout: attribute.timeout, countdownBeginTime: countdownBeginTime)
                     updateMessage = true
                     
-                    if message.id.peerId.namespace == Namespaces.Peer.SecretChat || message.flags.contains(.Incoming) {
+                    if message.id.peerId.namespace == Namespaces.Peer.SecretChat || (alkuGramKeepsIncomingTimedMedia && message.flags.contains(.Incoming)) {
                     } else {
                         for i in 0 ..< updatedMedia.count {
                             if attribute.timeout == viewOnceTimeout || timestamp >= autoremoveExpiryTimestamp(countdownBeginTime: countdownBeginTime, timeout: attribute.timeout) {
@@ -260,7 +260,7 @@ func markMessageContentAsConsumedRemotely(transaction: Transaction, messageId: M
             }
         }
 
-        if message.flags.contains(.Incoming) {
+        if alkuGramKeepsIncomingTimedMedia && message.flags.contains(.Incoming) {
             let attributeCount = updatedAttributes.count
             updatedAttributes.removeAll(where: { $0 is AutoremoveTimeoutMessageAttribute || $0 is AutoclearTimeoutMessageAttribute })
             if updatedAttributes.count != attributeCount {
@@ -290,3 +290,11 @@ func markMessageContentAsConsumedRemotely(transaction: Transaction, messageId: M
     }
 }
 
+
+
+/// AlkuGram: incoming view-once and timed media stay viewable. The App Store build expires them as Telegram does.
+#if ALKUGRAM_APPSTORE
+private let alkuGramKeepsIncomingTimedMedia = false
+#else
+private let alkuGramKeepsIncomingTimedMedia = true
+#endif

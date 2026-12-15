@@ -479,6 +479,7 @@ public class ChatMessageMediaBubbleContentNode: ChatMessageBubbleContentNode {
                             
                             imageApply(animation, synchronousLoads)
 
+                            #if !ALKUGRAM_APPSTORE
                             let isDeletedInAlbum = item.message.groupingKey != nil && AlkuGramSettingsStore.shared.current.showDeletedMark && item.message.attributes.contains(where: { $0 is RetainedDeletedMessageAttribute })
                             if isDeletedInAlbum {
                                 let markView: UIView
@@ -503,6 +504,8 @@ public class ChatMessageMediaBubbleContentNode: ChatMessageBubbleContentNode {
                                 strongSelf.deletedMarkView = nil
                                 markView.removeFromSuperview()
                             }
+                            
+                            #endif
                             
                             if let selection = selection {
                                 if let selectionNode = strongSelf.selectionNode {

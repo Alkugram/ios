@@ -224,7 +224,7 @@ public class ChatMessageStoryMentionContentNode: ChatMessageBubbleContentNode {
                             let imageFrame = CGRect(origin: CGPoint(x: mediaBackgroundFrame.minX + floorToScreenPixels((mediaBackgroundFrame.width - imageSize.width) / 2.0), y: 15.0), size: imageSize).insetBy(dx: 6.0, dy: 6.0)
                             if let story, let selectedMedia {
                                 if mediaUpdated {
-                                    if story.isForwardingDisabled && !alkuGramIgnoreCopyProtection {
+                                    if story.isForwardingDisabled && !alkuGramStoryCopyProtectionIgnored {
                                         let maxImageSize = CGSize(width: 180.0, height: 180.0).aspectFitted(imageSize)
                                         let boundingImageSize = maxImageSize
                                         
@@ -406,3 +406,12 @@ public class ChatMessageStoryMentionContentNode: ChatMessageBubbleContentNode {
         }
     }
 }
+
+/// AlkuGram: "Save in Protected Chats" lifts a story's capture and save protection. Not in App Store builds.
+#if ALKUGRAM_APPSTORE
+private let alkuGramStoryCopyProtectionIgnored = false
+#else
+private var alkuGramStoryCopyProtectionIgnored: Bool {
+    return alkuGramIgnoreCopyProtection
+}
+#endif

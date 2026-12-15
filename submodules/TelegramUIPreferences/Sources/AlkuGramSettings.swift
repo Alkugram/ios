@@ -114,6 +114,8 @@ public struct AlkuGramSettings: Equatable {
     public var showViewsGain: Bool
     /// Show message IDs next to the time.
     public var showMessageIds: Bool
+    /// Show the "ID · DC · registration" row in user profiles.
+    public var showProfileIdRow: Bool
     /// Voice messages arrive as text: incoming ones are transcribed (on the device without Premium) and shown expanded.
     public var voiceAsText: Bool
     /// Anonymously report (user ID rounded to 100 000 → registration month) pairs Telegram shows, to refine the estimate.
@@ -410,49 +412,25 @@ public final class AlkuGramSettingsStore {
     public static let shared = AlkuGramSettingsStore()
 
     private enum Key: String, CaseIterable {
-        case spyMode = "alkugram.spyMode"
-        case askSpyStories = "alkugram.askSpyStories"
-        case ghostMode = "alkugram.ghostMode"
-        case alwaysOnline = "alkugram.alwaysOnline"
         case unreadCountOnAvatars = "alkugram.unreadCountOnAvatars"
         case showSecondsInTime = "alkugram.showSecondsInTime"
-        case showDeletedMark = "alkugram.showDeletedMark"
-        case dimDeletedMessages = "alkugram.dimDeletedMessages"
         case showEditedMark = "alkugram.showEditedMark"
-        case showEditHistory = "alkugram.showEditHistory"
-        case smartEditHistory = "alkugram.smartEditHistory"
         case hideGroupAvatars = "alkugram.hideGroupAvatars"
         case chatAvatarStories = "alkugram.chatAvatarStories"
         case chatAvatarStoriesOpen = "alkugram.chatAvatarStoriesOpen"
         case hideStories = "alkugram.hideStories"
         case buttonContextMenu = "alkugram.buttonContextMenu"
-        case hideAds = "alkugram.hideAds"
         case islandStyle = "alkugram.islandStyle"
         case islandCaption = "alkugram.islandCaption"
-        case keepAliveInBackground = "alkugram.keepAliveInBackground"
-        case hideWallet = "alkugram.hideWallet"
-        case tripleTapEnabled = "alkugram.tripleTapEnabled"
-        case tripleTapReactions = "alkugram.tripleTapReactions"
         case mentionInlineBotsLimit = "alkugram.mentionInlineBotsLimit"
-        case trackBotMessages = "alkugram.trackBotMessages"
-        case larpOfficialBadge = "alkugram.larpOfficialBadge"
-        case larpBotBadgeFileId = "alkugram.larpBotBadgeFileId"
-        case larpBotBadgeOrganization = "alkugram.larpBotBadgeOrganization"
-        case larpPhoneMode = "alkugram.larpPhoneMode"
-        case larpPhone = "alkugram.larpPhone"
         case backgroundActivityEnabled = "alkugram.backgroundActivityEnabled"
         case liveActivityEnabled = "alkugram.liveActivityEnabled"
         case liveActivityAlways = "alkugram.liveActivityAlways"
         case liveActivityUploads = "alkugram.liveActivityUploads"
-        case liveActivityChatActivity = "alkugram.liveActivityChatActivity"
-        case liveActivityToggles = "alkugram.liveActivityToggles"
         case liveActivityConnection = "alkugram.liveActivityConnection"
         case liveActivityUnread = "alkugram.liveActivityUnread"
         case liveActivityDownloads = "alkugram.liveActivityDownloads"
         case liveActivityMessages = "alkugram.liveActivityMessages"
-        case repeatSendCount = "alkugram.repeatSendCount"
-        case repeatSendIntervalMs = "alkugram.repeatSendIntervalMs"
-        case repeatSendIntervalInMs = "alkugram.repeatSendIntervalInMs"
         case cameraBackResolution = "alkugram.cameraBackResolution"
         case cameraBackFps = "alkugram.cameraBackFps"
         case cameraFrontResolution = "alkugram.cameraFrontResolution"
@@ -463,10 +441,8 @@ public final class AlkuGramSettingsStore {
         case hideExpiredSubscriptions = "alkugram.hideExpiredSubscriptions"
         case showViewsGain = "alkugram.showViewsGain"
         case showMessageIds = "alkugram.showMessageIds"
+        case showProfileIdRow = "alkugram.showProfileIdRow"
         case voiceAsText = "alkugram.voiceAsText"
-        case shareRegistrationDates = "alkugram.shareRegistrationDates"
-        case showAlkuGramPresence = "alkugram.showAlkuGramPresence"
-        case ignoreCopyProtection = "alkugram.ignoreCopyProtection"
         case deleteUnreadAfter = "alkugram.deleteUnreadAfter"
         case backgroundLimitMinutes = "alkugram.backgroundLimitMinutes"
         case longTextMode = "alkugram.longTextMode"
@@ -474,18 +450,47 @@ public final class AlkuGramSettingsStore {
         case massBlockSkipAdmins = "alkugram.massBlockSkipAdmins"
         case massBlockSkipBots = "alkugram.massBlockSkipBots"
         case unreadButtonMode = "alkugram.unreadButtonMode"
-        case explorer = "alkugram.explorer"
-        case showNumberOwnerWallet = "alkugram.showNumberOwnerWallet"
         case giftMarketPrices = "alkugram.giftMarketPrices"
         case transferSpeed = "alkugram.transferSpeed"
         case tabBarItems = "alkugram.tabBarItems"
         case hideTabBarSearch = "alkugram.hideTabBarSearch"
         case disableBotWidgets = "alkugram.disableBotWidgets"
         case localTranslation = "alkugram.localTranslation"
-        case hideNewsAds = "alkugram.hideNewsAds"
         case hideAllChatsFolder = "alkugram.hideAllChatsFolder"
-        case offlineInBackground = "alkugram.offlineInBackground"
         case longRoundVideos = "alkugram.longRoundVideos"
+        #if !ALKUGRAM_APPSTORE
+        case spyMode = "alkugram.spyMode"
+        case askSpyStories = "alkugram.askSpyStories"
+        case ghostMode = "alkugram.ghostMode"
+        case alwaysOnline = "alkugram.alwaysOnline"
+        case showDeletedMark = "alkugram.showDeletedMark"
+        case dimDeletedMessages = "alkugram.dimDeletedMessages"
+        case showEditHistory = "alkugram.showEditHistory"
+        case smartEditHistory = "alkugram.smartEditHistory"
+        case hideAds = "alkugram.hideAds"
+        case keepAliveInBackground = "alkugram.keepAliveInBackground"
+        case hideWallet = "alkugram.hideWallet"
+        case tripleTapEnabled = "alkugram.tripleTapEnabled"
+        case tripleTapReactions = "alkugram.tripleTapReactions"
+        case trackBotMessages = "alkugram.trackBotMessages"
+        case larpOfficialBadge = "alkugram.larpOfficialBadge"
+        case larpBotBadgeFileId = "alkugram.larpBotBadgeFileId"
+        case larpBotBadgeOrganization = "alkugram.larpBotBadgeOrganization"
+        case larpPhoneMode = "alkugram.larpPhoneMode"
+        case larpPhone = "alkugram.larpPhone"
+        case liveActivityChatActivity = "alkugram.liveActivityChatActivity"
+        case liveActivityToggles = "alkugram.liveActivityToggles"
+        case repeatSendCount = "alkugram.repeatSendCount"
+        case repeatSendIntervalMs = "alkugram.repeatSendIntervalMs"
+        case repeatSendIntervalInMs = "alkugram.repeatSendIntervalInMs"
+        case shareRegistrationDates = "alkugram.shareRegistrationDates"
+        case showAlkuGramPresence = "alkugram.showAlkuGramPresence"
+        case ignoreCopyProtection = "alkugram.ignoreCopyProtection"
+        case explorer = "alkugram.explorer"
+        case showNumberOwnerWallet = "alkugram.showNumberOwnerWallet"
+        case hideNewsAds = "alkugram.hideNewsAds"
+        case offlineInBackground = "alkugram.offlineInBackground"
+        #endif
     }
 
     private let defaults = UserDefaults.standard
@@ -497,41 +502,25 @@ public final class AlkuGramSettingsStore {
     private let valuePromise: ValuePromise<AlkuGramSettings>
 
     private init() {
-        self.defaults.register(defaults: [
+        var registered: [String: Any] = [
             Key.unreadCountOnAvatars.rawValue: true,
             Key.showSecondsInTime.rawValue: true,
-            Key.showDeletedMark.rawValue: true,
-            Key.dimDeletedMessages.rawValue: true,
             Key.showEditedMark.rawValue: true,
-            Key.showEditHistory.rawValue: true,
             Key.buttonContextMenu.rawValue: true,
-            Key.askSpyStories.rawValue: true,
             Key.chatAvatarStories.rawValue: true,
             Key.chatAvatarStoriesOpen.rawValue: true,
-            Key.shareRegistrationDates.rawValue: true,
-            Key.hideAds.rawValue: true,
-            Key.hideNewsAds.rawValue: true,
-            Key.offlineInBackground.rawValue: true,
             Key.longRoundVideos.rawValue: true,
             Key.islandStyle.rawValue: 1,
-            Key.keepAliveInBackground.rawValue: false,
-            Key.hideWallet.rawValue: true,
-            Key.tripleTapEnabled.rawValue: true,
-            Key.tripleTapReactions.rawValue: ["b:👍", "b:❤", "b:🔥"],
             Key.mentionInlineBotsLimit.rawValue: 3,
             Key.backgroundActivityEnabled.rawValue: true,
             Key.liveActivityEnabled.rawValue: true,
             Key.liveActivityUploads.rawValue: true,
-            Key.liveActivityChatActivity.rawValue: true,
-            Key.liveActivityToggles.rawValue: true,
             Key.liveActivityConnection.rawValue: true,
             Key.liveActivityUnread.rawValue: true,
             Key.liveActivityDownloads.rawValue: true,
             Key.liveActivityMessages.rawValue: true,
             // Island messages keep the app awake in the background; "always" kept phones warm and draining.
             Key.backgroundLimitMinutes.rawValue: 15,
-            Key.repeatSendCount.rawValue: 5,
-            Key.repeatSendIntervalMs.rawValue: 1000,
             Key.cameraBackResolution.rawValue: 1,
             Key.cameraBackFps.rawValue: 30,
             Key.cameraFrontResolution.rawValue: 1,
@@ -539,13 +528,33 @@ public final class AlkuGramSettingsStore {
             Key.roundVideoQuality.rawValue: 1,
             Key.hideExpiredSubscriptions.rawValue: true,
             Key.showViewsGain.rawValue: true,
-            Key.ignoreCopyProtection.rawValue: true,
+            Key.showProfileIdRow.rawValue: true,
             Key.massBlockSkipContacts.rawValue: true,
             Key.massBlockSkipAdmins.rawValue: true,
             Key.massBlockSkipBots.rawValue: true,
-            Key.showAlkuGramPresence.rawValue: true,
             Key.transferSpeed.rawValue: 1
-        ])
+        ]
+        #if !ALKUGRAM_APPSTORE
+        registered[Key.showDeletedMark.rawValue] = true
+        registered[Key.dimDeletedMessages.rawValue] = true
+        registered[Key.showEditHistory.rawValue] = true
+        registered[Key.askSpyStories.rawValue] = true
+        registered[Key.shareRegistrationDates.rawValue] = true
+        registered[Key.hideAds.rawValue] = true
+        registered[Key.hideNewsAds.rawValue] = true
+        registered[Key.offlineInBackground.rawValue] = true
+        registered[Key.keepAliveInBackground.rawValue] = false
+        registered[Key.hideWallet.rawValue] = true
+        registered[Key.tripleTapEnabled.rawValue] = true
+        registered[Key.tripleTapReactions.rawValue] = ["b:👍", "b:❤", "b:🔥"]
+        registered[Key.liveActivityChatActivity.rawValue] = true
+        registered[Key.liveActivityToggles.rawValue] = true
+        registered[Key.repeatSendCount.rawValue] = 5
+        registered[Key.repeatSendIntervalMs.rawValue] = 1000
+        registered[Key.ignoreCopyProtection.rawValue] = true
+        registered[Key.showAlkuGramPresence.rawValue] = true
+        #endif
+        self.defaults.register(defaults: registered)
         // Every settings save writes all keys, so the old "never stop" default (0) is stored for nearly everyone.
         // Move it to 15 minutes once; choosing "always" again afterwards is kept.
         let limitMigrationKey = "alkugram.backgroundLimitMigrated.v1"
@@ -556,7 +565,9 @@ public final class AlkuGramSettingsStore {
             self.defaults.set(true, forKey: limitMigrationKey)
         }
         let initial = AlkuGramSettingsStore.read(self.defaults)
+        #if !ALKUGRAM_APPSTORE
         alkuGramIgnoreCopyProtection = initial.ignoreCopyProtection
+        #endif
         self.cached = Atomic(value: initial)
         self.effective = Atomic(value: initial)
         self.valuePromise = ValuePromise(initial, ignoreRepeated: true)
@@ -569,50 +580,50 @@ public final class AlkuGramSettingsStore {
         func int(_ key: Key) -> Int {
             return defaults.integer(forKey: key.rawValue)
         }
-        return AlkuGramSettings(
-            spyMode: bool(.spyMode),
-            askSpyStories: bool(.askSpyStories),
-            ghostMode: bool(.ghostMode),
-            alwaysOnline: bool(.alwaysOnline),
+        var result = AlkuGramSettings(
+            spyMode: false,
+            askSpyStories: false,
+            ghostMode: false,
+            alwaysOnline: false,
             unreadCountOnAvatars: bool(.unreadCountOnAvatars),
             showSecondsInTime: bool(.showSecondsInTime),
-            showDeletedMark: bool(.showDeletedMark),
-            dimDeletedMessages: bool(.dimDeletedMessages),
+            showDeletedMark: false,
+            dimDeletedMessages: false,
             showEditedMark: bool(.showEditedMark),
-            showEditHistory: bool(.showEditHistory),
-            smartEditHistory: bool(.smartEditHistory),
+            showEditHistory: false,
+            smartEditHistory: false,
             hideGroupAvatars: bool(.hideGroupAvatars),
             chatAvatarStories: bool(.chatAvatarStories),
             chatAvatarStoriesOpen: bool(.chatAvatarStoriesOpen),
             hideStories: bool(.hideStories),
             buttonContextMenu: bool(.buttonContextMenu),
-            hideAds: bool(.hideAds),
+            hideAds: false,
             islandStyle: int(.islandStyle),
             islandCaption: bool(.islandCaption),
-            keepAliveInBackground: bool(.keepAliveInBackground),
-            hideWallet: bool(.hideWallet),
-            tripleTapEnabled: bool(.tripleTapEnabled),
-            tripleTapReactions: defaults.stringArray(forKey: Key.tripleTapReactions.rawValue) ?? [],
+            keepAliveInBackground: false,
+            hideWallet: false,
+            tripleTapEnabled: false,
+            tripleTapReactions: [],
             mentionInlineBotsLimit: int(.mentionInlineBotsLimit),
-            trackBotMessages: bool(.trackBotMessages),
-            larpOfficialBadge: bool(.larpOfficialBadge),
-            larpBotBadgeFileId: (defaults.object(forKey: Key.larpBotBadgeFileId.rawValue) as? NSNumber)?.int64Value ?? 0,
-            larpBotBadgeOrganization: defaults.string(forKey: Key.larpBotBadgeOrganization.rawValue) ?? "",
-            larpPhoneMode: int(.larpPhoneMode),
-            larpPhone: defaults.string(forKey: Key.larpPhone.rawValue) ?? "",
+            trackBotMessages: false,
+            larpOfficialBadge: false,
+            larpBotBadgeFileId: 0,
+            larpBotBadgeOrganization: "",
+            larpPhoneMode: 0,
+            larpPhone: "",
             backgroundActivityEnabled: bool(.backgroundActivityEnabled),
             liveActivityEnabled: bool(.liveActivityEnabled),
             liveActivityAlways: bool(.liveActivityAlways),
             liveActivityUploads: bool(.liveActivityUploads),
-            liveActivityChatActivity: bool(.liveActivityChatActivity),
-            liveActivityToggles: bool(.liveActivityToggles),
+            liveActivityChatActivity: false,
+            liveActivityToggles: false,
             liveActivityConnection: bool(.liveActivityConnection),
             liveActivityUnread: bool(.liveActivityUnread),
             liveActivityDownloads: bool(.liveActivityDownloads),
             liveActivityMessages: bool(.liveActivityMessages),
-            repeatSendCount: int(.repeatSendCount),
-            repeatSendIntervalMs: int(.repeatSendIntervalMs),
-            repeatSendIntervalInMs: bool(.repeatSendIntervalInMs),
+            repeatSendCount: 0,
+            repeatSendIntervalMs: 0,
+            repeatSendIntervalInMs: false,
             cameraBackResolution: int(.cameraBackResolution),
             cameraBackFps: int(.cameraBackFps),
             cameraFrontResolution: int(.cameraFrontResolution),
@@ -623,9 +634,10 @@ public final class AlkuGramSettingsStore {
             hideExpiredSubscriptions: bool(.hideExpiredSubscriptions),
             showViewsGain: bool(.showViewsGain),
             showMessageIds: bool(.showMessageIds),
+            showProfileIdRow: bool(.showProfileIdRow),
             voiceAsText: bool(.voiceAsText),
-            shareRegistrationDates: bool(.shareRegistrationDates),
-            ignoreCopyProtection: bool(.ignoreCopyProtection),
+            shareRegistrationDates: false,
+            ignoreCopyProtection: false,
             deleteUnreadAfter: int(.deleteUnreadAfter),
             backgroundLimitMinutes: int(.backgroundLimitMinutes),
             longTextMode: int(.longTextMode),
@@ -633,9 +645,9 @@ public final class AlkuGramSettingsStore {
             massBlockSkipAdmins: bool(.massBlockSkipAdmins),
             massBlockSkipBots: bool(.massBlockSkipBots),
             unreadButtonMode: int(.unreadButtonMode),
-            showAlkuGramPresence: bool(.showAlkuGramPresence),
-            explorer: int(.explorer),
-            showNumberOwnerWallet: bool(.showNumberOwnerWallet),
+            showAlkuGramPresence: false,
+            explorer: 0,
+            showNumberOwnerWallet: false,
             giftMarketPrices: bool(.giftMarketPrices),
             transferSpeed: int(.transferSpeed),
             tabBarItems: (defaults.string(forKey: Key.tabBarItems.rawValue) ?? "").split(separator: ",").map(String.init).filter { !$0.isEmpty },
@@ -643,11 +655,47 @@ public final class AlkuGramSettingsStore {
             hideTabBarSearch: bool(.hideTabBarSearch),
             disableBotWidgets: bool(.disableBotWidgets),
             localTranslation: bool(.localTranslation),
-            hideNewsAds: bool(.hideNewsAds),
+            hideNewsAds: false,
             hideAllChatsFolder: bool(.hideAllChatsFolder),
-            offlineInBackground: bool(.offlineInBackground),
+            offlineInBackground: false,
             longRoundVideos: bool(.longRoundVideos)
         )
+        #if !ALKUGRAM_APPSTORE
+        result.spyMode = bool(.spyMode)
+        result.askSpyStories = bool(.askSpyStories)
+        result.ghostMode = bool(.ghostMode)
+        result.alwaysOnline = bool(.alwaysOnline)
+        result.showDeletedMark = bool(.showDeletedMark)
+        result.dimDeletedMessages = bool(.dimDeletedMessages)
+        result.showEditHistory = bool(.showEditHistory)
+        result.smartEditHistory = bool(.smartEditHistory)
+        result.hideAds = bool(.hideAds)
+        result.keepAliveInBackground = bool(.keepAliveInBackground)
+        result.hideWallet = bool(.hideWallet)
+        result.tripleTapEnabled = bool(.tripleTapEnabled)
+        result.tripleTapReactions = defaults.stringArray(forKey: Key.tripleTapReactions.rawValue) ?? []
+        result.trackBotMessages = bool(.trackBotMessages)
+        result.larpOfficialBadge = bool(.larpOfficialBadge)
+        result.larpBotBadgeFileId = (defaults.object(forKey: Key.larpBotBadgeFileId.rawValue) as? NSNumber)?.int64Value ?? 0
+        result.larpBotBadgeOrganization = defaults.string(forKey: Key.larpBotBadgeOrganization.rawValue) ?? ""
+        result.larpPhoneMode = int(.larpPhoneMode)
+        result.larpPhone = defaults.string(forKey: Key.larpPhone.rawValue) ?? ""
+        result.liveActivityChatActivity = bool(.liveActivityChatActivity)
+        result.liveActivityToggles = bool(.liveActivityToggles)
+        result.repeatSendCount = int(.repeatSendCount)
+        result.repeatSendIntervalMs = int(.repeatSendIntervalMs)
+        result.repeatSendIntervalInMs = bool(.repeatSendIntervalInMs)
+        result.shareRegistrationDates = bool(.shareRegistrationDates)
+        result.ignoreCopyProtection = bool(.ignoreCopyProtection)
+        result.showAlkuGramPresence = bool(.showAlkuGramPresence)
+        result.explorer = int(.explorer)
+        result.showNumberOwnerWallet = bool(.showNumberOwnerWallet)
+        result.hideNewsAds = bool(.hideNewsAds)
+        result.offlineInBackground = bool(.offlineInBackground)
+        #else
+        result = AlkuGramSettingsStore.appStoreRestricted(result)
+        #endif
+        return result
     }
 
     /// Cached in memory: safe to read from message layout on any thread.
@@ -660,6 +708,7 @@ public final class AlkuGramSettingsStore {
         return self.cached.with { $0 }
     }
 
+    #if !ALKUGRAM_APPSTORE
     /// Interface options a plugin may change for as long as it is loaded (`alkugram_ui.set_options`). Never stored:
     /// unloading the plugin, or relaunching, brings back the user's own values.
     public static let pluginOverridableKeys: [String] = ["hide_stories", "hide_group_avatars", "unread_count_on_avatars", "show_seconds", "show_message_ids", "show_deleted_mark", "dim_deleted", "show_edited_mark", "hide_tab_bar_search", "hide_wallet", "island_style", "island_caption", "tab_bar_items", "unread_button_mode", "disable_bot_widgets", "long_text_mode"]
@@ -669,7 +718,13 @@ public final class AlkuGramSettingsStore {
         self.publish(self.cached.with { $0 })
     }
 
+    #endif
+
     private func publish(_ stored: AlkuGramSettings) {
+        #if ALKUGRAM_APPSTORE
+        let _ = self.overrides
+        let value = stored
+        #else
         let overrides = self.overrides.with { $0 }
         var value = stored
         func bool(_ key: String, _ apply: (inout AlkuGramSettings, Bool) -> Void) {
@@ -691,6 +746,7 @@ public final class AlkuGramSettingsStore {
         bool("unread_count_on_avatars") { $0.unreadCountOnAvatars = $1 }
         bool("show_seconds") { $0.showSecondsInTime = $1 }
         bool("show_message_ids") { $0.showMessageIds = $1 }
+        bool("show_profile_id_row") { $0.showProfileIdRow = $1 }
         bool("show_deleted_mark") { $0.showDeletedMark = $1 }
         bool("dim_deleted") { $0.dimDeletedMessages = $1 }
         bool("show_edited_mark") { $0.showEditedMark = $1 }
@@ -708,6 +764,7 @@ public final class AlkuGramSettingsStore {
                 value.tabBarItemsConfigured = true
             }
         }
+        #endif
         let _ = self.effective.swap(value)
         self.valuePromise.set(value)
     }
@@ -728,6 +785,43 @@ public final class AlkuGramSettingsStore {
     }
     
     private static func appStoreRestricted(_ settings: AlkuGramSettings) -> AlkuGramSettings {
+        #if ALKUGRAM_APPSTORE
+        // The App Store build has none of these features (their code is compiled out and no screen can turn them
+        // on); the values are pinned so the code that still reads them behaves as stock Telegram.
+        var settings = settings
+        settings.spyMode = false
+        settings.askSpyStories = false
+        settings.ghostMode = false
+        settings.alwaysOnline = false
+        settings.offlineInBackground = false
+        settings.ignoreCopyProtection = false
+        settings.hideAds = false
+        settings.hideNewsAds = false
+        settings.showDeletedMark = false
+        settings.dimDeletedMessages = false
+        settings.showEditHistory = false
+        settings.smartEditHistory = false
+        settings.trackBotMessages = false
+        settings.showAlkuGramPresence = false
+        settings.shareRegistrationDates = false
+        settings.tripleTapEnabled = false
+        settings.tripleTapReactions = []
+        settings.showNumberOwnerWallet = false
+        settings.liveActivityToggles = false
+        settings.liveActivityChatActivity = false
+        settings.keepAliveInBackground = false
+        settings.hideWallet = false
+        settings.explorer = 0
+        settings.larpOfficialBadge = false
+        settings.larpBotBadgeFileId = 0
+        settings.larpBotBadgeOrganization = ""
+        settings.larpPhoneMode = 0
+        settings.larpPhone = ""
+        settings.repeatSendCount = 0
+        settings.repeatSendIntervalMs = 0
+        settings.repeatSendIntervalInMs = false
+        return settings
+        #else
         guard isAppStoreBuild else {
             return settings
         }
@@ -737,55 +831,104 @@ public final class AlkuGramSettingsStore {
         settings.larpBotBadgeFileId = 0
         settings.larpPhoneMode = 0
         return settings
+        #endif
     }
     
     public func update(_ f: (AlkuGramSettings) -> AlkuGramSettings) {
         let updated = AlkuGramSettingsStore.appStoreRestricted(f(self.cached.with { $0 }))
         let _ = self.cached.swap(updated)
         let defaults = self.defaults
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.spyMode, forKey: Key.spyMode.rawValue)
+        #endif
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.askSpyStories, forKey: Key.askSpyStories.rawValue)
+        #endif
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.ghostMode, forKey: Key.ghostMode.rawValue)
+        #endif
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.alwaysOnline, forKey: Key.alwaysOnline.rawValue)
+        #endif
         defaults.set(updated.unreadCountOnAvatars, forKey: Key.unreadCountOnAvatars.rawValue)
         defaults.set(updated.showSecondsInTime, forKey: Key.showSecondsInTime.rawValue)
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.showDeletedMark, forKey: Key.showDeletedMark.rawValue)
+        #endif
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.dimDeletedMessages, forKey: Key.dimDeletedMessages.rawValue)
+        #endif
         defaults.set(updated.showEditedMark, forKey: Key.showEditedMark.rawValue)
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.showEditHistory, forKey: Key.showEditHistory.rawValue)
+        #endif
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.smartEditHistory, forKey: Key.smartEditHistory.rawValue)
+        #endif
         defaults.set(updated.hideGroupAvatars, forKey: Key.hideGroupAvatars.rawValue)
         defaults.set(updated.chatAvatarStories, forKey: Key.chatAvatarStories.rawValue)
         defaults.set(updated.chatAvatarStoriesOpen, forKey: Key.chatAvatarStoriesOpen.rawValue)
         defaults.set(updated.hideStories, forKey: Key.hideStories.rawValue)
         defaults.set(updated.buttonContextMenu, forKey: Key.buttonContextMenu.rawValue)
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.hideAds, forKey: Key.hideAds.rawValue)
+        #endif
         defaults.set(updated.islandStyle, forKey: Key.islandStyle.rawValue)
         defaults.set(updated.islandCaption, forKey: Key.islandCaption.rawValue)
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.keepAliveInBackground, forKey: Key.keepAliveInBackground.rawValue)
+        #endif
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.hideWallet, forKey: Key.hideWallet.rawValue)
+        #endif
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.tripleTapEnabled, forKey: Key.tripleTapEnabled.rawValue)
+        #endif
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.tripleTapReactions, forKey: Key.tripleTapReactions.rawValue)
+        #endif
         defaults.set(updated.mentionInlineBotsLimit, forKey: Key.mentionInlineBotsLimit.rawValue)
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.trackBotMessages, forKey: Key.trackBotMessages.rawValue)
+        #endif
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.larpOfficialBadge, forKey: Key.larpOfficialBadge.rawValue)
+        #endif
+        #if !ALKUGRAM_APPSTORE
         defaults.set(NSNumber(value: updated.larpBotBadgeFileId), forKey: Key.larpBotBadgeFileId.rawValue)
+        #endif
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.larpBotBadgeOrganization, forKey: Key.larpBotBadgeOrganization.rawValue)
+        #endif
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.larpPhoneMode, forKey: Key.larpPhoneMode.rawValue)
+        #endif
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.larpPhone, forKey: Key.larpPhone.rawValue)
+        #endif
         defaults.set(updated.backgroundActivityEnabled, forKey: Key.backgroundActivityEnabled.rawValue)
         defaults.set(updated.liveActivityEnabled, forKey: Key.liveActivityEnabled.rawValue)
         defaults.set(updated.liveActivityAlways, forKey: Key.liveActivityAlways.rawValue)
         defaults.set(updated.liveActivityUploads, forKey: Key.liveActivityUploads.rawValue)
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.liveActivityChatActivity, forKey: Key.liveActivityChatActivity.rawValue)
+        #endif
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.liveActivityToggles, forKey: Key.liveActivityToggles.rawValue)
+        #endif
         defaults.set(updated.liveActivityConnection, forKey: Key.liveActivityConnection.rawValue)
         defaults.set(updated.liveActivityUnread, forKey: Key.liveActivityUnread.rawValue)
         defaults.set(updated.liveActivityDownloads, forKey: Key.liveActivityDownloads.rawValue)
         defaults.set(updated.liveActivityMessages, forKey: Key.liveActivityMessages.rawValue)
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.repeatSendCount, forKey: Key.repeatSendCount.rawValue)
+        #endif
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.repeatSendIntervalMs, forKey: Key.repeatSendIntervalMs.rawValue)
+        #endif
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.repeatSendIntervalInMs, forKey: Key.repeatSendIntervalInMs.rawValue)
+        #endif
         defaults.set(updated.cameraBackResolution, forKey: Key.cameraBackResolution.rawValue)
         defaults.set(updated.cameraBackFps, forKey: Key.cameraBackFps.rawValue)
         defaults.set(updated.cameraFrontResolution, forKey: Key.cameraFrontResolution.rawValue)
@@ -796,9 +939,14 @@ public final class AlkuGramSettingsStore {
         defaults.set(updated.hideExpiredSubscriptions, forKey: Key.hideExpiredSubscriptions.rawValue)
         defaults.set(updated.showViewsGain, forKey: Key.showViewsGain.rawValue)
         defaults.set(updated.showMessageIds, forKey: Key.showMessageIds.rawValue)
+        defaults.set(updated.showProfileIdRow, forKey: Key.showProfileIdRow.rawValue)
         defaults.set(updated.voiceAsText, forKey: Key.voiceAsText.rawValue)
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.shareRegistrationDates, forKey: Key.shareRegistrationDates.rawValue)
+        #endif
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.ignoreCopyProtection, forKey: Key.ignoreCopyProtection.rawValue)
+        #endif
         defaults.set(updated.deleteUnreadAfter, forKey: Key.deleteUnreadAfter.rawValue)
         defaults.set(updated.backgroundLimitMinutes, forKey: Key.backgroundLimitMinutes.rawValue)
         defaults.set(updated.longTextMode, forKey: Key.longTextMode.rawValue)
@@ -806,9 +954,15 @@ public final class AlkuGramSettingsStore {
         defaults.set(updated.massBlockSkipAdmins, forKey: Key.massBlockSkipAdmins.rawValue)
         defaults.set(updated.massBlockSkipBots, forKey: Key.massBlockSkipBots.rawValue)
         defaults.set(updated.unreadButtonMode, forKey: Key.unreadButtonMode.rawValue)
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.showAlkuGramPresence, forKey: Key.showAlkuGramPresence.rawValue)
+        #endif
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.explorer, forKey: Key.explorer.rawValue)
+        #endif
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.showNumberOwnerWallet, forKey: Key.showNumberOwnerWallet.rawValue)
+        #endif
         defaults.set(updated.giftMarketPrices, forKey: Key.giftMarketPrices.rawValue)
         defaults.set(updated.transferSpeed, forKey: Key.transferSpeed.rawValue)
         if updated.tabBarItemsConfigured {
@@ -819,11 +973,17 @@ public final class AlkuGramSettingsStore {
         defaults.set(updated.hideTabBarSearch, forKey: Key.hideTabBarSearch.rawValue)
         defaults.set(updated.disableBotWidgets, forKey: Key.disableBotWidgets.rawValue)
         defaults.set(updated.localTranslation, forKey: Key.localTranslation.rawValue)
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.hideNewsAds, forKey: Key.hideNewsAds.rawValue)
+        #endif
         defaults.set(updated.hideAllChatsFolder, forKey: Key.hideAllChatsFolder.rawValue)
+        #if !ALKUGRAM_APPSTORE
         defaults.set(updated.offlineInBackground, forKey: Key.offlineInBackground.rawValue)
+        #endif
         defaults.set(updated.longRoundVideos, forKey: Key.longRoundVideos.rawValue)
+        #if !ALKUGRAM_APPSTORE
         alkuGramIgnoreCopyProtection = updated.ignoreCopyProtection
+        #endif
         self.publish(updated)
     }
 }

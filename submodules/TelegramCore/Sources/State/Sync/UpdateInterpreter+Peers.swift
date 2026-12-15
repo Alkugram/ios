@@ -186,7 +186,9 @@ extension UpdateInterpreter {
     mutating func applyPeerSettings(_ updatePeerSettingsData: Api.Update.Cons_updatePeerSettings) {
         let (peer, settings) = (updatePeerSettingsData.peer, updatePeerSettingsData.settings)
         let peerStatusSettings = PeerStatusSettings(apiSettings: settings)
+#if !ALKUGRAM_APPSTORE
         alkuGramReportRegistrationMonth(peerId: peer.peerId, settings: peerStatusSettings)
+#endif
         updatedState.updateCachedPeerData(peer.peerId, { current in
             if peer.peerId.namespace == Namespaces.Peer.CloudUser {
                 let previous: CachedUserData

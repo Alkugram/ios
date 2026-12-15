@@ -4290,6 +4290,7 @@ private final class ChatRateTranscriptionContextItemNode: ASDisplayNode, Context
 /// AlkuGram hidden messages: copies what the bubble shows (the real text for a device it was sealed for, the cover
 /// otherwise), never the invisible payload.
 private func alkuGramStoreMessageText(_ text: String, entities: [MessageTextEntity]?, accountPeerId: EnginePeer.Id) {
+    #if !ALKUGRAM_APPSTORE
     if AlkuGramHidden.containsPayload(text) {
         if let revealed = AlkuGramHidden.shared.reveal(text: text, accountPeerId: accountPeerId) {
             storeMessageTextInPasteboard(revealed.hidden, entities: nil)
@@ -4298,5 +4299,8 @@ private func alkuGramStoreMessageText(_ text: String, entities: [MessageTextEnti
         }
         return
     }
+    #else
+    let _ = accountPeerId
+    #endif
     storeMessageTextInPasteboard(text, entities: entities)
 }

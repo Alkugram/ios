@@ -249,10 +249,12 @@ private final class UniversalVideoGalleryItemOverlayNode: GalleryOverlayContentN
         }
         self.message = message
         
+        #if !ALKUGRAM_APPSTORE
         // AlkuGram: "hide ads" skips video ads.
         if AlkuGramSettingsStore.shared.current.hideAds {
             return
         }
+        #endif
         
         let adContext = context.engine.messages.adMessages(peerId: message.id.peerId, messageId: message.id)
         self.adContext = adContext

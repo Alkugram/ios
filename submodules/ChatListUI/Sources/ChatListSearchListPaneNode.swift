@@ -2807,10 +2807,12 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                                 return ([FoundPeer(peer: byId, subscribers: nil)] + result.0.filter { $0.peer.id != byId.id }, result.1.filter { $0.peer.id != byId.id })
                             }
                             |> mapToSignal { result -> Signal<([FoundPeer], [FoundPeer], [AdPeer], Bool), NoError> in
+                                #if !ALKUGRAM_APPSTORE
                                 // AlkuGram: "hide ads" skips sponsored search results.
                                 if AlkuGramSettingsStore.shared.current.hideAds {
                                     return .single((result.0, result.1, [], false))
                                 }
+                                #endif
                                 return context.engine.peers.searchAdPeers(query: query)
                                 |> map { adPeers in
                                     return (result.0, result.1, adPeers, false)

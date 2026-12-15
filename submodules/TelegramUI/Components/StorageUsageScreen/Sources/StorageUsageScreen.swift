@@ -382,7 +382,11 @@ final class StorageUsageScreenComponent: Component {
             case .logs:
                 return alkuL("Логи и временные файлы", "Logs and Temporary Files", "日志与临时文件", "السجلات والملفات المؤقتة")
             case .oneTimeMedia:
+                #if ALKUGRAM_APPSTORE
+                return strings.StorageManagement_SectionOther
+                #else
                 return alkuL("Одноразовые фото и видео", "One-Time Photos and Videos", "阅后即焚的照片和视频", "صور وفيديو لمرة واحدة")
+                #endif
             }
         }
         
@@ -1408,6 +1412,25 @@ final class StorageUsageScreenComponent: Component {
             
             contentHeight += environment.statusBarHeight + topInset
             
+            // AlkuGram: kept view-once media has no category in App Store builds, which keep none.
+            #if ALKUGRAM_APPSTORE
+            let allCategories: [Category] = [
+                .photos,
+                .videos,
+                .files,
+                .music,
+                .stickers,
+                .avatars,
+                .misc,
+                .stories,
+                .voiceMessages,
+                .animationCache,
+                .previewCache,
+                .messageDatabase,
+                .chatDatabase,
+                .logs
+            ]
+            #else
             let allCategories: [Category] = [
                 .photos,
                 .videos,
@@ -1425,6 +1448,7 @@ final class StorageUsageScreenComponent: Component {
                 .logs,
                 .oneTimeMedia
             ]
+            #endif
             
             var listCategories: [StorageCategoriesComponent.CategoryData] = []
             

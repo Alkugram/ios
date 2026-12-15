@@ -253,7 +253,7 @@ func chatHistoryEntriesForView(
         
         // AlkuGram: a hidden message whose cover is one emoji (😂, 👍) is still text: the payload's variation selectors
         // join that emoji's grapheme, so it would otherwise show as a big emoji and never be revealed.
-        if presentationData.largeEmoji, message.media.isEmpty, !AlkuGramHidden.containsPayload(message.text) {
+        if presentationData.largeEmoji, message.media.isEmpty, !alkuGramIsHiddenMessageText(message.text) {
             if messageIsEligibleForLargeCustomEmoji(EngineMessage(message)) {
                 contentTypeHint = .animatedEmoji
             } else if stickersEnabled && message.text.count == 1, let _ = associatedData.animatedEmojiStickers[message.text.basicEmoji.0], (message.textEntitiesAttribute?.entities.isEmpty ?? true) {
@@ -509,7 +509,7 @@ func chatHistoryEntriesForView(
                     }
                     
                     var contentTypeHint: ChatMessageEntryContentType = .generic
-                    if presentationData.largeEmoji, topMessage.media.isEmpty, !AlkuGramHidden.containsPayload(topMessage.text) {
+                    if presentationData.largeEmoji, topMessage.media.isEmpty, !alkuGramIsHiddenMessageText(topMessage.text) {
                         if messageIsEligibleForLargeCustomEmoji(EngineMessage(topMessage)) {
                             contentTypeHint = .animatedEmoji
                         } else if stickersEnabled && topMessage.text.count == 1, let _ = associatedData.animatedEmojiStickers[topMessage.text.basicEmoji.0] {
@@ -936,4 +936,13 @@ func chatHistoryEntriesForView(
 //        #endif
         return (entries, currentState)
     }
+}
+
+/// AlkuGram: whether a message text carries a hidden-message payload (none in the App Store build).
+private func alkuGramIsHiddenMessageText(_ text: String) -> Bool {
+    #if ALKUGRAM_APPSTORE
+    return false
+    #else
+    return AlkuGramHidden.containsPayload(text)
+    #endif
 }

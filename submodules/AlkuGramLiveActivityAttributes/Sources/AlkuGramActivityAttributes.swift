@@ -20,6 +20,7 @@ public struct AlkuGramActivityTransfer: Codable, Hashable {
     }
 }
 
+#if !ALKUGRAM_APPSTORE
 public struct AlkuGramActivityChat: Codable, Hashable {
     /// "печатает…", "выбирает стикер…"
     public var text: String
@@ -35,6 +36,7 @@ public struct AlkuGramActivityChat: Codable, Hashable {
         self.additionalCount = additionalCount
     }
 }
+#endif
 
 /// The latest incoming message, shown while the app is in the background (a stand-in for push notifications).
 public struct AlkuGramActivityMessage: Codable, Hashable {
@@ -65,11 +67,13 @@ public struct AlkuGramActivityMessage: Codable, Hashable {
 public struct AlkuGramActivityContentState: Codable, Hashable {
     public var uploads: AlkuGramActivityTransfer?
     public var downloads: AlkuGramActivityTransfer?
+    #if !ALKUGRAM_APPSTORE
     public var chatActivity: AlkuGramActivityChat?
     /// nil when the toggles block is hidden.
     public var spyMode: Bool?
     public var ghostMode: Bool?
     public var alwaysOnline: Bool?
+    #endif
     /// nil when the connection block is hidden.
     public var connection: String?
     public var backgroundSince: Date?
@@ -84,6 +88,19 @@ public struct AlkuGramActivityContentState: Codable, Hashable {
     /// Latest incoming message (nil when the block is off or nothing new).
     public var message: AlkuGramActivityMessage?
 
+    #if ALKUGRAM_APPSTORE
+    public init(uploads: AlkuGramActivityTransfer?, downloads: AlkuGramActivityTransfer?, connection: String?, backgroundSince: Date?, unreadCount: Int?, isEnglish: Bool? = nil, isConnected: Bool? = nil, message: AlkuGramActivityMessage? = nil, uiLanguage: String? = nil) {
+        self.uploads = uploads
+        self.downloads = downloads
+        self.connection = connection
+        self.backgroundSince = backgroundSince
+        self.unreadCount = unreadCount
+        self.isEnglish = isEnglish
+        self.isConnected = isConnected
+        self.message = message
+        self.uiLanguage = uiLanguage
+    }
+    #else
     public init(uploads: AlkuGramActivityTransfer?, downloads: AlkuGramActivityTransfer?, chatActivity: AlkuGramActivityChat?, spyMode: Bool?, ghostMode: Bool?, alwaysOnline: Bool?, connection: String?, backgroundSince: Date?, unreadCount: Int?, isEnglish: Bool? = nil, isConnected: Bool? = nil, message: AlkuGramActivityMessage? = nil, uiLanguage: String? = nil) {
         self.uploads = uploads
         self.downloads = downloads
@@ -99,19 +116,26 @@ public struct AlkuGramActivityContentState: Codable, Hashable {
         self.message = message
         self.uiLanguage = uiLanguage
     }
+    #endif
 
     private enum CodingKeys: String, CodingKey {
+        #if ALKUGRAM_APPSTORE
+        case uploads, downloads, connection, backgroundSince, unreadCount, isEnglish, isConnected, message, uiLanguage
+        #else
         case uploads, downloads, chatActivity, spyMode, ghostMode, alwaysOnline, connection, backgroundSince, unreadCount, isEnglish, isConnected, message, uiLanguage
+        #endif
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.uploads = try container.decodeIfPresent(AlkuGramActivityTransfer.self, forKey: .uploads)
         self.downloads = try container.decodeIfPresent(AlkuGramActivityTransfer.self, forKey: .downloads)
+        #if !ALKUGRAM_APPSTORE
         self.chatActivity = try container.decodeIfPresent(AlkuGramActivityChat.self, forKey: .chatActivity)
         self.spyMode = try container.decodeIfPresent(Bool.self, forKey: .spyMode)
         self.ghostMode = try container.decodeIfPresent(Bool.self, forKey: .ghostMode)
         self.alwaysOnline = try container.decodeIfPresent(Bool.self, forKey: .alwaysOnline)
+        #endif
         self.connection = try container.decodeIfPresent(String.self, forKey: .connection)
         self.backgroundSince = try container.decodeIfPresent(Date.self, forKey: .backgroundSince)
         self.unreadCount = try container.decodeIfPresent(Int.self, forKey: .unreadCount)
@@ -125,10 +149,12 @@ public struct AlkuGramActivityContentState: Codable, Hashable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeIfPresent(self.uploads, forKey: .uploads)
         try container.encodeIfPresent(self.downloads, forKey: .downloads)
+        #if !ALKUGRAM_APPSTORE
         try container.encodeIfPresent(self.chatActivity, forKey: .chatActivity)
         try container.encodeIfPresent(self.spyMode, forKey: .spyMode)
         try container.encodeIfPresent(self.ghostMode, forKey: .ghostMode)
         try container.encodeIfPresent(self.alwaysOnline, forKey: .alwaysOnline)
+        #endif
         try container.encodeIfPresent(self.connection, forKey: .connection)
         try container.encodeIfPresent(self.backgroundSince, forKey: .backgroundSince)
         try container.encodeIfPresent(self.unreadCount, forKey: .unreadCount)
@@ -143,10 +169,12 @@ public struct AlkuGramActivityContentState: Codable, Hashable {
 public enum AlkuGramActivityLink: String {
     case open
     case cancelUploads = "cancel-uploads"
+    #if !ALKUGRAM_APPSTORE
     case stopActivity = "stop-activity"
     case toggleSpy = "toggle-spy"
     case toggleGhost = "toggle-ghost"
     case toggleOnline = "toggle-online"
+    #endif
     case openMessage = "open-message"
 
     public var url: URL {

@@ -734,10 +734,12 @@ public func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNode
         if let peerId = peerId, state.pendingRemovalItemIds.contains(ChatListNodeState.ItemId(peerId: peerId, threadId: threadId)) {
             continue loop
         }
+        #if !ALKUGRAM_APPSTORE
         // AlkuGram: hidden chats live only in "Hidden Chats".
         if let peerId = peerId, threadId == nil, case .chatList = mode, AlkuGramChatRules.shared.has(.hidden, peerId) {
             continue loop
         }
+        #endif
         var updatedMessages = entry.messages
         var updatedCombinedReadState = entry.readCounters
         if let peerId = peerId, state.pendingClearHistoryPeerIds.contains(ChatListNodeState.ItemId(peerId: peerId, threadId: threadId)) {
@@ -817,10 +819,12 @@ public func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNode
             displayAsTopicList: entry.displayAsTopicList
         )
         peerEntryData.isSpam = entry.isSpam
+        #if !ALKUGRAM_APPSTORE
         // AlkuGram: locking a chat must redraw its row (the preview text is replaced).
         if threadId == nil {
             peerEntryData.alkuGramLocked = AlkuGramChatRules.shared.has(.locked, entry.renderedPeer.peerId)
         }
+        #endif
         let entry: ChatListNodeEntry = .PeerEntry(peerEntryData)
         
         if let threadInfo, threadInfo.isHidden {

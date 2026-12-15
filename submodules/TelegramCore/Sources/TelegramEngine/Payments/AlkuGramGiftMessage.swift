@@ -7,6 +7,11 @@ internal import TelegramApi
 /// with the sender, and ids of private-chat messages are global to the account. Fetching the message by that id gives
 /// the chat, hence the sender. The users of the answer are stored, so the sender can be shown and opened.
 func _internal_alkuGiftMessagePeerId(account: Account, messageId: Int32) -> Signal<PeerId?, NoError> {
+    #if ALKUGRAM_APPSTORE
+    // An anonymous gift stays anonymous, as in Telegram.
+    let _ = (account, messageId)
+    return .single(nil)
+    #else
     let accountPeerId = account.peerId
     let postbox = account.postbox
     return account.network.request(Api.functions.messages.getMessages(id: [Api.InputMessage.inputMessageID(.init(id: messageId))]))
@@ -51,4 +56,5 @@ func _internal_alkuGiftMessagePeerId(account: Account, messageId: Int32) -> Sign
             return nil
         }
     }
+    #endif
 }

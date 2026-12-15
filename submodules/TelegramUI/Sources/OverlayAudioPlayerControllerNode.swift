@@ -36,6 +36,8 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
     private let requestDismiss: () -> Void
     private let requestShare: (ShareControllerSubject) -> Void
     private let requestSearchByArtist: (String) -> Void
+    /// AlkuGram: set by the controller; opens the chat at the playing track's message.
+    var alkuGramRequestGoToMessage: ((EngineMessage.Id) -> Void)?
     private let requestAdd: () -> Void
     private let playlistLocation: SharedMediaPlaylistLocation?
     private let isGlobalSearch: Bool
@@ -518,6 +520,10 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
         
         self.controlsNode.requestShare = { [weak self] subject in
             self?.requestShare(subject)
+        }
+        
+        self.controlsNode.alkuGramRequestGoToMessage = { [weak self] messageId in
+            self?.alkuGramRequestGoToMessage?(messageId)
         }
         
         self.controlsNode.requestSearchByArtist = { [weak self] artist in
@@ -1423,9 +1429,11 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
         self.alkuGramPluginObservers.append(NotificationCenter.default.addObserver(forName: AlkuGramPlayerStyleStore.didChangeNotification, object: nil, queue: .main, using: { [weak self] _ in
             self?.alkuGramApplyPluginStyle(animated: true, relayout: true)
         }))
+        #if !ALKUGRAM_APPSTORE
         self.alkuGramPluginObservers.append(NotificationCenter.default.addObserver(forName: AlkuGramPluginMusic.didChangeNotification, object: nil, queue: .main, using: { [weak self] _ in
             self?.alkuGramUpdateChips()
         }))
+        #endif
         self.alkuGramApplyPluginStyle(animated: false)
         self.alkuGramChipsView.action = { [weak self] chip in
             self?.alkuGramChipPressed(chip)
@@ -1697,6 +1705,17 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
     }
     
     private func alkuGramUpdateChips() {
+        #if ALKUGRAM_APPSTORE
+        self.alkuGramChipsView.update(
+            hasLyrics: self.alkuGramLyrics != nil,
+            lyricsShown: self.alkuGramLyricsShown,
+            queueShown: self.alkuGramQueueShown,
+            equalizerActive: self.alkuGramEqualizerShown || AlkuGramEqualizer.shared.isEnabled,
+            sleepText: AlkuGramSleepTimer.shared.remainingText(),
+            theme: self.presentationData.theme,
+            style: AlkuGramPlayerStyleStore.shared.current
+        )
+        #else
         self.alkuGramChipsView.update(
             hasLyrics: self.alkuGramLyrics != nil,
             lyricsShown: self.alkuGramLyricsShown,
@@ -1708,6 +1727,7 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
             pluginButtons: AlkuGramPluginMusic.shared.buttons,
             style: AlkuGramPlayerStyleStore.shared.current
         )
+        #endif
     }
     
     /// Keeps the minutes on the sleep button current while a timer runs.
@@ -1736,12 +1756,17 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
             self.alkuGramSetEqualizerShown(!self.alkuGramEqualizerShown, animated: true)
         case .sleep:
             self.alkuGramPresentSleepMenu()
+        #if ALKUGRAM_APPSTORE
+        case .services, .plugin:
+            break
+        #else
         case .services:
             AlkuGramPluginMusic.shared.presentServices(from: self.getParentController())
         case let .plugin(key):
             if let button = AlkuGramPluginMusic.shared.buttons.first(where: { $0.owner + "/" + $0.id == key }) {
                 AlkuGramPluginMusic.shared.buttonPressed(button)
             }
+        #endif
         }
     }
 

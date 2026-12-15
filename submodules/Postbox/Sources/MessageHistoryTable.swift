@@ -1810,6 +1810,7 @@ final class MessageHistoryTable: Table {
     
     private func justUpdate(_ index: MessageIndex, message: InternalStoreMessage, keepLocalTags: Bool, sharedKey: ValueBoxKey, sharedBuffer: WriteBuffer, sharedEncoder: PostboxEncoder, unsentMessageOperations: inout [IntermediateMessageHistoryUnsentOperation], updatedMessageTagSummaries: inout [MessageHistoryTagsSummaryKey: MessageHistoryTagNamespaceSummary], invalidateMessageTagSummaries: inout [InvalidatedMessageHistoryTagsSummaryEntryOperation], updatedGroupInfos: inout [MessageId: MessageGroupInfo], localTagsOperations: inout [IntermediateMessageHistoryLocalTagsOperation], timestampBasedMessageAttributesOperations: inout [TimestampBasedMessageAttributesOperation], updatedMedia: inout [MediaId: Media?], globalTagsOperations: inout [GlobalMessageHistoryTagsOperation]) -> (IntermediateMessage, MessageTags, Int64?)? {
         if let previousMessage = self.getMessage(index) {
+            #if !ALKUGRAM_APPSTORE
             // AlkuGram: a history refresh must not replace a kept self-destructing attachment with the server's expired placeholder.
             if !message.flags.intersection(StoreMessageFlags.IsIncomingMask).isEmpty,
                !message.media.isEmpty,
@@ -1823,6 +1824,7 @@ final class MessageHistoryTable: Table {
                     message.globalTags = globalTags
                 }
             }
+            #endif
 
             var mediaToUpdate: [Media] = []
             

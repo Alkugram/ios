@@ -6,7 +6,7 @@ swift_library(
     module_name = "PeerInfoScreen",
     srcs = glob([
         "Sources/**/*.swift",
-    ]),
+    ], exclude = alkugram_appstore_exclude(["Sources/AlkuGramHiddenVerify.swift"])),
     copts = [
         "-warnings-as-errors",
     ] + ALKUGRAM_APPSTORE_COPTS,

@@ -373,6 +373,9 @@ extension ReplayContext {
                 generatedEvent = reactionGeneratedEvent(previousMessage.reactionsAttribute, message.reactionsAttribute, message: message, transaction: transaction)
             }
 
+            #if ALKUGRAM_APPSTORE
+            let mergedMessage = mergedServerMessageUpdate(previous: previousMessage, updated: message)
+            #else
             var mergedMessage = mergedServerMessageUpdate(previous: previousMessage, updated: message)
             var updatedAttributes = mergedMessage.attributes
             // AlkuGram: keep every previous text so the chat can show what was edited.
@@ -384,6 +387,7 @@ extension ReplayContext {
                 updatedAttributes.append(EditHistoryMessageAttribute(previousTexts: Array(previousHistory.suffix(EditHistoryMessageAttribute.maxStoredVersions))))
             }
             mergedMessage = mergedMessage.withUpdatedAttributes(updatedAttributes)
+            #endif
             return .update(mergedMessage)
         })
         // A fetch in flight may be bringing the message with its old content, over the edited one or, with none stored

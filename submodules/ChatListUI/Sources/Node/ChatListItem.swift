@@ -3577,6 +3577,7 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                     attributedText = textString
             }
             
+            #if !ALKUGRAM_APPSTORE
             // AlkuGram: a chat locked with Face ID shows nothing of its content in the list.
             if case let .chat(itemPeer, _, _, _, _, _, _, _, _) = contentData, AlkuGramChatRules.shared.has(.locked, itemPeer.peerId) {
                 attributedText = NSAttributedString(string: "🔒 " + alkuL("Защищённый чат", "Locked chat", "已锁定聊天", "محادثة مقفلة"), font: textFont, textColor: theme.messageTextColor)
@@ -3585,6 +3586,7 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                 avatarContentImageSpec = nil
                 messageTypeIcon = nil
             }
+            #endif
             
             // The icon for a theme: every one is the mute colour's template, so in `tintsText` the theme of every look draws it
             // (white, its colour the layer's tint below).

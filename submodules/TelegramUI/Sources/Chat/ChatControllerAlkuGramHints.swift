@@ -26,10 +26,12 @@ extension ChatControllerImpl {
         if self.currentContextController != nil || self.presentationInterfaceState.search != nil {
             return false
         }
+        #if !ALKUGRAM_APPSTORE
         // A locked chat is under its blur cover until Face ID succeeds.
         if let peerId = self.chatLocation.peerId, AlkuGramChatRules.shared.has(.locked, peerId), !AlkuGramChatRules.shared.isUnlocked(peerId) {
             return false
         }
+        #endif
         if let navigationController = self.navigationController as? NavigationController, navigationController.globalOverlayControllers.contains(where: { $0 is ContextController }) {
             return false
         }
@@ -86,6 +88,9 @@ extension ChatControllerImpl {
 
     /// `.chatActivity`: points at the persistent-activity header button the first time a regular chat appears.
     func alkuGramScheduleChatActivityHint() {
+        #if ALKUGRAM_APPSTORE
+        let _ = self
+        #else
         if !AlkuGramHints.shared.canShow(.chatActivity) {
             return
         }
@@ -109,10 +114,14 @@ extension ChatControllerImpl {
                 text: alkuL("**Вечная активность:** «печатает…», «записывает голосовое» и «всегда в сети» для этого чата", "**Endless activity:** “typing…”, “recording voice” and “always online” for this chat", "**持续活动：** 本聊天的「正在输入…」「正在录制语音」和「始终在线」", "**النشاط الدائم:** «يكتب…» و«يسجّل صوتًا» و«متصل دائمًا» لهذه المحادثة")
             )
         })
+        #endif
     }
 
     /// `.tripleTap`: after the user's first quick reaction (double tap), points at that message.
     func alkuGramScheduleTripleTapHint(messageId: EngineMessage.Id) {
+        #if ALKUGRAM_APPSTORE
+        let _ = self
+        #else
         if !AlkuGramHints.shared.canShow(.tripleTap, ignoringCooldown: true) || !AlkuGramSettingsStore.shared.current.tripleTapEnabled {
             return
         }
@@ -146,11 +155,14 @@ extension ChatControllerImpl {
                 duration: 7.0
             )
         })
+        #endif
     }
 
     /// `.sendRepeat` and `.forwardAsReply`: hints that follow the input panel, checked on every interface state update.
     func alkuGramCheckInputStateHints() {
         let interfaceState = self.presentationInterfaceState.interfaceState
+        #if !ALKUGRAM_APPSTORE
+        // Repeat send is not in the App Store build.
         if interfaceState.editMessage == nil, !interfaceState.composeInputState.isEmpty, AlkuGramHints.shared.canShow(.sendRepeat) {
             self.alkuGramScheduleHint(.sendRepeat, delay: 1.0, attempts: 1, { controller in
                 let interfaceState = controller.presentationInterfaceState.interfaceState
@@ -170,6 +182,7 @@ extension ChatControllerImpl {
                 )
             })
         }
+        #endif
         if interfaceState.forwardMessageIds != nil, interfaceState.forwardOptionsState?.hideNames == true, AlkuGramHints.shared.canShow(.forwardAsReply, ignoringCooldown: true) {
             // Retried while the forward options menu is still open.
             self.alkuGramScheduleHint(.forwardAsReply, delay: 0.8, { controller in
@@ -211,7 +224,12 @@ extension ChatControllerImpl {
 
     private func alkuGramCheckHistoryHints() {
         let wantsBotButtons = AlkuGramHints.shared.canShow(.botButtons)
+        #if ALKUGRAM_APPSTORE
+        // No edit history in the App Store build.
+        let wantsEditHistory = false
+        #else
         let wantsEditHistory = AlkuGramHints.shared.canShow(.editHistory)
+        #endif
         if !wantsBotButtons && !wantsEditHistory {
             return
         }
@@ -219,7 +237,9 @@ extension ChatControllerImpl {
             return
         }
         var botButtonRect: CGRect?
+        #if !ALKUGRAM_APPSTORE
         var editHistoryRect: CGRect?
+        #endif
         self.chatDisplayNode.historyNode.forEachItemNode { itemNode in
             guard let itemNode = itemNode as? ChatMessageBubbleItemNode else {
                 return
@@ -228,9 +248,11 @@ extension ChatControllerImpl {
             if wantsBotButtons, botButtonRect == nil, let message = itemNode.item?.message, message.attributes.contains(where: { ($0 as? ReplyMarkupMessageAttribute)?.flags.contains(.inline) == true }), let view = itemNode.alkuGramFirstActionButtonView, let rect = self.alkuGramWindowRect(of: view), visibleRect.contains(rect) {
                 botButtonRect = rect
             }
+            #if !ALKUGRAM_APPSTORE
             if wantsEditHistory, editHistoryRect == nil, let view = itemNode.alkuGramEditHistoryButtonView, let rect = self.alkuGramWindowRect(of: view), visibleRect.contains(rect) {
                 editHistoryRect = rect
             }
+            #endif
         }
         if let botButtonRect {
             AlkuGramHints.shared.present(
@@ -241,7 +263,9 @@ extension ChatControllerImpl {
                 arrow: botButtonRect.midY > visibleRect.midY ? .bottom : .top,
                 text: alkuL("Зажмите кнопку бота — увидите, **что она отправляет**, и сможете скопировать", "Press and hold a bot button to see **what it sends** and copy it", "长按机器人按钮可查看**它发送的内容**并复制", "اضغط مطولًا على زر البوت لرؤية **ما يرسله** ونسخه")
             )
-        } else if let editHistoryRect {
+        }
+        #if !ALKUGRAM_APPSTORE
+        if botButtonRect == nil, let editHistoryRect {
             AlkuGramHints.shared.present(
                 .editHistory,
                 context: self.context,
@@ -251,5 +275,6 @@ extension ChatControllerImpl {
                 text: alkuL("**История правок:** нажмите, чтобы увидеть, что было в сообщении до изменения", "**Edit history:** tap to see what the message said before it was edited", "**编辑历史：**点按查看消息编辑前的内容", "**سجل التعديلات:** اضغط لمعرفة ما كانت الرسالة تقوله قبل التعديل")
             )
         }
+        #endif
     }
 }

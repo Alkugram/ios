@@ -22,10 +22,12 @@ public extension RestrictedContentMessageAttribute {
             if rule.reason == "sensitive" {
                 continue
             }
+            #if !ALKUGRAM_APPSTORE
             // AlkuGram: iOS-only restrictions (App Store guideline 1.1) don't apply outside the App Store.
             if rule.platform == "ios" {
                 continue
             }
+            #endif
             if rule.appliesTo(platform: platform, contentSettings: contentSettings) {
                 if !contentSettings.ignoreContentRestrictionReasons.contains(rule.reason) {
                     return rule.text

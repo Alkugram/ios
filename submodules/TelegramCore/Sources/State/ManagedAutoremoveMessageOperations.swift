@@ -82,7 +82,7 @@ func managedAutoremoveMessageOperations(network: Network, postbox: Postbox, isRe
                     Logger.shared.log("Autoremove", "Performing autoremove for \(entry.messageId), isRemove: \(isRemove)")
 
                     if let message = transaction.getMessage(entry.messageId) {
-                        if message.flags.contains(.Incoming) {
+                        if alkuGramKeepsIncomingSelfDestructing && message.flags.contains(.Incoming) {
                             // AlkuGram: keep incoming self-destructing messages and media instead of
                             // deleting them / replacing the media with "expired". Dropping the timer
                             // attributes turns view-once and timed media into normal, re-openable media.
@@ -224,3 +224,10 @@ func managedAutoexpireStoryOperations(network: Network, postbox: Postbox) -> Sig
     }
 }
 
+/// AlkuGram: incoming self-destructing messages are kept (their timers dropped). The App Store build deletes and
+/// expires them as Telegram does.
+#if ALKUGRAM_APPSTORE
+private let alkuGramKeepsIncomingSelfDestructing = false
+#else
+private let alkuGramKeepsIncomingSelfDestructing = true
+#endif

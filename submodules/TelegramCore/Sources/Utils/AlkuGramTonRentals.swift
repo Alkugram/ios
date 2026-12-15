@@ -105,7 +105,7 @@ private final class AlkuGramGiftRentalChecker {
     private static let concurrentChecksWithKey = 6
 
     private func run(_ block: @escaping () -> Void) {
-        let concurrency = AlkuGramToncenterKey.apiKey != nil ? AlkuGramGiftRentalChecker.concurrentChecksWithKey : 1
+        let concurrency = alkuGramRentalsToncenterKey() != nil ? AlkuGramGiftRentalChecker.concurrentChecksWithKey : 1
         if self.queue.maxConcurrentOperationCount != concurrency {
             self.queue.maxConcurrentOperationCount = concurrency
         }
@@ -177,7 +177,7 @@ private final class AlkuGramGiftRentalChecker {
         }
         var result: [String: Any]?
         // With the user's own API key (AlkuGramToncenterKey) toncenter allows 10 requests per second instead of one.
-        var apiKey = AlkuGramToncenterKey.apiKey
+        var apiKey = alkuGramRentalsToncenterKey()
         for attempt in 0 ..< 2 {
             self.waitForRequestSlot(hasKey: apiKey != nil)
             let semaphore = DispatchSemaphore(value: 0)
@@ -357,4 +357,13 @@ public func alkuGramCollectibleNote(key: String) -> (text: String, kind: AlkuGra
     alkuGramCollectibleNotesLock.lock()
     defer { alkuGramCollectibleNotesLock.unlock() }
     return alkuGramCollectibleNotes[key.lowercased()]
+}
+
+/// The user's toncenter key, if any. The App Store build has no key flow, so its requests always go without one.
+private func alkuGramRentalsToncenterKey() -> String? {
+    #if ALKUGRAM_APPSTORE
+    return nil
+    #else
+    return AlkuGramToncenterKey.apiKey
+    #endif
 }

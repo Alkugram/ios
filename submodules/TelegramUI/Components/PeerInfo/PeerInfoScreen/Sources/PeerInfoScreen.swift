@@ -7504,7 +7504,11 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
             return
         }
         if AlkuGramHints.shared.canShow(.peerMenu) {
+            #if ALKUGRAM_APPSTORE
+            AlkuGramHints.shared.present(.peerMenu, context: self.context, in: self, sourceRect: buttonRect, arrow: .top, text: alkuL("**⋯ ▸ AlkuGram:** экспорт чата в HTML-страницу", "**⋯ ▸ AlkuGram:** export the chat as an HTML page", "**⋯ ▸ AlkuGram：** 将聊天导出为 HTML 页面", "**⋯ ▸ AlkuGram:** تصدير المحادثة كصفحة HTML"))
+            #else
             AlkuGramHints.shared.present(.peerMenu, context: self.context, in: self, sourceRect: buttonRect, arrow: .top, text: alkuL("**⋯ ▸ AlkuGram:** закрыть чат Face ID, скрыть из списка, не отмечать прочитанным", "**⋯ ▸ AlkuGram:** lock the chat with Face ID, hide it, don't mark as read", "**⋯ ▸ AlkuGram：** 用 Face ID 锁定聊天、从列表隐藏、不标为已读", "**⋯ ▸ AlkuGram:** قفل المحادثة بـ Face ID وإخفاؤها من القائمة وعدم تعليمها مقروءة"))
+            #endif
         }
     }
 
