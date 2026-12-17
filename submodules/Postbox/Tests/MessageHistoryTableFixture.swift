@@ -151,6 +151,7 @@ final class MessageHistoryTableFixture {
             getGlobalNotificationSettings: { _ in nil },
             defaultGlobalNotificationSettings: PostboxGlobalNotificationSettings(defaultIncludePeer: { _ in true }),
             mergeMessageAttributes: { _, _ in },
+            messageTags: { _, _, _, tags in (tags, []) },
             decodeMessageThreadInfo: { _ in nil },
             decodeAutoremoveTimeout: { _ in nil },
             decodeDisplayPeerAsRegularChat: { _ in false },

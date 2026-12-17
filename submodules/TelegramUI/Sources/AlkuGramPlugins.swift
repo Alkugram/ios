@@ -329,15 +329,14 @@ final class AlkuGramPluginManager {
             self.incomingDisposable?.dispose()
             self.incomingDisposable = nil
             if let context {
-                self.incomingDisposable = (context.account.stateManager.notificationMessages
-                |> deliverOnMainQueue).start(next: { [weak self] batches in
+                // Every new incoming message, muted chats included: notificationMessages drops what would not notify.
+                self.incomingDisposable = (context.account.stateManager.allIncomingMessages
+                |> deliverOnMainQueue).start(next: { [weak self] messages in
                     guard let self else {
                         return
                     }
-                    for (messages, _, _, _) in batches {
-                        for message in messages where message.flags.contains(.Incoming) {
-                            self.dispatchIncoming(message)
-                        }
+                    for message in messages where message.flags.contains(.Incoming) {
+                        self.dispatchIncoming(message)
                     }
                 })
             }

@@ -117,6 +117,13 @@ private struct AdminState: Equatable {
     var error: String?
     var summary: NSDictionary?
     var fragmentUsdt: Bool?
+    #if !ALKUGRAM_APPSTORE
+    var sendAsEnabled: Bool?
+    var sendAsPriceInput: String = ""
+    var sendAsSavedPrice: Int64 = 0
+    var sendAsLinkReady: Bool = false
+    var sendAsSaving: Bool = false
+    #endif
     var release: NSDictionary?
     var releaseUrl: String = UserDefaults.standard.string(forKey: "alkugram.admin.releaseUrl") ?? ""
     var releaseNotes: String = ""
@@ -131,6 +138,9 @@ private final class AdminArguments {
     var resetKey: () -> Void = {}
     var refresh: () -> Void = {}
     var setFragmentUsdt: (Bool) -> Void = { _ in }
+    var setSendAsEnabled: (Bool) -> Void = { _ in }
+    var updateSendAsPrice: (String) -> Void = { _ in }
+    var saveSendAsPrice: () -> Void = {}
     var updateReleaseUrl: (String) -> Void = { _ in }
     var updateReleaseNotes: (String) -> Void = { _ in }
     var publishRelease: () -> Void = {}
@@ -165,6 +175,11 @@ private enum AdminEntry: ItemListNodeEntry {
     case fragmentHeader
     case fragmentSwitch(Bool)
     case fragmentFooter
+    case sendAsHeader
+    case sendAsSwitch(Bool)
+    case sendAsPrice(String)
+    case sendAsSave(Bool)
+    case sendAsFooter(String)
     case releaseHeader
     case releaseRow(String)
     case releaseUrl(String)
@@ -184,6 +199,8 @@ private enum AdminEntry: ItemListNodeEntry {
             return 0
         case .fragmentHeader, .fragmentSwitch, .fragmentFooter:
             return 1
+        case .sendAsHeader, .sendAsSwitch, .sendAsPrice, .sendAsSave, .sendAsFooter:
+            return 4
         case .releaseHeader, .releaseRow, .releaseUrl, .releaseNotes, .releasePublish, .releaseFooter:
             return 2
         case .crashHeader, .crash, .crashFooter:
@@ -206,6 +223,11 @@ private enum AdminEntry: ItemListNodeEntry {
         case .fragmentHeader: return 10
         case .fragmentSwitch: return 11
         case .fragmentFooter: return 12
+        case .sendAsHeader: return 13
+        case .sendAsSwitch: return 14
+        case .sendAsPrice: return 15
+        case .sendAsSave: return 16
+        case .sendAsFooter: return 17
         case .releaseHeader: return 20
         case .releaseRow: return 21
         case .releaseUrl: return 22
@@ -215,10 +237,12 @@ private enum AdminEntry: ItemListNodeEntry {
         case .crashHeader: return 30
         case let .crash(index, _, _): return 31 + index
         case .crashFooter: return 999
-        case let .header(section, _): return 1000 + section * 1000
+        // The error section (header/footer 0) comes first on the page, so it sorts before everything else: an
+        // ItemList asserts its entries are in stableId order.
+        case let .header(section, _): return section == 0 ? -2 : 1000 + section * 1000
         case let .chart(section, _): return 1000 + section * 1000 + 1
         case let .row(section, index, _, _): return 1000 + section * 1000 + 2 + index
-        case let .footer(section, _): return 1000 + section * 1000 + 999
+        case let .footer(section, _): return section == 0 ? -1 : 1000 + section * 1000 + 999
         case let .page(index, _, _): return 5 + index
         case .refresh: return 100_000
         case .resetKey: return 100_001
@@ -262,6 +286,24 @@ private enum AdminEntry: ItemListNodeEntry {
             })
         case .fragmentFooter:
             return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("Чем магазин платит Fragment при выдаче звёзд. USDT — это jetton на TON: на кошельке должен быть USDT и немного TON на комиссию сети.", "How the shop pays Fragment when delivering stars. USDT is a jetton on TON: the wallet needs USDT plus a little TON for the network fee.", "商店发放星星时如何向 Fragment 付款。USDT 是 TON 上的 jetton：钱包需有 USDT 及少量 TON 作为网络手续费。", "كيف يدفع المتجر لـ Fragment عند تسليم النجوم. USDT jetton على TON: يحتاج المحفظة USDT وقليل TON لرسوم الشبكة.")), sectionId: self.section)
+        case .sendAsHeader:
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("ПОДПИСКА: ПИСАТЬ ОТ АККАУНТОВ", "SUBSCRIPTION: WRITE AS ACCOUNTS", "订阅：以其他账号发言", "الاشتراك: الكتابة بالحسابات"), sectionId: self.section)
+        case let .sendAsSwitch(enabled):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Продавать подписку", "Sell the subscription", "出售订阅", "بيع الاشتراك"), value: enabled, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.setSendAsEnabled(value)
+            })
+        case let .sendAsPrice(text):
+            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: alkuL("Цена, ⭐", "Price, ⭐", "价格，⭐", "السعر، ⭐"), textColor: presentationData.theme.list.itemPrimaryTextColor), text: text, placeholder: "100", type: .number, spacing: 10.0, sectionId: self.section, textUpdated: { value in
+                arguments.updateSendAsPrice(value)
+            }, action: {
+                arguments.saveSendAsPrice()
+            })
+        case let .sendAsSave(enabled):
+            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Сохранить цену", "Save the price", "保存价格", "حفظ السعر"), kind: enabled ? .generic : .disabled, alignment: .natural, sectionId: self.section, style: .blocks, action: {
+                arguments.saveSendAsPrice()
+            })
+        case let .sendAsFooter(text):
+            return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
         case .releaseHeader:
             return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("ОБНОВЛЕНИЕ", "UPDATE", "更新", "التحديث"), sectionId: self.section)
         case let .releaseRow(value):
@@ -418,6 +460,24 @@ private func adminEntries(_ state: AdminState, page: AdminPage) -> [AdminEntry] 
         entries.append(.fragmentSwitch(usdt))
         entries.append(.fragmentFooter)
     }
+    #if !ALKUGRAM_APPSTORE
+    if page == .main, let enabled = state.sendAsEnabled {
+        entries.append(.sendAsHeader)
+        entries.append(.sendAsSwitch(enabled))
+        entries.append(.sendAsPrice(state.sendAsPriceInput))
+        let price = Int64(state.sendAsPriceInput) ?? 0
+        entries.append(.sendAsSave(!state.sendAsSaving && price >= 1 && price <= 10000 && price != state.sendAsSavedPrice))
+        let status: String
+        if !enabled {
+            status = alkuL("Выключено: в меню «Написать от имени…» другие аккаунты с замком, подписку не купить.", "Off: other accounts show locked in “Send message as…”, and the subscription cannot be bought.", "关闭：其他账号在「以…身份发送」中显示为锁定，无法购买订阅。", "إيقاف: تظهر الحسابات الأخرى مقفلة ولا يمكن شراء الاشتراك.")
+        } else if state.sendAsLinkReady {
+            status = alkuL("Продаётся: \(state.sendAsSavedPrice) ⭐ за 30 дней.", "On sale: \(state.sendAsSavedPrice) ⭐ per 30 days.", "在售：每 30 天 \(state.sendAsSavedPrice) ⭐。", "معروض: \(state.sendAsSavedPrice) ⭐ لكل 30 يوماً.")
+        } else {
+            status = alkuL("Ссылка на оплату не создана: проверьте токен бота у сервиса.", "No payment link: check the bot token of the service.", "未生成付款链接：请检查服务的机器人令牌。", "لا يوجد رابط دفع: تحقق من رمز البوت.")
+        }
+        entries.append(.sendAsFooter(status + "\n\n" + alkuL("Подписка за звёзды через @AlkuHelperbot, продлевается сама каждые 30 дней (другой период Telegram не разрешает), от 1 до 10 000 ⭐. Новая цена действует для новых подписок, старые продлеваются по своей.", "A Stars subscription through @AlkuHelperbot, renewed every 30 days (Telegram allows no other period), 1 to 10,000 ⭐. A new price applies to new subscriptions; existing ones renew at theirs.", "通过 @AlkuHelperbot 的星星订阅，每 30 天自动续订（Telegram 不允许其他周期），1 至 10000 ⭐。新价格仅适用于新订阅。", "اشتراك بالنجوم عبر @AlkuHelperbot يتجدد كل 30 يوماً (لا يسمح Telegram بمدة أخرى)، من 1 إلى 10000 ⭐. السعر الجديد للاشتراكات الجديدة فقط.")))
+    }
+    #endif
     if page == .main {
     entries.append(.releaseHeader)
     if let release = state.release, let build = (release["build"] as? NSNumber)?.intValue, build > 0 {
@@ -595,6 +655,9 @@ func alkuGramAdminController(context: AccountContext) -> ViewController {
                 state.loading = false
                 state.summary = summary as NSDictionary
                 state.fragmentUsdt = (settings["fragment_currency"] as? String) != "ton"
+                #if !ALKUGRAM_APPSTORE
+                applySendAsSettings(&state, settings)
+                #endif
             }
         }, error: { error in
             updateState { state in
@@ -694,6 +757,41 @@ func alkuGramAdminController(context: AccountContext) -> ViewController {
             }
         }))
     }
+    #if !ALKUGRAM_APPSTORE
+    func postSendAsSettings(_ body: [String: Any]) {
+        guard let key = UserDefaults.standard.string(forKey: adminKeyDefaultsKey), !key.isEmpty else {
+            return
+        }
+        updateState { $0.sendAsSaving = true }
+        settingsDisposable.set((shopRequest("POST", "/v1/admin/settings", body: body, headers: ["X-Admin-Key": key])
+        |> deliverOnMainQueue).start(next: { result in
+            updateState { state in
+                state.sendAsSaving = false
+                state.error = nil
+                applySendAsSettings(&state, result)
+            }
+        }, error: { error in
+            updateState { state in
+                state.sendAsSaving = false
+                state.error = error == "forbidden" ? alkuL("Неверный ключ", "Wrong key", "密钥错误", "مفتاح خاطئ") : error
+            }
+            arguments.refresh()
+        }))
+    }
+    arguments.setSendAsEnabled = { enabled in
+        updateState { $0.sendAsEnabled = enabled }
+        postSendAsSettings(["sendas_enabled": enabled])
+    }
+    arguments.updateSendAsPrice = { value in
+        updateState { $0.sendAsPriceInput = value.filter { $0.isNumber } }
+    }
+    arguments.saveSendAsPrice = {
+        guard let price = Int64(stateValue.with { $0.sendAsPriceInput }), price >= 1, price <= 10000 else {
+            return
+        }
+        postSendAsSettings(["sendas_price": price])
+    }
+    #endif
     arguments.updateKey = { value in
         updateState { $0.keyInput = value.trimmingCharacters(in: .whitespacesAndNewlines) }
     }
@@ -747,5 +845,20 @@ func alkuGramAdminController(context: AccountContext) -> ViewController {
         controller?.push(makePageController(page))
     }
     return controller
+}
+#endif
+
+#if !ALKUGRAM_APPSTORE
+/// The send-as-account subscription's part of `/v1/admin/settings` (absent on a service without it: the section stays
+/// hidden).
+private func applySendAsSettings(_ state: inout AdminState, _ settings: [String: Any]) {
+    guard let enabled = settings["sendas_enabled"] as? Bool else {
+        return
+    }
+    let price = (settings["sendas_price"] as? NSNumber)?.int64Value ?? 0
+    state.sendAsEnabled = enabled
+    state.sendAsSavedPrice = price
+    state.sendAsPriceInput = price > 0 ? "\(price)" : ""
+    state.sendAsLinkReady = ((settings["sendas_link"] as? String) ?? "").isEmpty == false
 }
 #endif

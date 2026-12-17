@@ -421,7 +421,7 @@ extension ChatControllerImpl {
             presentationInterfaceState = presentationInterfaceState.updatedExplicitelyCanPinMessages(contentData.state.explicitelyCanPinMessages)
             presentationInterfaceState = presentationInterfaceState.updatedHasScheduledMessages(contentData.state.hasScheduledMessages)
             presentationInterfaceState = presentationInterfaceState.updatedAutoremoveTimeout(contentData.state.autoremoveTimeout)
-            presentationInterfaceState = presentationInterfaceState.updatedCurrentSendAsPeerId(contentData.state.currentSendAsPeerId)
+            presentationInterfaceState = presentationInterfaceState.updatedCurrentSendAsPeerId(self.alkuGramSendAsAccountOverride ?? contentData.state.currentSendAsPeerId)
             presentationInterfaceState = presentationInterfaceState.updatedCopyProtectionEnabled(contentData.state.copyProtectionEnabled)
             presentationInterfaceState = presentationInterfaceState.updatedMyCopyProtectionEnabled(contentData.state.myCopyProtectionEnabled)
             presentationInterfaceState = presentationInterfaceState.updatedHasSearchTags(contentData.state.hasSearchTags)
@@ -795,15 +795,33 @@ extension ChatControllerImpl {
         }
         
         if let peerId = self.chatLocation.peerId, [Namespaces.Peer.CloudChannel, Namespaces.Peer.CloudGroup].contains(peerId.namespace) {
+            #if ALKUGRAM_APPSTORE
+            let alkuGramSendAsAccounts: Signal<([Int], Bool), NoError> = .single(([], false))
+            #else
+            // AlkuGram: the other signed-in accounts in this chat, and whether the subscription unlocks them.
+            AlkuGramSendAsSubscription.shared.ensureLoaded(sharedContext: self.context.sharedContext)
+            self.alkuGramSendAsAccountPeerId = AlkuGramSendAsAccountStore.selectedAccountPeerId(hostAccountPeerId: self.context.account.peerId, chatPeerId: peerId)
+            let alkuGramSendAsAccounts = combineLatest(
+                alkuGramLoadSendAsAccountCandidates(context: self.context, chatPeerId: peerId),
+                AlkuGramSendAsSubscription.shared.isUnlocked
+            )
+            |> map { candidates, unlocked in
+                return (candidates, unlocked)
+            }
+            #endif
             self.sendAsPeersDisposable = (combineLatest(
                 queue: Queue.mainQueue(),
                 currentAccountPeer,
                 self.context.account.postbox.peerView(id: peerId),
-                self.context.engine.peers.sendAsAvailablePeers(peerId: peerId))
-            ).startStrict(next: { [weak self] currentAccountPeer, peerView, peers in
+                self.context.engine.peers.sendAsAvailablePeers(peerId: peerId),
+                alkuGramSendAsAccounts)
+            ).startStrict(next: { [weak self] currentAccountPeer, peerView, peers, alkuGramSendAsAccounts in
                 guard let strongSelf = self else {
                     return
                 }
+                #if ALKUGRAM_APPSTORE
+                let _ = alkuGramSendAsAccounts
+                #endif
                 
                 if let channel = peerViewMainPeer(peerView) as? TelegramChannel, channel.isMonoForum {
                     return
@@ -849,11 +867,31 @@ extension ChatControllerImpl {
                         allPeers?.insert(currentAccountPeer, at: 0)
                     }
                 }
+                #if !ALKUGRAM_APPSTORE
+                strongSelf.alkuGramSendAsAccountCandidates = alkuGramSendAsAccounts.0
+                strongSelf.alkuGramSendAsAccountUnlocked = alkuGramSendAsAccounts.1
+                if !alkuGramSendAsAccounts.0.isEmpty {
+                    var updatedPeers = allPeers ?? [currentAccountPeer]
+                    // Other accounts go right under the current account's own row, above the channels.
+                    var insertIndex = (updatedPeers.firstIndex(where: { $0.peer.id == strongSelf.context.account.peerId }) ?? -1) + 1
+                    for candidate in alkuGramSendAsAccounts.0 where !updatedPeers.contains(where: { $0.peer.id == candidate.peer.id }) {
+                        updatedPeers.insert(SendAsPeer(peer: candidate.peer, subscribers: nil, isPremiumRequired: false), at: insertIndex)
+                        insertIndex += 1
+                    }
+                    allPeers = updatedPeers
+                }
+                #endif
                 if allPeers?.count == 1 {
                     allPeers = nil
                 }
                 
                 var currentSendAsPeerId = strongSelf.presentationInterfaceState.currentSendAsPeerId
+                #if !ALKUGRAM_APPSTORE
+                if let current = currentSendAsPeerId, strongSelf.alkuGramSendAsAccountCandidates.contains(where: { $0.peer.id == current }), strongSelf.alkuGramSendAsAccountOverride != current {
+                    // The chosen account was locked or left the chat: back to the server's choice.
+                    currentSendAsPeerId = strongSelf.contentData?.state.currentSendAsPeerId
+                }
+                #endif
                 if let peerId = currentSendAsPeerId, let peer = allPeers?.first(where: { $0.peer.id == peerId }) {
                     if !isPremium && peer.isPremiumRequired {
                         currentSendAsPeerId = nil
@@ -862,6 +900,9 @@ extension ChatControllerImpl {
                     currentSendAsPeerId = nil
                 }
                 
+                if let override = strongSelf.alkuGramSendAsAccountOverride {
+                    currentSendAsPeerId = override
+                }
                 strongSelf.updateChatPresentationInterfaceState(animated: true, interactive: false, {
                     return $0.updatedSendAsPeers(allPeers).updatedCurrentSendAsPeerId(currentSendAsPeerId)
                 })
@@ -1101,7 +1142,7 @@ extension ChatControllerImpl {
                         
                         var signals: [Signal<[EngineMessage.Id?], NoError>] = []
                         for messagesGroup in forwardedMessages {
-                            signals.append(enqueueMessages(account: strongSelf.context.account, peerId: peerId, messages: messagesGroup))
+                            signals.append(strongSelf.alkuGramEnqueueMessages(peerId: peerId, messages: messagesGroup))
                         }
                         signal = combineLatest(signals)
                         |> map { results in
@@ -1130,12 +1171,11 @@ extension ChatControllerImpl {
                         #else
                         if AlkuGramHidden.shared.isHiddenMode(accountPeerId: strongSelf.context.account.peerId, peerId: peerId) {
                             // AlkuGram: hidden mode seals the texts first; on failure nothing goes out.
-                            let account = strongSelf.context.account
-                            signal = strongSelf.alkuGramHiddenEnqueue(peerId: peerId, messages: transformedMessages, enqueue: { messages in
-                                return enqueueMessages(account: account, peerId: peerId, messages: messages)
+                            signal = strongSelf.alkuGramHiddenEnqueue(peerId: peerId, messages: transformedMessages, enqueue: { [weak strongSelf] messages in
+                                return strongSelf?.alkuGramEnqueueMessages(peerId: peerId, messages: messages) ?? .single([])
                             })
                         } else {
-                            signal = enqueueMessages(account: strongSelf.context.account, peerId: peerId, messages: transformedMessages)
+                            signal = strongSelf.alkuGramEnqueueMessages(peerId: peerId, messages: transformedMessages)
                         }
                         #endif
                         
@@ -4218,10 +4258,29 @@ extension ChatControllerImpl {
             
             var items: [ContextMenuItem] = []
             items.append(.custom(ChatSendAsPeerTitleContextItem(text: strongSelf.presentationInterfaceState.strings.Conversation_SendMesageAs.uppercased()), false))
-            items.append(.custom(ChatSendAsPeerListContextItem(context: strongSelf.context, chatPeerId: peerId, peers: peers, selectedPeerId: myPeerId, isPremium: isPremium, action: { [weak self] peer in
+            var accountRows: [EnginePeer.Id: ChatSendAsPeerListContextItem.AccountRow] = [:]
+            #if !ALKUGRAM_APPSTORE
+            for candidate in strongSelf.alkuGramSendAsAccountCandidates {
+                accountRows[candidate.peer.id] = ChatSendAsPeerListContextItem.AccountRow(subtitle: alkuGramSendAsAccountSubtitle(locked: !strongSelf.alkuGramSendAsAccountUnlocked), isLocked: !strongSelf.alkuGramSendAsAccountUnlocked)
+            }
+            if !accountRows.isEmpty {
+                AlkuGramSendAsSubscription.shared.refresh(sharedContext: strongSelf.context.sharedContext)
+                AlkuGramSendAsSubscription.shared.refreshConfig()
+            }
+            #endif
+            items.append(.custom(ChatSendAsPeerListContextItem(context: strongSelf.context, chatPeerId: peerId, peers: peers, selectedPeerId: myPeerId, isPremium: isPremium, accountRows: accountRows, action: { [weak self] peer in
                 guard let self else {
                     return
                 }
+                #if !ALKUGRAM_APPSTORE
+                if self.alkuGramSendAsAccountCandidates.contains(where: { $0.peer.id == peer.id }) {
+                    self.alkuGramSelectSendAsAccount(peer.id, chatPeerId: peerId)
+                    return
+                }
+                if self.alkuGramSendAsAccountPeerId != nil {
+                    self.alkuGramSelectSendAsAccount(nil, chatPeerId: peerId)
+                }
+                #endif
                 let _ = self.context.engine.peers.updatePeerSendAsPeer(peerId: peerId, sendAs: peer.id).startStandalone()
             }, presentToast: { [weak self] peer in
                 if let strongSelf = self {
@@ -4241,6 +4300,10 @@ extension ChatControllerImpl {
                     }), in: .current)
                 }
                 
+            }, lockedAction: { [weak self] _ in
+                #if !ALKUGRAM_APPSTORE
+                self?.alkuGramPresentSendAsSubscriptionOffer()
+                #endif
             }), false))
             
             strongSelf.chatDisplayNode.messageTransitionNode.dismissMessageReactionContexts()

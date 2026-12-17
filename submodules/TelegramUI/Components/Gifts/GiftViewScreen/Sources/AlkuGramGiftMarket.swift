@@ -47,9 +47,10 @@ public struct AlkuGramGiftMarketInfo: Equatable {
     /// Portals' id of the collection, for its deep link.
     public var portalsCollectionId: String?
 
-    /// The market to open from the gift sheet: where this model is cheapest, Portals when that is unknown.
+    /// The market to open from the gift sheet: where this very gift is listed, else where its model is cheapest,
+    /// Portals when neither is known. A gift on sale on MRKT opens MRKT even when the model is cheaper on Portals.
     public var marketToOpen: AlkuGramGiftMarketplace {
-        return self.modelFloorMarket ?? .portals
+        return self.listedMarket ?? self.modelFloorMarket ?? .portals
     }
 
     /// Deep link into that market. Portals opens the gift's collection (`startapp=collection-<id>`, the only

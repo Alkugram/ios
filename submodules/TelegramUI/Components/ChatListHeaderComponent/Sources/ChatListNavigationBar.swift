@@ -483,6 +483,12 @@ public final class ChatListNavigationBar: Component {
             guard let component = self.component, let currentLayout = self.currentLayout else {
                 return
             }
+            // AlkuGram: an active search lays the bar out at rest, whatever the list under it is scrolled to (the hosts
+            // that pass 0 then, `ChatListControllerNode` among them, are unchanged; chat list v2 passed its list's
+            // offset). Folded, `currentHeight` ended above the field, and `hitTest` drops every touch below it: the
+            // close button and the field took no touches, or none on their lower part. `rawScrollOffset` keeps the
+            // list's offset for when the search closes.
+            let offset: CGFloat = component.activeSearch != nil ? 0.0 : offset
 
             let searchPresentationUpdated = component.theme !== self.scrollTheme
                 || component.strings !== self.scrollStrings

@@ -1,5 +1,6 @@
 import Foundation
 import TelegramUIPreferences
+import TelegramPresentationData
 import UIKit
 import AsyncDisplayKit
 import Display
@@ -664,6 +665,10 @@ public class ChatMessageTextBubbleContentNode: ChatMessageBubbleContentNode {
                         for range in diff.inserted {
                             if range.location >= 0 && range.location + range.length <= updatedString.length {
                                 updatedString.addAttribute(.foregroundColor, value: messageTheme.accentTextColor, range: range)
+                                // In the black-and-white theme the accent is gray like the text: underline what was added.
+                                if item.presentationData.theme.theme.isMonochrome {
+                                    updatedString.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue as NSNumber, range: range)
+                                }
                             }
                         }
                         // Insert from the end so earlier offsets stay valid.

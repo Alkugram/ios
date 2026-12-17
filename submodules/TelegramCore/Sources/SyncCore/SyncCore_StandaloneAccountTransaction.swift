@@ -304,6 +304,23 @@ public let telegramPostboxSeedConfiguration: SeedConfiguration = {
         },
         storedMessageHistoryAnchor: { transaction, peerId, _, anchor in
             return storedMessageHistoryAnchor(transaction: transaction, peerId: peerId, anchor: anchor)
+        },
+        mergeMessageTextAttributes: { previousText, updatedText, previous, updated in
+            #if !ALKUGRAM_APPSTORE
+            // AlkuGram: a message rewritten by a history fill, a refetch or a feed page keeps its edit history, and
+            // a text that changed on the way counts as an edit (the edit update itself already added it; bots are
+            // filtered where the history is shown).
+            if updated.contains(where: { $0 is EditHistoryMessageAttribute }) {
+                return
+            }
+            var previousTexts = (previous.first(where: { $0 is EditHistoryMessageAttribute }) as? EditHistoryMessageAttribute)?.previousTexts ?? []
+            if previousText != updatedText && !previousText.isEmpty && previousTexts.last != previousText {
+                previousTexts.append(previousText)
+            }
+            if !previousTexts.isEmpty {
+                updated.append(EditHistoryMessageAttribute(previousTexts: Array(previousTexts.suffix(EditHistoryMessageAttribute.maxStoredVersions))))
+            }
+            #endif
         }
     )
 }()

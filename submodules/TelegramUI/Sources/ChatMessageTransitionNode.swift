@@ -1443,6 +1443,12 @@ public final class ChatMessageTransitionNodeImpl: ASDisplayNode, ChatMessageTran
         return !self.currentPendingItems.isEmpty
     }
 
+    /// AlkuGram: a message sent as another signed-in account goes into that account's history, never this one's, so
+    /// its pending send transition would wait forever.
+    func alkuGramCancelPendingItems() {
+        self.currentPendingItems = [:]
+    }
+
     var hasOngoingTransitions: Bool {
         return !self.animatingItemNodes.isEmpty
     }

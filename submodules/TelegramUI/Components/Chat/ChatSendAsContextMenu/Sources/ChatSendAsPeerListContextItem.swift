@@ -21,8 +21,24 @@ public final class ChatSendAsPeerListContextItem: ContextMenuCustomItem {
     let isPremium: Bool
     let action: (EnginePeer) -> Void
     let presentToast: (EnginePeer) -> Void
+    /// Rows that stand for another signed-in account rather than a peer to send as: their subtitle, and whether
+    /// choosing one is locked (then `lockedAction` runs instead of `action`).
+    let accountRows: [EnginePeer.Id: AccountRow]
+    let lockedAction: (EnginePeer) -> Void
     
-    public init(context: AccountContext, chatPeerId: EnginePeer.Id, peers: [SendAsPeer], selectedPeerId: EnginePeer.Id?, isPremium: Bool, action: @escaping (EnginePeer) -> Void, presentToast: @escaping (EnginePeer) -> Void) {
+    public struct AccountRow {
+        public let subtitle: String
+        public let isLocked: Bool
+        
+        public init(subtitle: String, isLocked: Bool) {
+            self.subtitle = subtitle
+            self.isLocked = isLocked
+        }
+    }
+    
+    public init(context: AccountContext, chatPeerId: EnginePeer.Id, peers: [SendAsPeer], selectedPeerId: EnginePeer.Id?, isPremium: Bool, accountRows: [EnginePeer.Id: AccountRow] = [:], action: @escaping (EnginePeer) -> Void, presentToast: @escaping (EnginePeer) -> Void, lockedAction: @escaping (EnginePeer) -> Void = { _ in }) {
+        self.accountRows = accountRows
+        self.lockedAction = lockedAction
         self.context = context
         self.chatPeerId = chatPeerId
         self.peers = peers
@@ -66,7 +82,10 @@ private final class ChatSendAsPeerListContextItemNode: ASDisplayNode, ContextMen
         var i = 0
         for peer in item.peers {
             var subtitle: String?
-            if peer.peer.id.namespace == Namespaces.Peer.CloudUser {
+            let accountRow = item.accountRows[peer.peer.id]
+            if let accountRow {
+                subtitle = accountRow.subtitle
+            } else if peer.peer.id.namespace == Namespaces.Peer.CloudUser {
                 subtitle = presentationData.strings.VoiceChat_PersonalAccount
             } else if let subscribers = peer.subscribers {
                 if case let .channel(channel) = peer.peer {
@@ -130,10 +149,15 @@ private final class ChatSendAsPeerListContextItemNode: ASDisplayNode, ContextMen
             }
             
             let action = ContextMenuActionItem(text: peer.peer.displayTitle(strings: presentationData.strings, displayOrder: presentationData.nameDisplayOrder), textLayout: subtitle.flatMap { .secondLineWithValue($0) } ?? .singleLine, icon: { _ in nil }, iconSource: ContextMenuActionItemIconSource(size: isSelected ? extendedAvatarSize : avatarSize, signal: avatarSignal), textIcon: { theme in
-                return !item.isPremium && peer.isPremiumRequired ? generateTintedImage(image: UIImage(bundleImageName: "Chat/Input/Accessory Panels/TextLockIcon"), color: theme.contextMenu.badgeInactiveFillColor) : nil
+                let isLocked = accountRow?.isLocked ?? (!item.isPremium && peer.isPremiumRequired)
+                return isLocked ? generateTintedImage(image: UIImage(bundleImageName: "Chat/Input/Accessory Panels/TextLockIcon"), color: theme.contextMenu.badgeInactiveFillColor) : nil
             }, action: { _, f in
                 f(.default)
 
+                if let accountRow, accountRow.isLocked {
+                    item.lockedAction(peer.peer)
+                    return
+                }
                 if !item.isPremium && peer.isPremiumRequired {
                     item.presentToast(peer.peer)
                     return

@@ -60,6 +60,13 @@ final class AccountStateEventHub {
         return self.notificationMessagesPipe.signal()
     }
 
+    /// AlkuGram: every message `addedIncomingMessageIds` names, muted chats included (`notificationMessages` drops what
+    /// would not notify). Plugins' `onIncoming` reads it; nothing else does, so notifications are unchanged.
+    private let allIncomingMessagesPipe = ValuePipe<[Message]>()
+    var allIncomingMessages: Signal<[Message], NoError> {
+        return self.allIncomingMessagesPipe.signal()
+    }
+
     private let reactionNotificationsPipe = ValuePipe<[(reactionAuthor: Peer, reaction: MessageReaction.Reaction, message: Message, timestamp: Int32)]>()
     var reactionNotifications: Signal<[(reactionAuthor: Peer, reaction: MessageReaction.Reaction, message: Message, timestamp: Int32)], NoError> {
         return self.reactionNotificationsPipe.signal()
@@ -228,10 +235,14 @@ final class AccountStateEventHub {
     /// result reaches `notificationMessages` on the queue and is followed there by `completed`, then hands the
     /// events that need no storage read to their pipes.
     func dispatch(_ events: AccountFinalStateEvents, completed: @escaping () -> Void) {
-        let signal = self.postbox.transaction { transaction -> [([Message], PeerGroupId, Bool, MessageHistoryThreadData?)] in
+        let signal = self.postbox.transaction { transaction -> ([([Message], PeerGroupId, Bool, MessageHistoryThreadData?)], [Message]) in
             var messageList: [([Message], PeerGroupId, Bool, MessageHistoryThreadData?)] = []
+            var allIncoming: [Message] = []
 
             for id in events.addedIncomingMessageIds {
+                if let message = transaction.getMessage(id) {
+                    allIncoming.append(message)
+                }
                 let (messages, notify, _, _, threadData) = messagesForNotification(transaction: transaction, id: id, alwaysReturnMessage: false)
                 if !messages.isEmpty {
                     messageList.append((messages, .root, notify, threadData))
@@ -255,13 +266,16 @@ final class AccountStateEventHub {
                 }
                 messageList.append((wasScheduledMessages, .root, true, threadData))
             }
-            return messageList
+            return (messageList, allIncoming)
         }
 
         let _ = (signal
-        |> deliverOn(self.queue)).start(next: { [weak self] messages in
+        |> deliverOn(self.queue)).start(next: { [weak self] messages, allIncoming in
             if let strongSelf = self {
                 strongSelf.notificationMessagesPipe.putNext(messages)
+                if !allIncoming.isEmpty {
+                    strongSelf.allIncomingMessagesPipe.putNext(allIncoming)
+                }
             }
         }, completed: {
             completed()

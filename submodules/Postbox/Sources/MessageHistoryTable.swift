@@ -1894,6 +1894,9 @@ final class MessageHistoryTable: Table {
             
             var updatedAttributes = message.attributes
             self.seedConfiguration.mergeMessageAttributes(previousAttributes, &updatedAttributes)
+            if index.id == message.index.id {
+                self.seedConfiguration.mergeMessageTextAttributes(previousMessage.text, message.text, previousAttributes, &updatedAttributes)
+            }
             
             self.valueBox.remove(self.table, key: self.key(index), secure: true)
             

@@ -386,6 +386,12 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
     var bankCardDisposable: MetaDisposable?
     var hasActiveGroupCallDisposable: Disposable?
     var sendAsPeersDisposable: Disposable?
+    #if !ALKUGRAM_APPSTORE
+    // AlkuGram: writing as another signed-in account (AlkuGramSendAsAccount.swift).
+    var alkuGramSendAsAccountCandidates: [AlkuGramSendAsAccountCandidate] = []
+    var alkuGramSendAsAccountUnlocked = false
+    var alkuGramSendAsAccountPeerId: EnginePeer.Id?
+    #endif
     var preloadAttachBotIconsDisposables: DisposableSet?
     var keepMessageCountersSyncrhonizedDisposable: Disposable?
     var keepSavedMessagesSyncrhonizedDisposable: Disposable?
@@ -9448,7 +9454,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             if commit || !isScheduledMessages {
                 self.commitPurposefulAction()
                 
-                let _ = (enqueueMessages(account: self.context.account, peerId: peerId, messages: self.transformEnqueueMessages(messages, postpone: postpone))
+                let _ = (self.alkuGramEnqueueMessages(peerId: peerId, messages: self.transformEnqueueMessages(messages, postpone: postpone))
                 |> deliverOnMainQueue).startStandalone(next: { [weak self] _ in
                     if let strongSelf = self, strongSelf.presentationInterfaceState.subject != .scheduledMessages {
                         strongSelf.chatDisplayNode.historyNode.scrollToEndOfHistory()
@@ -11935,5 +11941,26 @@ extension ChatControllerImpl {
                 self.present(UndoOverlayController(presentationData: self.presentationData, content: .info(title: nil, text: self.presentationData.strings.Wallet_Unavailable, timeout: nil, customUndoText: nil), action: { _ in return false }), in: .window(.root))
             }
         })
+    }
+}
+
+extension ChatControllerImpl {
+    /// AlkuGram: the "send as" the composer shows while another signed-in account is chosen (its user's id).
+    var alkuGramSendAsAccountOverride: EnginePeer.Id? {
+        #if ALKUGRAM_APPSTORE
+        return nil
+        #else
+        return self.alkuGramActiveSendAsAccount?.peer.id
+        #endif
+    }
+    
+    /// AlkuGram: every composer send goes through here, so a chosen other account sends instead of this one.
+    func alkuGramEnqueueMessages(peerId: EnginePeer.Id, messages: [EnqueueMessage]) -> Signal<[EngineMessage.Id?], NoError> {
+        #if !ALKUGRAM_APPSTORE
+        if let account = self.alkuGramActiveSendAsAccount {
+            return self.alkuGramEnqueueFromSendAsAccount(account, peerId: peerId, messages: messages)
+        }
+        #endif
+        return enqueueMessages(account: self.context.account, peerId: peerId, messages: messages)
     }
 }
