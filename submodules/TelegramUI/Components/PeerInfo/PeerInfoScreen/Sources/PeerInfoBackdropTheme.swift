@@ -119,7 +119,11 @@ enum PeerInfoBackdropTheme {
             authorNameColor: .white,
             messageTextColor: appearance.label
         )
-        let theme = PresentationTheme(name: base.name, index: base.index, referenceTheme: base.referenceTheme, overallDarkAppearance: true, intro: base.intro, passcode: base.passcode, rootController: base.rootController, list: list, chatList: chatList, chat: base.chat, actionSheet: base.actionSheet, contextMenu: base.contextMenu, inAppNotification: base.inAppNotification, chart: base.chart, preview: base.preview)
+        // Menus, alerts and toasts opened from the tinted lists look at `overallDarkAppearance` for their background and
+        // take their text from these: a light theme's would be black on dark glass.
+        // The tabs above the lists take their titles from the input panel's colors.
+        let controls = base.overallDarkAppearance ? base : makeDefaultPresentationTheme(reference: .night, serviceBackgroundColor: nil)
+        let theme = PresentationTheme(name: base.name, index: base.index, referenceTheme: base.referenceTheme, overallDarkAppearance: true, intro: base.intro, passcode: base.passcode, rootController: controls.rootController, list: list, chatList: chatList, chat: base.chat.withUpdated(inputPanel: controls.chat.inputPanel), actionSheet: controls.actionSheet, contextMenu: controls.contextMenu, inAppNotification: base.inAppNotification, chart: base.chart, preview: base.preview)
         cache = (key, base, theme)
         return theme
     }

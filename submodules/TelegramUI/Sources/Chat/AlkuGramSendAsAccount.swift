@@ -210,10 +210,17 @@ private func alkuGramCopyResources(from source: AccountContext, to target: Accou
     let copies: [Signal<Void, NoError>] = resources.map { resource in
         let id = resource.id
         return source.engine.resources.data(id: id)
-        |> filter { $0.isComplete }
+        |> filter { data in
+            // Only data the app itself is writing (a just-picked photo, a recording) is worth waiting for. Anything
+            // else the target fetches by itself: waiting would only delay the message.
+            return data.isComplete || !(resource._asResource() is LocalFileMediaResource)
+        }
         |> take(1)
         |> timeout(5.0, queue: Queue.concurrentDefaultQueue(), alternate: .complete())
         |> map { data -> Void in
+            guard data.isComplete else {
+                return Void()
+            }
             target.engine.resources.copyResourceData(id: id, fromTempPath: data.path)
             return Void()
         }
@@ -223,6 +230,43 @@ private func alkuGramCopyResources(from source: AccountContext, to target: Accou
     return combineLatest(copies)
     |> map { _ -> Void in
         return Void()
+    }
+}
+
+/// The last send to each target account and chat: the next one starts after it is enqueued, so a text cannot overtake
+/// a video whose data is still being copied.
+private let alkuGramSendAsAccountTails = Atomic<[String: Promise<Void>]>(value: [:])
+
+private func alkuGramInSendOrder(target: AccountContext, peerId: EnginePeer.Id, _ signal: Signal<[EngineMessage.Id?], NoError>) -> Signal<[EngineMessage.Id?], NoError> {
+    return Signal { subscriber in
+        let key = "\(target.account.peerId.toInt64()):\(peerId.toInt64())"
+        let done = Promise<Void>()
+        var previous: Promise<Void>?
+        let _ = alkuGramSendAsAccountTails.modify { tails in
+            var tails = tails
+            previous = tails[key]
+            tails[key] = done
+            return tails
+        }
+        let start: Signal<Void, NoError> = previous.flatMap { previous in
+            return previous.get()
+            |> take(1)
+            |> timeout(15.0, queue: Queue.concurrentDefaultQueue(), alternate: .single(Void()))
+        } ?? .single(Void())
+        let disposable = (start
+        |> mapToSignal { _ -> Signal<[EngineMessage.Id?], NoError> in
+            return signal
+        }).start(next: { ids in
+            done.set(.single(Void()))
+            subscriber.putNext(ids)
+        }, completed: {
+            done.set(.single(Void()))
+            subscriber.putCompletion()
+        })
+        return ActionDisposable {
+            disposable.dispose()
+            done.set(.single(Void()))
+        }
     }
 }
 
@@ -264,7 +308,7 @@ func alkuGramEnqueueFromOtherAccount(host: AccountContext, target: AccountContex
         |> mapToSignal { _ -> Signal<[EngineMessage.Id?], NoError> in
             return enqueueMessages(account: target.account, peerId: peerId, messages: otherMessages)
         }
-        signals.append(sent
+        signals.append(alkuGramInSendOrder(target: target, peerId: peerId, sent)
         |> afterNext { ids in
             alkuGramWatchOtherAccountMessages(target: target, ids: ids.compactMap { $0 }, failed: failed)
         }

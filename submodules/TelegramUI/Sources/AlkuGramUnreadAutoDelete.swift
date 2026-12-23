@@ -23,6 +23,8 @@ final class AlkuGramUnreadAutoDelete {
     private var contexts: [AccountContext] = []
     private var contextsDisposable: Disposable?
     private var timer: SwiftSignalKit.Timer?
+    /// Due entries waiting for their account to catch up with the server.
+    private var checking: [Entry] = []
 
     private init() {
     }
@@ -67,7 +69,9 @@ final class AlkuGramUnreadAutoDelete {
     private func reschedule() {
         self.timer?.invalidate()
         self.timer = nil
-        guard let nearest = self.entries.map(\.deadline).min() else {
+        // An account that isn't loaded (or was logged out) has nothing to wake up for: `contexts` re-runs the check.
+        let loaded = Set(self.contexts.map { $0.account.peerId.toInt64() })
+        guard let nearest = self.entries.filter({ loaded.contains($0.accountPeerId) && !self.checking.contains($0) }).map(\.deadline).min() else {
             return
         }
         let delay = max(1.0, Double(nearest) - Date().timeIntervalSince1970 + 0.5)
@@ -80,16 +84,37 @@ final class AlkuGramUnreadAutoDelete {
 
     private func check() {
         let now = Int32(Date().timeIntervalSince1970)
-        let due = self.entries.filter { $0.deadline <= now }
+        // Left over from an account that was logged out.
+        let countBefore = self.entries.count
+        self.entries.removeAll(where: { $0.deadline < now - 30 * 24 * 60 * 60 })
+        if self.entries.count != countBefore {
+            self.save()
+        }
+        let due = self.entries.filter { $0.deadline <= now && !self.checking.contains($0) }
         for entry in due {
             guard let context = self.contexts.first(where: { $0.account.peerId.toInt64() == entry.accountPeerId }) else {
                 // The account isn't loaded yet: keep the entry for the next check.
                 continue
             }
-            self.entries.removeAll(where: { $0 == entry })
+            self.checking.append(entry)
             let peerId = PeerId(entry.peerId)
             let messageId = MessageId(peerId: peerId, namespace: Namespaces.Message.Cloud, id: entry.id)
-            let _ = (context.account.postbox.transaction { transaction -> Bool in
+            // The message may have been read while the app was closed: decide only once the account has caught up.
+            let caughtUp = combineLatest(context.account.networkState, context.account.stateManager.isUpdating)
+            |> map { networkState, isUpdating -> Bool in
+                if case .online = networkState {
+                    return !isUpdating
+                }
+                return false
+            }
+            |> distinctUntilChanged
+            |> mapToSignal { value -> Signal<Void, NoError> in
+                return value ? .single(Void()) |> delay(5.0, queue: .mainQueue()) : .complete()
+            }
+            |> take(1)
+            let _ = (caughtUp
+            |> mapToSignal { _ -> Signal<Bool, NoError> in
+            return context.account.postbox.transaction { transaction -> Bool in
                 guard let message = transaction.getMessage(messageId), !message.flags.contains(.Incoming) else {
                     return false
                 }
@@ -101,14 +126,17 @@ final class AlkuGramUnreadAutoDelete {
                 }
                 return true
             }
-            |> deliverOnMainQueue).start(next: { shouldDelete in
+            }
+            |> deliverOnMainQueue).start(next: { [weak self] shouldDelete in
+                if let self {
+                    self.checking.removeAll(where: { $0 == entry })
+                    self.entries.removeAll(where: { $0 == entry })
+                    self.save()
+                }
                 if shouldDelete {
                     let _ = context.engine.messages.deleteMessagesInteractively(messageIds: [messageId], type: .forEveryone).startStandalone()
                 }
             })
-        }
-        if !due.isEmpty {
-            self.save()
         }
         self.reschedule()
     }

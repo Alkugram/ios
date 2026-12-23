@@ -1310,6 +1310,11 @@ private final class NotificationServiceHandler {
                                 let _ = messageId
                             }
                             
+                            // AlkuGram: several people can react to one message; the duplicate check must let each through.
+                            if isReaction {
+                                content.userInfo[AlkuGramNotificationDedupe.reactionKey] = "1"
+                            }
+
                             if let storyId = storyId {
                                 interactionAuthorId = peerId
                                 if isReaction {

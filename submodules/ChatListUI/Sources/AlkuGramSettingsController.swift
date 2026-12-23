@@ -30,6 +30,8 @@ private final class AlkuGramSettingsControllerArguments {
     var openEqualizer: () -> Void = {}
     var openUpdate: () -> Void = {}
     var openHiddenChats: () -> Void = {}
+    var openRestoreChats: () -> Void = {}
+    var openDeletedStorage: () -> Void = {}
     var openLockInterval: () -> Void = {}
     var openAdmin: () -> Void = {}
     var openToncenterKey: () -> Void = {}
@@ -537,6 +539,10 @@ private enum AlkuGramSettingsEntry: ItemListNodeEntry {
     case hiddenChats(Int)
     #endif
     #if !ALKUGRAM_APPSTORE
+    case restoreChats
+    case deletedStorage
+    #endif
+    #if !ALKUGRAM_APPSTORE
     case lockInterval(Int)
     #endif
     #if !ALKUGRAM_APPSTORE
@@ -571,6 +577,10 @@ private enum AlkuGramSettingsEntry: ItemListNodeEntry {
         #endif
         #if !ALKUGRAM_APPSTORE
         case .hiddenChats: return (.privacy, 90)
+        #endif
+        #if !ALKUGRAM_APPSTORE
+        case .restoreChats: return (.editsAndDeletes, 90)
+        case .deletedStorage: return (.editsAndDeletes, 91)
         #endif
         #if !ALKUGRAM_APPSTORE
         case .lockInterval: return (.privacy, 91)
@@ -685,6 +695,16 @@ private enum AlkuGramSettingsEntry: ItemListNodeEntry {
             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Показать подсказки заново", "Show Tips Again", "再次显示提示", "إظهار التلميحات مجددًا"), kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
                 arguments.resetHints()
             })
+        #if !ALKUGRAM_APPSTORE
+        case .restoreChats:
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Восстановить переписки", "Restore Conversations", "恢复聊天记录", "استعادة المحادثات"), label: "", additionalDetailLabel: alkuL("Все чаты из базы, даже удалённые; копия, которая переживает выход из аккаунта", "Every chat in the database, deleted ones too; a copy that survives logging out", "数据库中的所有聊天，包括已删除的；退出登录后仍保留的副本", "كل المحادثات في قاعدة البيانات حتى المحذوفة؛ نسخة تبقى بعد تسجيل الخروج"), sectionId: self.section, style: .blocks, action: {
+                arguments.openRestoreChats()
+            })
+        case .deletedStorage:
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Удалённые сообщения в памяти", "Deleted Messages in Storage", "存储中的已删除消息", "الرسائل المحذوفة في التخزين"), label: "", additionalDetailLabel: alkuL("Фото, видео, текст по отдельности: удалить ненужное", "Photos, videos, text separately: delete what you don't need", "照片、视频、文本分别管理：删除不需要的", "الصور والفيديو والنص كلٌّ على حدة: احذف ما لا تحتاجه"), sectionId: self.section, style: .blocks, action: {
+                arguments.openDeletedStorage()
+            })
+        #endif
         #if !ALKUGRAM_APPSTORE
         case let .hiddenChats(count):
             return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Скрытые чаты", "Hidden Chats", "隐藏聊天", "محادثات مخفية"), label: count > 0 ? "\(count)" : "", additionalDetailLabel: alkuL("Открываются по Face ID. Ещё — долгое нажатие на логотип AlkuGram", "Open with Face ID. Also: long-press the AlkuGram logo", "使用 Face ID 打开。也可长按 AlkuGram 标志", "افتح بـ Face ID. أيضًا: اضغط مطولًا على شعار AlkuGram"), sectionId: self.section, style: .blocks, action: {
@@ -818,6 +838,9 @@ private func alkuGramSettingsEntries(settings: AlkuGramSettings, isAdmin: Bool, 
             entries.append(.plugins)
         }
         #endif
+        #if !ALKUGRAM_APPSTORE
+        entries.append(.restoreChats)
+        #endif
         for category in AlkuGramSettingsPage.allCases where category != .main {
             entries.append(.category(category))
         }
@@ -882,6 +905,11 @@ private func alkuGramSettingsEntries(settings: AlkuGramSettings, isAdmin: Bool, 
     }
     // Ascending stableIds (87…97) after the toggles: ItemListControllerNode asserts the order in debug builds.
     switch pageSection {
+    #if !ALKUGRAM_APPSTORE
+    case .editsAndDeletes:
+        entries.append(.restoreChats)
+        entries.append(.deletedStorage)
+    #endif
     #if !ALKUGRAM_APPSTORE
     case .privacy:
         entries.append(.hiddenChats(AlkuGramChatRules.shared.peerIds(with: .hidden).count))
@@ -1211,6 +1239,14 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
     }
     #endif
     #if !ALKUGRAM_APPSTORE
+    #if !ALKUGRAM_APPSTORE
+    arguments.openRestoreChats = { [weak controller] in
+        (controller?.navigationController as? NavigationController)?.pushViewController(alkuGramRestoreChatsController(context: context))
+    }
+    arguments.openDeletedStorage = { [weak controller] in
+        (controller?.navigationController as? NavigationController)?.pushViewController(alkuGramDeletedStorageController(context: context))
+    }
+    #endif
     arguments.openHiddenChats = { [weak controller] in
         alkuGramOpenHiddenChats(context: context, navigationController: controller?.navigationController as? NavigationController)
     }

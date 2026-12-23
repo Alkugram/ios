@@ -1415,6 +1415,11 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             #if !ALKUGRAM_APPSTORE
             AlkuGramUpdateChecker.shared.setup(primaryContext: sharedContext.activeAccountContexts |> map { value -> AccountContext? in return value.0 }, inForeground: applicationBindings.applicationInForeground)
             #endif
+            #if !ALKUGRAM_APPSTORE
+            alkuGramKeepsDraftLocal = { accountPeerId, peerId in
+                return AlkuGramHidden.shared.isHiddenMode(accountPeerId: accountPeerId, peerId: peerId)
+            }
+            #endif
             AlkuGramUnreadAutoDelete.shared.setup(contexts: sharedContext.activeAccountContexts |> map { $0.1.map { $0.1 } })
             AlkuGramLiveActivityController.shared.setup(primaryContext: sharedContext.activeAccountContexts |> map { value -> AccountContext? in return value.0 }, inForeground: applicationBindings.applicationInForeground)
             // The dictation's speech models follow the accounts' stored lists (messages.getTranscriptionModels).

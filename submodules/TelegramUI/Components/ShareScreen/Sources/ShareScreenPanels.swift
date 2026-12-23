@@ -1201,14 +1201,18 @@ final class ShareScreenBarButtonComponent: Component {
     let title: String
     let icon: String
     let isVisible: Bool
+    let image: UIImage?
     let action: () -> Void
+    let sourceAction: ((UIView) -> Void)?
 
-    init(theme: PresentationTheme, title: String, icon: String, isVisible: Bool, action: @escaping () -> Void) {
+    init(theme: PresentationTheme, title: String, icon: String, isVisible: Bool, image: UIImage? = nil, action: @escaping () -> Void, sourceAction: ((UIView) -> Void)? = nil) {
         self.theme = theme
         self.title = title
         self.icon = icon
         self.isVisible = isVisible
+        self.image = image
         self.action = action
+        self.sourceAction = sourceAction
     }
 
     static func ==(lhs: ShareScreenBarButtonComponent, rhs: ShareScreenBarButtonComponent) -> Bool {
@@ -1221,7 +1225,19 @@ final class ShareScreenBarButtonComponent: Component {
             self.isUserInteractionEnabled = component.isVisible
             self.accessibilityElementsHidden = !component.isVisible
             let size = CGSize(width: 44.0, height: 44.0)
-            let _ = self.button.update(transition: transition, component: AnyComponent(GlassBarButtonComponent(size: size, backgroundColor: nil, isDark: component.theme.overallDarkAppearance, state: .glass, isVisible: true, component: AnyComponentWithIdentity(id: component.icon, component: AnyComponent(BundleIconComponent(name: component.icon, tintColor: component.theme.list.itemPrimaryTextColor))), action: { _ in component.action() }, accessibility: ComponentAccessibility(label: component.title, isHidden: !component.isVisible))), environment: {}, containerSize: size)
+            let content: AnyComponent<Empty>
+            if let image = component.image {
+                content = AnyComponent(Image(image: image, tintColor: component.theme.list.itemPrimaryTextColor, size: image.size))
+            } else {
+                content = AnyComponent(BundleIconComponent(name: component.icon, tintColor: component.theme.list.itemPrimaryTextColor))
+            }
+            let _ = self.button.update(transition: transition, component: AnyComponent(GlassBarButtonComponent(size: size, backgroundColor: nil, isDark: component.theme.overallDarkAppearance, state: .glass, isVisible: true, component: AnyComponentWithIdentity(id: component.icon, component: content), action: { view in
+                if let sourceAction = component.sourceAction {
+                    sourceAction(view)
+                } else {
+                    component.action()
+                }
+            }, accessibility: ComponentAccessibility(label: component.title, isHidden: !component.isVisible))), environment: {}, containerSize: size)
             if let view = self.button.view {
                 if view.superview == nil { self.addSubview(view) }
                 transition.setFrame(view: view, frame: CGRect(origin: .zero, size: size))

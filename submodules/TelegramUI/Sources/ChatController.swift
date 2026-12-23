@@ -391,6 +391,8 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
     var alkuGramSendAsAccountCandidates: [AlkuGramSendAsAccountCandidate] = []
     var alkuGramSendAsAccountUnlocked = false
     var alkuGramSendAsAccountPeerId: EnginePeer.Id?
+    /// The texts being sealed right now: a second tap on Send before they go out must not send them again.
+    var alkuGramHiddenSealingTexts: [String]?
     #endif
     var preloadAttachBotIconsDisposables: DisposableSet?
     var keepMessageCountersSyncrhonizedDisposable: Disposable?
@@ -842,7 +844,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                         return interfaceState.withUpdatedEffectiveInputState(ChatTextInputState(inputText: chatInputStateStringWithAppliedEntities(link.message, entities: link.entities)))
                     })
                 }
-            case .hashTagSearch:
+            case .hashTagSearch, .alkuGramArchive:
                 break
             case .welcomeMessages:
                 break
@@ -929,7 +931,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                         
             if case let .customChatContents(customChatContents) = strongSelf.presentationInterfaceState.subject {
                 switch customChatContents.kind {
-                case .hashTagSearch:
+                case .hashTagSearch, .alkuGramArchive:
                     return true
                 case .welcomeMessages:
                     return true
@@ -4165,7 +4167,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                     switch customChatContents.kind {
                     case .quickReplyMessageInput, .welcomeMessages:
                         return .none
-                    case .businessLinkSetup, .hashTagSearch:
+                    case .businessLinkSetup, .hashTagSearch, .alkuGramArchive:
                         break
                     }
                 }
@@ -9778,7 +9780,17 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         guard let peerId = self.chatLocation.peerId else {
             return
         }
-        
+
+        #if !ALKUGRAM_APPSTORE
+        // AlkuGram: a bot's result belongs to this account's session, so the chosen other account cannot send it, and
+        // sending it from this one would show who is behind it.
+        if let account = self.alkuGramActiveSendAsAccount {
+            let title = account.peer.compactDisplayTitle
+            self.present(UndoOverlayController(presentationData: self.presentationData, content: .info(title: nil, text: alkuL("Результаты ботов нельзя отправить от \(title). Выберите свой аккаунт в «Отправить от имени…».", "Bot results can't be sent as \(title). Choose your own account in “Send as”.", "无法以 \(title) 身份发送机器人结果。请在“发送身份”中选择您自己的账号。", "لا يمكن إرسال نتائج البوتات باسم \(title). اختر حسابك في «إرسال باسم»."), timeout: 4.0, customUndoText: nil), elevatedLayout: false, action: { _ in return false }), in: .current)
+            return
+        }
+        #endif
+
         var isScheduledMessages = false
         if case .scheduledMessages = self.presentationInterfaceState.subject {
             isScheduledMessages = true
@@ -11954,8 +11966,25 @@ extension ChatControllerImpl {
         #endif
     }
     
-    /// AlkuGram: every composer send goes through here, so a chosen other account sends instead of this one.
-    func alkuGramEnqueueMessages(peerId: EnginePeer.Id, messages: [EnqueueMessage]) -> Signal<[EngineMessage.Id?], NoError> {
+    /// AlkuGram: every composer send goes through here: hidden mode seals the texts first (on failure nothing goes
+    /// out), and a chosen other account sends instead of this one. `enqueued` gets the messages as they went out.
+    func alkuGramEnqueueMessages(peerId: EnginePeer.Id, messages: [EnqueueMessage], enqueued: (([EnqueueMessage]) -> Void)? = nil) -> Signal<[EngineMessage.Id?], NoError> {
+        #if !ALKUGRAM_APPSTORE
+        if AlkuGramHidden.shared.isHiddenMode(accountPeerId: self.context.account.peerId, peerId: peerId) {
+            return self.alkuGramHiddenEnqueue(peerId: peerId, messages: messages, enqueue: { [weak self] messages in
+                guard let self else {
+                    return .single([])
+                }
+                enqueued?(messages)
+                return self.alkuGramEnqueueFromChosenAccount(peerId: peerId, messages: messages)
+            })
+        }
+        #endif
+        enqueued?(messages)
+        return self.alkuGramEnqueueFromChosenAccount(peerId: peerId, messages: messages)
+    }
+
+    private func alkuGramEnqueueFromChosenAccount(peerId: EnginePeer.Id, messages: [EnqueueMessage]) -> Signal<[EngineMessage.Id?], NoError> {
         #if !ALKUGRAM_APPSTORE
         if let account = self.alkuGramActiveSendAsAccount {
             return self.alkuGramEnqueueFromSendAsAccount(account, peerId: peerId, messages: messages)

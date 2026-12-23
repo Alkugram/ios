@@ -5927,6 +5927,12 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
                 if sendAsRichMessage || effectiveInputText.length <= alkuGramLimit {
                     alkuGramLongTextMode = 2
                 }
+                #if !ALKUGRAM_APPSTORE
+                // In hidden mode a text file would go out unencrypted; the split text is sealed or refused.
+                if let peerId = self.chatLocation.peerId, AlkuGramHidden.shared.isHiddenMode(accountPeerId: self.context.account.peerId, peerId: peerId) {
+                    alkuGramLongTextMode = 2
+                }
+                #endif
                 if alkuGramLongTextMode == 0 {
                     let parts = Int(ceil(Double(effectiveInputText.length) / Double(alkuGramLimit)))
                     let presentationData = self.context.sharedContext.currentPresentationData.with { $0 }
@@ -6048,7 +6054,7 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
             var postEmptyMessages = false
             if case let .customChatContents(customChatContents) = self.chatPresentationInterfaceState.subject {
                 switch customChatContents.kind {
-                case .hashTagSearch:
+                case .hashTagSearch, .alkuGramArchive:
                     break
                 case .quickReplyMessageInput:
                     break

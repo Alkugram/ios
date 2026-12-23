@@ -650,7 +650,15 @@ public final class Transaction {
         assert(!self.disposed)
         return self.postbox?.chatListTable.getAllPeerIds(groupId: groupId) ?? []
     }
-    
+
+    /// AlkuGram: every chat the chat list index has a row for, listed or not. A chat gets a row once it stores a
+    /// message and keeps it after it leaves the chat list (a reset, a chat deleted on the server), so this also
+    /// finds chats that no chat list shows any more. May include chats whose messages are all gone.
+    public func alkuGramAllIndexedPeerIds() -> [PeerId] {
+        assert(!self.disposed)
+        return self.postbox?.chatListIndexTable.getAllPeerIds() ?? []
+    }
+
     public func updateCurrentPeerNotificationSettings(_ notificationSettings: [PeerId: PeerNotificationSettings]) {
         assert(!self.disposed)
         self.postbox?.updateCurrentPeerNotificationSettings(notificationSettings)
@@ -1790,6 +1798,12 @@ public final class Transaction {
     
     public func getStory(id: StoryId) -> CodableEntry? {
         return self.postbox!.getStory(id: id)
+    }
+    
+    /// AlkuGram: every story stored for the peer, expired and removed ones included.
+    public func alkuGramAllStories(peerId: PeerId) -> [(id: Int32, entry: CodableEntry, isDeleted: Bool)] {
+        assert(!self.disposed)
+        return self.postbox!.storyTable.getAll(peerId: peerId)
     }
     
     public func getExpiredStoryIds(belowTimestamp: Int32) -> [StoryId] {

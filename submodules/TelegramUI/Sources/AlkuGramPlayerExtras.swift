@@ -8,6 +8,7 @@ import TelegramCore
 import TelegramPresentationData
 import TelegramUIPreferences
 import AccountContext
+import UniversalMediaPlayer
 import MusicAlbumArtResources
 import PhotoResources
 
@@ -24,6 +25,7 @@ final class AlkuGramSleepTimer {
     private var timer: SwiftSignalKit.Timer?
     private(set) var fireDate: Date?
     private(set) var isEndOfTrack = false
+    private var endOfTrackPause: (() -> Void)?
     /// Bumped on every change, for the button that shows the time left.
     let changes = ValuePromise<Int>(0, ignoreRepeated: false)
     private var changeCount = 0
@@ -32,13 +34,13 @@ final class AlkuGramSleepTimer {
         return self.fireDate != nil
     }
 
-    func start(after seconds: Double, endOfTrack: Bool, pause: @escaping () -> Void) {
+    func start(after seconds: Double, pause: @escaping () -> Void) {
         self.timer?.invalidate()
         let interval = max(1.0, seconds)
         self.fireDate = Date().addingTimeInterval(interval)
-        self.isEndOfTrack = endOfTrack
-        // At the end of a track the player has usually already moved to the next one by a fraction of a second.
-        let timer = SwiftSignalKit.Timer(timeout: endOfTrack ? max(1.0, interval - 0.4) : interval, repeat: false, completion: { [weak self] in
+        self.isEndOfTrack = false
+        self.endOfTrackPause = nil
+        let timer = SwiftSignalKit.Timer(timeout: interval, repeat: false, completion: { [weak self] in
             pause()
             self?.cancel()
         }, queue: Queue.mainQueue())
@@ -47,9 +49,31 @@ final class AlkuGramSleepTimer {
         self.notify()
     }
 
+    /// Pauses when the playing track plays to its end, whatever its speed, pauses and seeks. After a skip it waits for
+    /// the end of the track skipped to.
+    func startAtEndOfTrack(pause: @escaping () -> Void) {
+        self.timer?.invalidate()
+        self.timer = nil
+        self.fireDate = Date.distantFuture
+        self.isEndOfTrack = true
+        self.endOfTrackPause = pause
+        self.notify()
+    }
+
+    /// The player went past the end of a track. Returns whether the timer stopped the music.
+    func trackEnded() -> Bool {
+        guard self.isEndOfTrack, let pause = self.endOfTrackPause else {
+            return false
+        }
+        pause()
+        self.cancel()
+        return true
+    }
+
     func cancel() {
         self.timer?.invalidate()
         self.timer = nil
+        self.endOfTrackPause = nil
         self.fireDate = nil
         self.isEndOfTrack = false
         self.notify()
@@ -92,6 +116,11 @@ final class AlkuGramPlayNext {
 
     private var pending: [Entry] = []
     private var playingFileId: EngineMedia.Id?
+    /// A track the user started by hand: its start is not the end of the one before it.
+    private var expectedFileId: EngineMedia.Id?
+    private var lastStatus: MediaPlayerStatus?
+    private var lastPreviousFileId: EngineMedia.Id?
+    private var lastNextFileId: EngineMedia.Id?
 
     var pendingFileIds: [EngineMedia.Id] {
         return self.pending.map(\.fileId)
@@ -102,6 +131,32 @@ final class AlkuGramPlayNext {
         self.pending.append(Entry(fileId: fileId, open: open))
     }
 
+    /// Call before opening a track the user picked: the queue waits until that track ends.
+    func expectManual(fileId: EngineMedia.Id) {
+        if fileId != self.playingFileId {
+            self.expectedFileId = fileId
+        }
+    }
+
+    private static func fileId(_ item: SharedMediaPlaylistItem?) -> EngineMedia.Id? {
+        guard let source = item?.playbackData?.source, case let .telegramFile(reference, _, _) = source else {
+            return nil
+        }
+        return reference.media.fileId
+    }
+
+    /// Whether the last known status had played to within a few seconds of the track's end by now.
+    private var lastTrackReachedEnd: Bool {
+        guard let status = self.lastStatus, status.duration > 0.0 else {
+            return false
+        }
+        var position = status.timestamp
+        if case .playing = status.status {
+            position += (CACurrentMediaTime() - status.generationTimestamp) * status.baseRate
+        }
+        return status.duration - position < 3.0
+    }
+
     func remove(fileId: EngineMedia.Id) {
         self.pending.removeAll(where: { $0.fileId == fileId })
     }
@@ -110,17 +165,41 @@ final class AlkuGramPlayNext {
         guard let (_, stateOrLoading, type) = stateAndType, type == .music else {
             self.pending.removeAll()
             self.playingFileId = nil
+            self.expectedFileId = nil
+            self.lastStatus = nil
+            self.lastPreviousFileId = nil
+            self.lastNextFileId = nil
             return
         }
         guard case let .state(state) = stateOrLoading, let source = state.item.playbackData?.source, case let .telegramFile(reference, _, _) = source else {
             return
         }
         let fileId = reference.media.fileId
+        let reachedEnd = self.lastTrackReachedEnd
+        let wentBack = fileId == self.lastPreviousFileId && fileId != self.lastNextFileId && !reachedEnd
+        defer {
+            self.lastStatus = state.status
+            self.lastPreviousFileId = AlkuGramPlayNext.fileId(state.previousItem)
+            self.lastNextFileId = AlkuGramPlayNext.fileId(state.nextItem)
+        }
         guard fileId != self.playingFileId else {
+            // One track on repeat starts over without another one coming in between.
+            if reachedEnd, let lastStatus = self.lastStatus, state.status.timestamp < 2.0, lastStatus.timestamp > state.status.timestamp, state.status.seekId == lastStatus.seekId {
+                let _ = AlkuGramSleepTimer.shared.trackEnded()
+            }
             return
         }
         let previous = self.playingFileId
         self.playingFileId = fileId
+        let isExpected = fileId == self.expectedFileId
+        self.expectedFileId = nil
+        if previous != nil, reachedEnd, !isExpected, AlkuGramSleepTimer.shared.trackEnded() {
+            return
+        }
+        if isExpected || wentBack {
+            self.pending.removeAll(where: { $0.fileId == fileId })
+            return
+        }
         if let index = self.pending.firstIndex(where: { $0.fileId == fileId }) {
             // The chosen track is playing (picked by hand or opened by us).
             self.pending.remove(at: index)

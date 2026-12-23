@@ -618,14 +618,18 @@ private final class CollectibleItemInfoScreenComponent: Component {
     typealias EnvironmentType = ViewControllerComponentContainer.Environment
     
     let context: AccountContext
-    let initialData: CollectibleItemInfoScreen.InitialData
+    let initialData: CollectibleItemInfoScreen.InitialData?
+    /// AlkuGram: an ordinary username whose card is shown as a preview of its color.
+    let previewUsername: String?
     
     init(
         context: AccountContext,
-        initialData: CollectibleItemInfoScreen.InitialData
+        initialData: CollectibleItemInfoScreen.InitialData?,
+        previewUsername: String? = nil
     ) {
         self.context = context
         self.initialData = initialData
+        self.previewUsername = previewUsername
     }
     
     static func ==(lhs: CollectibleItemInfoScreenComponent, rhs: CollectibleItemInfoScreenComponent) -> Bool {
@@ -685,19 +689,47 @@ private final class CollectibleItemInfoScreenComponent: Component {
                 })
             }
             let content: AnyComponent<ViewControllerComponentContainer.Environment>
-            switch component.initialData.subject {
-            case let .username(username):
-                // AlkuGram: usernames have a card of their own.
+            if let previewUsername = component.previewUsername {
                 content = AnyComponent(UsernameCardContentComponent(
                     context: component.context,
-                    username: username.username,
-                    info: username.info,
+                    usernames: [previewUsername],
+                    initialIndex: 0,
+                    initialInfo: nil,
+                    isPreview: true,
                     dismiss: dismiss
                 ))
-            case .phoneNumber:
-                content = AnyComponent(CollectibleItemInfoScreenContentComponent(
+            } else if let initialData = component.initialData {
+                switch initialData.subject {
+                case let .username(username):
+                    // AlkuGram: usernames have a card of their own, and the peer's other collectible ones a swipe away.
+                    var usernames = username.allUsernames
+                    var index = usernames.firstIndex(where: { $0.lowercased() == username.username.lowercased() })
+                    if index == nil {
+                        usernames = [username.username]
+                        index = 0
+                    }
+                    content = AnyComponent(UsernameCardContentComponent(
+                        context: component.context,
+                        usernames: usernames,
+                        initialIndex: index ?? 0,
+                        initialInfo: username.info,
+                        isPreview: false,
+                        dismiss: dismiss
+                    ))
+                case .phoneNumber:
+                    content = AnyComponent(CollectibleItemInfoScreenContentComponent(
+                        context: component.context,
+                        initialData: initialData,
+                        dismiss: dismiss
+                    ))
+                }
+            } else {
+                content = AnyComponent(UsernameCardContentComponent(
                     context: component.context,
-                    initialData: component.initialData,
+                    usernames: [],
+                    initialIndex: 0,
+                    initialInfo: nil,
+                    isPreview: true,
                     dismiss: dismiss
                 ))
             }
@@ -740,10 +772,13 @@ public class CollectibleItemInfoScreen: ViewControllerComponentContainer {
         struct Username {
             var username: String
             var info: TelegramCollectibleItemInfo
+            /// AlkuGram: the peer's active collectible usernames, in its order.
+            var allUsernames: [String]
             
-            init(username: String, info: TelegramCollectibleItemInfo) {
+            init(username: String, info: TelegramCollectibleItemInfo, allUsernames: [String] = []) {
                 self.username = username
                 self.info = info
+                self.allUsernames = allUsernames
             }
         }
         
@@ -791,6 +826,19 @@ public class CollectibleItemInfoScreen: ViewControllerComponentContainer {
         self.blocksBackgroundWhenInOverlay = true
     }
     
+    /// AlkuGram: the card an ordinary username would get as a collectible, to see its color.
+    public init(context: AccountContext, previewUsername: String) {
+        super.init(context: context, component: CollectibleItemInfoScreenComponent(
+            context: context,
+            initialData: nil,
+            previewUsername: previewUsername
+        ), navigationBarAppearance: .none)
+        
+        self.statusBar.statusBarStyle = .Ignore
+        self.navigationPresentation = .flatModal
+        self.blocksBackgroundWhenInOverlay = true
+    }
+    
     required public init(coder aDecoder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
@@ -808,9 +856,11 @@ public class CollectibleItemInfoScreen: ViewControllerComponentContainer {
                 guard let result else {
                     return nil
                 }
+                let allUsernames = (peer?.usernames ?? []).filter { !$0.flags.contains(.isEditable) && $0.flags.contains(.isActive) }.map(\.username)
                 return InitialData(peer: peer, subject: .username(ResolvedSubject.Username(
                     username: username,
-                    info: result
+                    info: result,
+                    allUsernames: allUsernames
                 )))
             }
         case let .phoneNumber(phoneNumber):

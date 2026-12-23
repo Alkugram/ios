@@ -1039,7 +1039,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             switch contents.kind {
             case .quickReplyMessageInput, .welcomeMessages:
                 return true
-            case .businessLinkSetup, .hashTagSearch:
+            case .businessLinkSetup, .hashTagSearch, .alkuGramArchive:
                 break
             }
         }
@@ -7206,7 +7206,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                             item.controllerInteraction.longTap(.phone(number), ChatControllerInteraction.LongTapParams(message: item.content.firstMessage, contentNode: contentNode, messageNode: self, progress: tapAction.activate?()))
                         }, contextMenuOnLongPress: !tapAction.hasLongTapAction))
                     case let .peerMention(peerId, _, openProfile):
-                        return .action(InternalBubbleTapAction.Action { [weak self] in
+                        return .action(InternalBubbleTapAction.Action({ [weak self] in
                             if let item = self?.item {
                                 item.controllerInteraction.feedMentionTapped?(item.message.id)
                                 let _ = (item.context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: peerId))
@@ -7216,7 +7216,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                                     }
                                 })
                             }
-                        })
+                        }, contextMenuOnLongPress: !tapAction.hasLongTapAction))
                     case let .textMention(name):
                         return .action(InternalBubbleTapAction.Action {
                             if let item = self.item {
@@ -7928,6 +7928,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                     if let action = media as? TelegramMediaAction {
                         if case .phoneCall = action.action {
                         } else if case .conferenceCall = action.action {
+                        } else if alkuGramIsMembershipNotice(message) {
                         } else {
                             canHaveSelection = false
                             break
@@ -9555,4 +9556,17 @@ private func bubblelessPanePath(size: CGSize, radii: ChatMessageBubblelessCorner
     path.addArc(tangent1End: CGPoint(x: 0.0, y: 0.0), tangent2End: CGPoint(x: topLeft, y: 0.0), radius: topLeft)
     path.closeSubpath()
     return path
+}
+
+/// AlkuGram: a membership notice ("joined", "added", "removed"). It can be selected, copied and deleted like a message.
+private func alkuGramIsMembershipNotice(_ message: EngineRawMessage) -> Bool {
+    guard let action = message.media.first(where: { $0 is TelegramMediaAction }) as? TelegramMediaAction else {
+        return false
+    }
+    switch action.action {
+    case .joinedChannel, .joinedByLink, .joinedByRequest, .addedMembers, .removedMembers:
+        return true
+    default:
+        return false
+    }
 }

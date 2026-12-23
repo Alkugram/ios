@@ -1333,6 +1333,8 @@ public final class PeerInfoVisualMediaPaneNode: ASDisplayNode, PeerInfoPaneNode,
             self.itemGridBinding.baseTheme = self.baseTheme
         }
     }
+    /// AlkuGram: the theme of the profile's backdrop the rows were last given, nil for the app's own.
+    private var alkuGramAppliedLayoutTheme: PresentationTheme?
     /// The layout's presentation data last applied (`followsLayoutPresentationData`).
     private var appliedLayoutPresentationData: PresentationData?
         
@@ -1857,6 +1859,7 @@ public final class PeerInfoVisualMediaPaneNode: ASDisplayNode, PeerInfoPaneNode,
             guard let self, !self.followsLayoutPresentationData else {
                 return
             }
+            self.alkuGramAppliedLayoutTheme = nil
             self.applyPresentationData(presentationData, transition: .immediate)
         })
     }
@@ -2399,6 +2402,13 @@ public final class PeerInfoVisualMediaPaneNode: ASDisplayNode, PeerInfoPaneNode,
             // The list placeholders are drawn in the theme's colours.
             self.itemGridBinding.clearListPlaceholders()
             self.applyPresentationData(presentationData, transition: transition)
+        }
+        // AlkuGram: over a profile's backdrop the cards are tinted by the layout's theme, so the rows need it too. The
+        // theme is compared, not the data, which the screen makes anew for every layout.
+        if !self.followsLayoutPresentationData, presentationData.theme !== (self.alkuGramAppliedLayoutTheme ?? self.context.sharedContext.currentPresentationData.with({ $0 }).theme) {
+            self.alkuGramAppliedLayoutTheme = presentationData.theme
+            self.itemGridBinding.clearListPlaceholders()
+            self.applyPresentationData(presentationData, transition: .immediate)
         }
 
         transition.updateFrame(node: self.contextGestureContainerNode, frame: CGRect(origin: CGPoint(x: 0.0, y: 0.0), size: CGSize(width: size.width, height: size.height)))

@@ -5,6 +5,7 @@ import Display
 import SwiftSignalKit
 import TelegramPresentationData
 import TelegramCore
+import TelegramUIPreferences
 import AccountContext
 import ContextUI
 import ChatControllerInteraction
@@ -560,13 +561,25 @@ private final class PeerInfoPendingPane {
         case .groupsInCommon:
             // The user the groups are shared with: on a secret chat's profile that is not the secret chat `peerId` names.
             paneNode = PeerInfoGroupsInCommonPaneNode(context: context, peerId: data.peer?.id ?? peerId, chatControllerInteraction: chatControllerInteraction, openPeerContextAction: openPeerContextAction, groupsInCommonContext: data.groupsInCommon!)
+        case .alkuGramExpiredStories:
+            let visualPaneNode = PeerInfoStoryPaneNode(context: context, scope: .peer(id: peerId, isSaved: false, isArchived: true), captureProtected: captureProtected, isProfileEmbedded: true, canManageStories: false, navigationController: chatControllerInteraction.navigationController, listContext: data.alkuGramExpiredStories, initialStoryFolderId: nil)
+            paneNode = visualPaneNode
+            visualPaneNode.paneDidScroll = {
+                paneDidScroll()
+            }
+            visualPaneNode.expandIfNeeded = {
+                expandIfNeeded()
+            }
+            visualPaneNode.ensureRectVisible = { sourceView, rect in
+                ensureRectVisible(sourceView, rect)
+            }
         case .alkuGramAdminChats:
             let adminChats = data.alkuGramAdminChats!
             paneNode = PeerInfoGroupsInCommonPaneNode(context: context, peerId: peerId, chatControllerInteraction: chatControllerInteraction, openPeerContextAction: openPeerContextAction, source: PeerInfoPeerListPaneSource(
                 state: adminChats.state,
                 loadMore: {},
                 statusText: { _, count in
-                    return "в ваших чатах: \(count)"
+                    return alkuL("в ваших чатах: \(count)", "in your chats: \(count)", "在您的聊天中：\(count)", "في محادثاتك: \(count)")
                 },
                 statusKey: .alkuGramAdminChats
             ))
@@ -1477,6 +1490,8 @@ public final class PeerInfoPaneContainerNode: ASDisplayNode, ASGestureRecognizer
                         content = .title(HorizontalTabsComponent.Tab.Title(text: presentationData.strings.PeerInfo_PaneGroups, entities: [], enableAnimations: false))
                     case .alkuGramAdminChats:
                         content = .title(HorizontalTabsComponent.Tab.Title(text: "Мои чаты", entities: [], enableAnimations: false))
+                    case .alkuGramExpiredStories:
+                        content = .title(HorizontalTabsComponent.Tab.Title(text: alkuL("⏳ Истёкшие", "⏳ Expired"), entities: [], enableAnimations: false))
                     case .members:
                         content = .title(HorizontalTabsComponent.Tab.Title(text: presentationData.strings.PeerInfo_PaneMembers, entities: [], enableAnimations: false))
                     case .similarChannels:

@@ -114,6 +114,9 @@ public final class AlkuGramEqualizerController: ViewController {
                         AlkuGramEqualizer.shared.setEnabled(true)
                         self?.enabledSwitch.setOn(true, animated: true)
                     }
+                } else if id == AlkuGramEqualizer.customPresetId, let gain = AlkuGramEqualizer.shared.gains.first {
+                    // "Custom" keeps the bands as they are, to be changed from there.
+                    AlkuGramEqualizer.shared.setGain(gain, band: 0)
                 }
                 self?.updateState()
             }, for: .touchUpInside)

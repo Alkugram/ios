@@ -15,6 +15,7 @@ import PresentationDataUtils
 import FaceScanScreen
 import ChatInputDictation
 import SpeechToTextSettingsScreen
+import ChatListUI
 
 public enum AutomaticSaveIncomingPeerType {
     case privateChats
@@ -25,6 +26,8 @@ public enum AutomaticSaveIncomingPeerType {
 private final class DataAndStorageControllerArguments {
     let openStorageUsage: () -> Void
     let openNetworkUsage: () -> Void
+    /// AlkuGram: "Deleted Messages", the kept deleted messages by kind.
+    var openAlkuGramDeleted: () -> Void = {}
     let openProxy: () -> Void
     let openAutomaticDownloadConnectionType: (AutomaticDownloadConnectionType) -> Void
     let resetAutomaticDownload: () -> Void
@@ -99,6 +102,7 @@ public enum DataAndStorageEntryTag: ItemListItemTag, Equatable {
 private enum DataAndStorageEntry: ItemListNodeEntry {
     case storageUsage(PresentationTheme, String, String)
     case networkUsage(PresentationTheme, String, String)
+    case alkuGramDeleted(String)
     case automaticDownloadHeader(PresentationTheme, String)
     case automaticDownloadCellular(PresentationTheme, String, String)
     case automaticDownloadWifi(PresentationTheme, String, String)
@@ -129,7 +133,7 @@ private enum DataAndStorageEntry: ItemListNodeEntry {
     
     var section: ItemListSectionId {
         switch self {
-            case .storageUsage, .networkUsage:
+            case .storageUsage, .networkUsage, .alkuGramDeleted:
                 return DataAndStorageSection.usage.rawValue
             case .automaticDownloadHeader, .automaticDownloadCellular, .automaticDownloadWifi, .automaticDownloadReset:
                 return DataAndStorageSection.autoDownload.rawValue
@@ -152,6 +156,8 @@ private enum DataAndStorageEntry: ItemListNodeEntry {
                 return 0
             case .networkUsage:
                 return 1
+            case .alkuGramDeleted:
+                return 1000
             case .automaticDownloadHeader:
                 return 2
             case .automaticDownloadCellular:
@@ -205,6 +211,12 @@ private enum DataAndStorageEntry: ItemListNodeEntry {
                 }
             case let .networkUsage(lhsTheme, lhsText, lhsValue):
                 if case let .networkUsage(rhsTheme, rhsText, rhsValue) = rhs, lhsTheme === rhsTheme, lhsText == rhsText, lhsValue == rhsValue {
+                    return true
+                } else {
+                    return false
+                }
+            case let .alkuGramDeleted(text):
+                if case .alkuGramDeleted(text) = rhs {
                     return true
                 } else {
                     return false
@@ -332,8 +344,16 @@ private enum DataAndStorageEntry: ItemListNodeEntry {
         }
     }
     
+    /// The order: `stableId` doubled, with AlkuGram's row right after network usage.
+    private var sortIndex: Int32 {
+        if case .alkuGramDeleted = self {
+            return 3
+        }
+        return self.stableId * 2
+    }
+    
     static func <(lhs: DataAndStorageEntry, rhs: DataAndStorageEntry) -> Bool {
-        return lhs.stableId < rhs.stableId
+        return lhs.sortIndex < rhs.sortIndex
     }
     
     func item(presentationData: ItemListPresentationData, arguments: Any) -> ListViewItem {
@@ -346,6 +366,10 @@ private enum DataAndStorageEntry: ItemListNodeEntry {
             case let .networkUsage(_, text, value):
                 return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: PresentationResourcesSettings.dataUsage, title: text, label: value, sectionId: self.section, style: .blocks, minimumLabelSpacing: 6.0, action: {
                     arguments.openNetworkUsage()
+                })
+            case let .alkuGramDeleted(text):
+                return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: PresentationResourcesSettings.clock, title: text, label: "", sectionId: self.section, style: .blocks, action: {
+                    arguments.openAlkuGramDeleted()
                 })
             case let .automaticDownloadHeader(_, text):
                 return ItemListSectionHeaderItem(presentationData: presentationData, text: text, sectionId: self.section)
@@ -582,6 +606,9 @@ private func dataAndStorageControllerEntries(context: AccountContext, state: Dat
     
     entries.append(.storageUsage(presentationData.theme, presentationData.strings.ChatSettings_Cache, dataSizeString(storageUsage, compact: true, formatting: DataSizeStringFormatting(presentationData: presentationData))))
     entries.append(.networkUsage(presentationData.theme, presentationData.strings.NetworkUsageSettings_Title, dataSizeString(networkUsage, compact: true, formatting: DataSizeStringFormatting(presentationData: presentationData))))
+    if alkuGramDeletedStorageAvailable {
+        entries.append(.alkuGramDeleted(alkuL("Удалённые сообщения", "Deleted Messages", "已删除的消息", "الرسائل المحذوفة")))
+    }
     
     entries.append(.automaticDownloadHeader(presentationData.theme, presentationData.strings.ChatSettings_AutoDownloadTitle.uppercased()))
     for connectionType in automaticDownloadConnectionTypes(hasCellular: hasCellular) {
@@ -929,6 +956,10 @@ public func dataAndStorageController(context: AccountContext, focusOnItemTag: Da
         return (controllerState, (listState, arguments))
     } |> afterDisposed {
         actionsDisposable.dispose()
+    }
+    
+    arguments.openAlkuGramDeleted = {
+        pushControllerImpl?(alkuGramDeletedStorageController(context: context))
     }
     
     let controller = ItemListController(context: context, state: signal)

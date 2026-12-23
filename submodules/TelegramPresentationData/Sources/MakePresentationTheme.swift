@@ -129,6 +129,31 @@ public func makePresentationTheme(cloudTheme: TelegramTheme, baseTheme: Telegram
     return customizePresentationTheme(defaultTheme, editing: true, accentColor: UIColor(argb: settings.accentColor), outgoingAccentColor: settings.outgoingAccentColor.flatMap { UIColor(argb: $0) }, backgroundColors: [], bubbleColors: settings.messageColors, animateBubbleColors: settings.animateMessageColors, wallpaper: settings.wallpaper)
 }
 
+/// Sheets draw the list's text colors over the action sheet's background. A user-made theme file can recolor only one of
+/// the two (white list text, white sheets), which leaves their text invisible: such a theme gets sheets in its list colors.
+public func themeWithReadableSheets(_ theme: PresentationTheme) -> PresentationTheme {
+    let minimalContrast: CGFloat = 1.8
+    let list = theme.list
+    if list.itemPrimaryTextColor.contrastRatio(with: theme.actionSheet.opaqueItemBackgroundColor) >= minimalContrast {
+        return theme
+    }
+    guard let background = [list.itemModalBlocksBackgroundColor, list.itemBlocksBackgroundColor, list.plainBackgroundColor].first(where: { $0.alpha > 0.99 && list.itemPrimaryTextColor.contrastRatio(with: $0) >= minimalContrast }) else {
+        return theme
+    }
+    let actionSheet = theme.actionSheet.withUpdated(
+        opaqueItemBackgroundColor: background,
+        itemBackgroundColor: background.withAlphaComponent(theme.actionSheet.itemBackgroundColor.alpha),
+        opaqueItemHighlightedBackgroundColor: list.itemHighlightedBackgroundColor,
+        itemHighlightedBackgroundColor: list.itemHighlightedBackgroundColor,
+        opaqueItemSeparatorColor: list.itemBlocksSeparatorColor,
+        primaryTextColor: list.itemPrimaryTextColor,
+        secondaryTextColor: list.itemSecondaryTextColor,
+        inputBackgroundColor: list.itemInputField.backgroundColor,
+        inputTextColor: list.itemInputField.primaryColor
+    )
+    return PresentationTheme(name: theme.name, index: theme.index, referenceTheme: theme.referenceTheme, overallDarkAppearance: theme.overallDarkAppearance, intro: theme.intro, passcode: theme.passcode, rootController: theme.rootController, list: theme.list, chatList: theme.chatList, chat: theme.chat, actionSheet: actionSheet, contextMenu: theme.contextMenu, inAppNotification: theme.inAppNotification, chart: theme.chart, preview: theme.preview)
+}
+
 public func makePresentationTheme(mediaBox: MediaBox, themeReference: PresentationThemeReference, baseTheme: TelegramBaseTheme? = nil, extendingThemeReference: PresentationThemeReference? = nil, accentColor: UIColor? = nil, outgoingAccentColor: UIColor? = nil, backgroundColors: [UInt32] = [], bubbleColors: [UInt32] = [], animateBubbleColors: Bool? = nil, wallpaper: TelegramWallpaper? = nil, baseColor: PresentationThemeBaseColor? = nil, serviceBackgroundColor: UIColor? = nil, preview: Bool = false) -> PresentationTheme? {
     var accentColor = accentColor
     if accentColor == .clear {
@@ -147,7 +172,7 @@ public func makePresentationTheme(mediaBox: MediaBox, themeReference: Presentati
             }
         case let .local(info):
             if let path = mediaBox.completedResourcePath(info.resource), let data = try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedRead), let loadedTheme = makePresentationTheme(data: data, themeReference: themeReference, resolvedWallpaper: info.resolvedWallpaper) {
-                theme = customizePresentationTheme(loadedTheme, editing: false, accentColor: accentColor, outgoingAccentColor: outgoingAccentColor, backgroundColors: backgroundColors, bubbleColors: bubbleColors, animateBubbleColors: animateBubbleColors, wallpaper: wallpaper)
+                theme = customizePresentationTheme(themeWithReadableSheets(loadedTheme), editing: false, accentColor: accentColor, outgoingAccentColor: outgoingAccentColor, backgroundColors: backgroundColors, bubbleColors: bubbleColors, animateBubbleColors: animateBubbleColors, wallpaper: wallpaper)
             } else {
                 return nil
             }
@@ -167,7 +192,7 @@ public func makePresentationTheme(mediaBox: MediaBox, themeReference: Presentati
                     return nil
                 }
             } else if let file = info.theme.file, let path = mediaBox.completedResourcePath(file.resource), let data = try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedRead), let loadedTheme = makePresentationTheme(data: data, themeReference: themeReference, resolvedWallpaper: info.resolvedWallpaper) {
-                theme = customizePresentationTheme(loadedTheme, editing: false, accentColor: accentColor, outgoingAccentColor: outgoingAccentColor, backgroundColors: backgroundColors, bubbleColors: bubbleColors, animateBubbleColors: animateBubbleColors, wallpaper: wallpaper)
+                theme = customizePresentationTheme(themeWithReadableSheets(loadedTheme), editing: false, accentColor: accentColor, outgoingAccentColor: outgoingAccentColor, backgroundColors: backgroundColors, bubbleColors: bubbleColors, animateBubbleColors: animateBubbleColors, wallpaper: wallpaper)
             } else {
                 return nil
             }

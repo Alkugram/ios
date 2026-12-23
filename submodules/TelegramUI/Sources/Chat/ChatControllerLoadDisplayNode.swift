@@ -1166,26 +1166,19 @@ extension ChatControllerImpl {
                             shouldOpenScheduledMessages = true
                         }
                         
-                        #if ALKUGRAM_APPSTORE
-                        signal = enqueueMessages(account: strongSelf.context.account, peerId: peerId, messages: transformedMessages)
-                        #else
-                        if AlkuGramHidden.shared.isHiddenMode(accountPeerId: strongSelf.context.account.peerId, peerId: peerId) {
-                            // AlkuGram: hidden mode seals the texts first; on failure nothing goes out.
-                            signal = strongSelf.alkuGramHiddenEnqueue(peerId: peerId, messages: transformedMessages, enqueue: { [weak strongSelf] messages in
-                                return strongSelf?.alkuGramEnqueueMessages(peerId: peerId, messages: messages) ?? .single([])
-                            })
-                        } else {
-                            signal = strongSelf.alkuGramEnqueueMessages(peerId: peerId, messages: transformedMessages)
-                        }
-                        #endif
-                        
-                        // AlkuGram: repeat the just-sent message(s) if "send several times" was requested.
+                        // AlkuGram: repeat the just-sent message(s) if "send several times" was requested: the copies go
+                        // out as the first one did, sealed in hidden mode and from the same account.
+                        var enqueued: (([EnqueueMessage]) -> Void)?
                         if let repeatSend = strongSelf.alkuGramPendingRepeatSend {
                             strongSelf.alkuGramPendingRepeatSend = nil
                             if CFAbsoluteTimeGetCurrent() - repeatSend.requestedAt < 10.0 && repeatSend.count > 1 {
-                                alkuGramScheduleRepeatedSend(account: strongSelf.context.account, peerId: peerId, messages: transformedMessages, remaining: repeatSend.count - 1, intervalMs: repeatSend.intervalMs)
+                                let sendCopy = strongSelf.alkuGramCopySender(peerId: peerId)
+                                enqueued = { messages in
+                                    alkuGramScheduleRepeatedSend(messages: messages, remaining: repeatSend.count - 1, intervalMs: repeatSend.intervalMs, send: sendCopy)
+                                }
                             }
                         }
+                        signal = strongSelf.alkuGramEnqueueMessages(peerId: peerId, messages: transformedMessages, enqueued: enqueued)
                     }
                     
                     let _ = (signal
@@ -1210,7 +1203,7 @@ extension ChatControllerImpl {
                 })
             } else if case let .customChatContents(customChatContents) = strongSelf.subject {
                 switch customChatContents.kind {
-                case .hashTagSearch:
+                case .hashTagSearch, .alkuGramArchive:
                     break
                 case .quickReplyMessageInput, .welcomeMessages:
                     customChatContents.enqueueMessages(messages: messages)
@@ -2161,7 +2154,15 @@ extension ChatControllerImpl {
             guard let strongSelf = self, let editMessage = strongSelf.presentationInterfaceState.interfaceState.editMessage else {
                 return
             }
-            
+
+            #if !ALKUGRAM_APPSTORE
+            // AlkuGram: an edit goes out in clear, which a chat in hidden mode must never do.
+            if AlkuGramHidden.shared.isHiddenMode(accountPeerId: strongSelf.context.account.peerId, peerId: editMessage.messageId.peerId) {
+                strongSelf.present(textAlertController(context: strongSelf.context, title: alkuL("🤫 Скрытый режим", "🤫 Hidden Mode", "🤫 隐藏模式", "🤫 الوضع المخفي"), text: alkuL("Правки не шифруются: новый текст увидели бы все. Чтобы изменить сообщение, выключите скрытый режим.", "Edits aren't encrypted: everyone would see the new text. Turn hidden mode off to edit the message.", "编辑内容不会加密：所有人都会看到新文字。要编辑消息，请先关闭隐藏模式。", "التعديلات غير مشفّرة: سيرى الجميع النص الجديد. أوقف الوضع المخفي لتعديل الرسالة."), actions: [TextAlertAction(type: .defaultAction, title: strongSelf.presentationData.strings.Common_OK, action: {})]), in: .window(.root))
+                return
+            }
+            #endif
+
             let sourceMessage: Signal<EngineMessage?, NoError>
             sourceMessage = strongSelf.context.engine.data.get(TelegramEngine.EngineData.Item.Messages.Message(id: editMessage.messageId))
             
@@ -5847,7 +5848,7 @@ extension ChatControllerImpl {
 
 /// AlkuGram: enqueue `remaining` more copies of `messages`, `intervalMs` apart. Copies get no send-animation
 /// correlation id and a fresh album grouping key, so each batch appears as its own message/album.
-private func alkuGramScheduleRepeatedSend(account: Account, peerId: EnginePeer.Id, messages: [EnqueueMessage], remaining: Int, intervalMs: Int) {
+private func alkuGramScheduleRepeatedSend(messages: [EnqueueMessage], remaining: Int, intervalMs: Int, send: @escaping ([EnqueueMessage]) -> Void) {
     guard remaining > 0 else {
         return
     }
@@ -5866,7 +5867,7 @@ private func alkuGramScheduleRepeatedSend(account: Account, peerId: EnginePeer.I
                 return updated
             }
         }
-        let _ = enqueueMessages(account: account, peerId: peerId, messages: copies).startStandalone()
+        send(copies)
     }
     if intervalMs <= 0 {
         for _ in 0 ..< remaining {
@@ -5876,11 +5877,26 @@ private func alkuGramScheduleRepeatedSend(account: Account, peerId: EnginePeer.I
     }
     Queue.mainQueue().after(Double(intervalMs) / 1000.0, {
         sendCopy()
-        alkuGramScheduleRepeatedSend(account: account, peerId: peerId, messages: messages, remaining: remaining - 1, intervalMs: intervalMs)
+        alkuGramScheduleRepeatedSend(messages: messages, remaining: remaining - 1, intervalMs: intervalMs, send: send)
     })
 }
 
 extension ChatControllerImpl {
+    /// Sends ready messages (already sealed in hidden mode) from the account chosen now, even after the chat is closed.
+    private func alkuGramCopySender(peerId: EnginePeer.Id) -> ([EnqueueMessage]) -> Void {
+        let context = self.context
+        #if !ALKUGRAM_APPSTORE
+        if let target = self.alkuGramActiveSendAsAccount {
+            return { messages in
+                let _ = alkuGramEnqueueFromOtherAccount(host: context, target: target.context, peerId: peerId, messages: messages, failed: {}).startStandalone()
+            }
+        }
+        #endif
+        return { messages in
+            let _ = enqueueMessages(account: context.account, peerId: peerId, messages: messages).startStandalone()
+        }
+    }
+
     /// The tooltip over the record button that says why a recording cannot start during a group call.
     func presentMediaRecordingCallTooltip(text: String) {
         guard let rect = self.chatDisplayNode.frameForInputActionButton() else {

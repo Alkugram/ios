@@ -57,7 +57,7 @@ func titlePanelForChatPresentationInterfaceState(_ chatPresentationInterfaceStat
         inhibitTitlePanelDisplay = true
     case let .customChatContents(customChatContents):
         switch customChatContents.kind {
-        case .hashTagSearch:
+        case .hashTagSearch, .alkuGramArchive:
             break
         case .quickReplyMessageInput:
             break

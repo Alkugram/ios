@@ -63,6 +63,7 @@ swift_library(
         "//submodules/TelegramUI/Components/LottieComponent",
         "//submodules/TelegramUI/Components/SegmentControlComponent",
         "//submodules/UIKitRuntimeUtils",
+        "//submodules/TelegramUI/Components/Settings/CollectibleItemInfoScreen",
     ],
     visibility = [
         "//visibility:public",

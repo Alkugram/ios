@@ -110,6 +110,37 @@ final class AlkuGramStatsPinger {
 #if !ALKUGRAM_APPSTORE
 private let adminKeyDefaultsKey = "alkugram.adminKey"
 
+/// The platforms the service publishes builds for (`RELEASE_PLATFORMS` there).
+private enum AdminPlatform: String, CaseIterable {
+    case ios
+    case android
+    case macos
+    case linux
+
+    var title: String {
+        switch self {
+        case .ios: return "iOS"
+        case .android: return "Android"
+        case .macos: return "macOS"
+        case .linux: return "Linux"
+        }
+    }
+
+    /// The files the service takes for the platform (`RELEASE_PLATFORM_EXTENSIONS` there).
+    var fileExtensions: [String] {
+        switch self {
+        case .ios: return ["ipa", "tipa"]
+        case .android: return ["apk"]
+        case .macos: return ["zip", "dmg"]
+        case .linux: return ["appimage", "gz", "deb", "flatpak"]
+        }
+    }
+}
+
+private func adminPlatformTitle(_ value: String) -> String {
+    return AdminPlatform(rawValue: value.lowercased())?.title ?? value
+}
+
 private struct AdminState: Equatable {
     var keyInput: String = ""
     var hasKey: Bool = UserDefaults.standard.string(forKey: adminKeyDefaultsKey)?.isEmpty == false
@@ -124,7 +155,10 @@ private struct AdminState: Equatable {
     var sendAsLinkReady: Bool = false
     var sendAsSaving: Bool = false
     #endif
-    var release: NSDictionary?
+    var releases: [AdminPlatform: NSDictionary] = [:]
+    var releasePlatform: AdminPlatform = .ios
+    var releaseBuild: String = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""
+    var releaseVersion: String = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
     var releaseUrl: String = UserDefaults.standard.string(forKey: "alkugram.admin.releaseUrl") ?? ""
     var releaseNotes: String = ""
     var publishing: Bool = false
@@ -141,7 +175,11 @@ private final class AdminArguments {
     var setSendAsEnabled: (Bool) -> Void = { _ in }
     var updateSendAsPrice: (String) -> Void = { _ in }
     var saveSendAsPrice: () -> Void = {}
+    var selectReleasePlatform: (AdminPlatform) -> Void = { _ in }
+    var updateReleaseBuild: (String) -> Void = { _ in }
+    var updateReleaseVersion: (String) -> Void = { _ in }
     var updateReleaseUrl: (String) -> Void = { _ in }
+    var pickReleaseFile: () -> Void = {}
     var updateReleaseNotes: (String) -> Void = { _ in }
     var publishRelease: () -> Void = {}
     var openCrash: (Int) -> Void = { _ in }
@@ -181,8 +219,11 @@ private enum AdminEntry: ItemListNodeEntry {
     case sendAsSave(Bool)
     case sendAsFooter(String)
     case releaseHeader
-    case releaseRow(String)
+    case releasePlatform(AdminPlatform, String, Bool)
+    case releaseBuild(String)
+    case releaseVersion(String)
     case releaseUrl(String)
+    case releaseFile
     case releaseNotes(String)
     case releasePublish(String, Bool)
     case releaseFooter
@@ -201,7 +242,7 @@ private enum AdminEntry: ItemListNodeEntry {
             return 1
         case .sendAsHeader, .sendAsSwitch, .sendAsPrice, .sendAsSave, .sendAsFooter:
             return 4
-        case .releaseHeader, .releaseRow, .releaseUrl, .releaseNotes, .releasePublish, .releaseFooter:
+        case .releaseHeader, .releasePlatform, .releaseBuild, .releaseVersion, .releaseUrl, .releaseFile, .releaseNotes, .releasePublish, .releaseFooter:
             return 2
         case .crashHeader, .crash, .crashFooter:
             return 3
@@ -229,13 +270,16 @@ private enum AdminEntry: ItemListNodeEntry {
         case .sendAsSave: return 16
         case .sendAsFooter: return 17
         case .releaseHeader: return 20
-        case .releaseRow: return 21
-        case .releaseUrl: return 22
-        case .releaseNotes: return 23
-        case .releasePublish: return 24
-        case .releaseFooter: return 25
-        case .crashHeader: return 30
-        case let .crash(index, _, _): return 31 + index
+        case let .releasePlatform(platform, _, _): return 21 + Int32(AdminPlatform.allCases.firstIndex(of: platform) ?? 0)
+        case .releaseBuild: return 25
+        case .releaseVersion: return 26
+        case .releaseUrl: return 27
+        case .releaseFile: return 28
+        case .releaseNotes: return 29
+        case .releasePublish: return 30
+        case .releaseFooter: return 31
+        case .crashHeader: return 40
+        case let .crash(index, _, _): return 41 + index
         case .crashFooter: return 999
         // The error section (header/footer 0) comes first on the page, so it sorts before everything else: an
         // ItemList asserts its entries are in stableId order.
@@ -306,8 +350,22 @@ private enum AdminEntry: ItemListNodeEntry {
             return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
         case .releaseHeader:
             return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("ОБНОВЛЕНИЕ", "UPDATE", "更新", "التحديث"), sectionId: self.section)
-        case let .releaseRow(value):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Опубликовано у пользователей", "Published to users", "已向用户发布", "نُشر للمستخدمين"), label: value, sectionId: self.section, style: .blocks, disclosureStyle: .none, action: nil)
+        case let .releasePlatform(platform, published, selected):
+            return ItemListCheckboxItem(presentationData: presentationData, systemStyle: .glass, title: platform.title, subtitle: published, style: .left, checked: selected, zeroSeparatorInsets: false, sectionId: self.section, action: {
+                arguments.selectReleasePlatform(platform)
+            })
+        case let .releaseBuild(text):
+            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: alkuL("Номер сборки", "Build", "构建号", "رقم البناء"), textColor: presentationData.theme.list.itemPrimaryTextColor), text: text, placeholder: "42", type: .number, spacing: 10.0, sectionId: self.section, textUpdated: { value in
+                arguments.updateReleaseBuild(value)
+            }, action: {})
+        case let .releaseVersion(text):
+            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: alkuL("Версия", "Version", "版本", "الإصدار"), textColor: presentationData.theme.list.itemPrimaryTextColor), text: text, placeholder: "13.5", type: .regular(capitalization: false, autocorrection: false), spacing: 10.0, sectionId: self.section, textUpdated: { value in
+                arguments.updateReleaseVersion(value)
+            }, action: {})
+        case .releaseFile:
+            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Выбрать загруженный файл", "Choose an Uploaded File", "选择已上传的文件", "اختيار ملف مرفوع"), kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
+                arguments.pickReleaseFile()
+            })
         case let .releaseUrl(text):
             return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: alkuL("Ссылка", "Link", "链接", "رابط"), textColor: presentationData.theme.list.itemPrimaryTextColor), text: text, placeholder: "https://t.me/…", type: .regular(capitalization: false, autocorrection: false), spacing: 10.0, sectionId: self.section, textUpdated: { value in
                 arguments.updateReleaseUrl(value)
@@ -321,7 +379,7 @@ private enum AdminEntry: ItemListNodeEntry {
                 arguments.publishRelease()
             })
         case .releaseFooter:
-            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("У кого стоит сборка старше опубликованной, AlkuGram покажет «Доступно обновление» с этой ссылкой и текстом. Файл можно загрузить на https://push.alkugram.lol/shop/admin — сайт отдаст ссылку на скачивание.", "Anyone on an older build sees “Update available” with this link and text. Upload the file at https://push.alkugram.lol/shop/admin — the site gives you a download link.", "使用较旧构建的用户会看到「有可用更新」及此链接与文案。可在 https://push.alkugram.lol/shop/admin 上传文件——网站会提供下载链接。", "من على بناء أقدم يرى «يتوفر تحديث» مع هذا الرابط والنص. ارفع الملف على https://push.alkugram.lol/shop/admin — يعطيك الموقع رابط تنزيل.")), sectionId: self.section)
+            return ItemListTextItem(presentationData: presentationData, text: .plain(alkuL("У кого стоит сборка старше опубликованной, AlkuGram покажет «Доступно обновление» с этой ссылкой и текстом. Файл можно загрузить на https://push.alkugram.lol/shop/admin, после этого он появится в «Выбрать загруженный файл».\n\nmacOS: отсюда меняется только запись о выпуске, само обновление внутри Mac-клиента выпускает release.sh — для него нужна подпись.", "Anyone on an older build sees “Update available” with this link and text. Upload the file at https://push.alkugram.lol/shop/admin, then it shows in “Choose an Uploaded File”.\n\nmacOS: this only changes the published record; the update inside the Mac client comes from release.sh, which signs it.", "使用较旧构建的用户会看到「有可用更新」及此链接与文案。可在 https://push.alkugram.lol/shop/admin 上传文件，之后会出现在「选择已上传的文件」中。\n\nmacOS：此处仅更改发布记录；Mac 客户端内的更新由 release.sh 签名发布。", "من على بناء أقدم يرى «يتوفر تحديث» مع هذا الرابط والنص. ارفع الملف على https://push.alkugram.lol/shop/admin ثم يظهر في «اختيار ملف مرفوع».\n\nmacOS: يغيّر هذا سجل النشر فقط؛ التحديث داخل عميل Mac يصدره release.sh الذي يوقّعه.")), sectionId: self.section)
         case .crashHeader:
             return ItemListSectionHeaderItem(presentationData: presentationData, text: alkuL("КРАШИ (30 ДНЕЙ)", "CRASHES (30 DAYS)", "崩溃（30 天）", "الأعطال (30 يوماً)"), sectionId: self.section)
         case let .crash(index, title, label):
@@ -450,7 +508,6 @@ private func adminEntries(_ state: AdminState, page: AdminPage) -> [AdminEntry] 
         entries.append(.header(0, alkuL("ОШИБКА", "ERROR", "错误", "خطأ")))
         entries.append(.footer(0, "❌ " + error))
     }
-    let currentBuild = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
     if page == .main, let crashes = state.crashes {
         // Crash reports are the one part on a page of their own: the list is long and read only now and then.
         entries.append(.page(0, .crashes, crashes.count == 0 ? "0" : alkuL("\(state.crashesTotalWeek) за 7 дн.", "\(state.crashesTotalWeek) in 7 days", "7 天内 \(state.crashesTotalWeek)", "\(state.crashesTotalWeek) خلال 7 أيام")))
@@ -480,14 +537,24 @@ private func adminEntries(_ state: AdminState, page: AdminPage) -> [AdminEntry] 
     #endif
     if page == .main {
     entries.append(.releaseHeader)
-    if let release = state.release, let build = (release["build"] as? NSNumber)?.intValue, build > 0 {
-        entries.append(.releaseRow(alkuL("сборка \(build)", "build \(build)", "构建 \(build)", "build \(build)")))
-    } else {
-        entries.append(.releaseRow(alkuL("ничего", "nothing", "无", "لا شيء")))
+    for platform in AdminPlatform.allCases {
+        let published: String
+        if let release = state.releases[platform] {
+            let build = adminInt(release["build"])
+            let version = release["version"] as? String ?? ""
+            published = build > 0 ? alkuL("Опубликована сборка \(build)", "Build \(build) is published", "已发布构建 \(build)", "البناء \(build) منشور") + (version.isEmpty ? "" : " · \(version)") : alkuL("Ничего не опубликовано", "Nothing published", "未发布", "لا شيء منشور")
+        } else {
+            published = alkuL("Нет данных", "No data", "无数据", "لا بيانات")
+        }
+        entries.append(.releasePlatform(platform, published, platform == state.releasePlatform))
     }
+    entries.append(.releaseBuild(state.releaseBuild))
+    entries.append(.releaseVersion(state.releaseVersion))
     entries.append(.releaseUrl(state.releaseUrl))
+    entries.append(.releaseFile)
     entries.append(.releaseNotes(state.releaseNotes))
-    entries.append(.releasePublish(state.publishing ? alkuL("Публикуем…", "Publishing…", "正在发布…", "جارٍ النشر…") : alkuL("Опубликовать сборку \(currentBuild)", "Publish build \(currentBuild)", "发布构建 \(currentBuild)", "نشر البناء \(currentBuild)"), !state.publishing && state.releaseUrl.hasPrefix("http")))
+    let releaseName = "\(state.releasePlatform.title) \(state.releaseBuild)"
+    entries.append(.releasePublish(state.publishing ? alkuL("Публикуем…", "Publishing…", "正在发布…", "جارٍ النشر…") : alkuL("Опубликовать \(releaseName)", "Publish \(releaseName)", "发布 \(releaseName)", "نشر \(releaseName)"), !state.publishing && state.releaseUrl.hasPrefix("http") && (Int(state.releaseBuild) ?? 0) > 0))
     entries.append(.releaseFooter)
     }
 
@@ -587,7 +654,7 @@ private func adminEntries(_ state: AdminState, page: AdminPage) -> [AdminEntry] 
             (4, "devices", alkuL("УСТРОЙСТВА (АКТИВНЫЕ ЗА 7 ДНЕЙ)", "DEVICES (ACTIVE IN 7 DAYS)", "设备（7 天内活跃）", "الأجهزة (نشطة خلال 7 أيام)"), adminDeviceName),
             (5, "os", alkuL("ВЕРСИИ СИСТЕМЫ (АКТИВНЫЕ ЗА 7 ДНЕЙ)", "OS VERSIONS (ACTIVE IN 7 DAYS)", "系统版本（7 天内活跃）", "إصدارات النظام (نشطة خلال 7 أيام)"), { $0 }),
             (6, "langs", alkuL("ЯЗЫК", "LANGUAGE", "语言", "اللغة"), { $0 == "en" ? "English" : ($0 == "ru" ? "Русский" : $0) }),
-            (8, "platforms", alkuL("ПЛАТФОРМЫ (АКТИВНЫЕ ЗА 7 ДНЕЙ)", "PLATFORMS (ACTIVE IN 7 DAYS)", "平台（7 天内活跃）", "المنصات (نشطة خلال 7 أيام)"), { $0.lowercased() == "ios" ? "iOS" : ($0.lowercased() == "android" ? "Android" : $0) })
+            (8, "platforms", alkuL("ПЛАТФОРМЫ (АКТИВНЫЕ ЗА 7 ДНЕЙ)", "PLATFORMS (ACTIVE IN 7 DAYS)", "平台（7 天内活跃）", "المنصات (نشطة خلال 7 أيام)"), adminPlatformTitle)
         ]
         if page == .main {
         for (section, key, title, format) in breakdowns {
@@ -604,7 +671,7 @@ private func adminEntries(_ state: AdminState, page: AdminPage) -> [AdminEntry] 
         let platformNames = Array(Set(days.flatMap { $0.platforms.keys })).sorted()
         if platformNames.count >= 2, let json = adminChartJson(days: days, lines: platformNames.enumerated().map { index, name -> (name: String, color: String, value: (AdminDay) -> Int) in
             let colors = ["#3497ED", "#4BD964", "#F5A623", "#FE3C30"]
-            let title = name.lowercased() == "ios" ? "iOS" : (name.lowercased() == "android" ? "Android" : name)
+            let title = adminPlatformTitle(name)
             return (title, colors[index % colors.count], { $0.platforms[name] ?? 0 })
         }) {
             entries.append(.header(9, alkuL("АКТИВНЫЕ ПО ПЛАТФОРМАМ", "ACTIVE BY PLATFORM", "按平台统计活跃", "النشط حسب المنصة")))
@@ -635,6 +702,7 @@ func alkuGramAdminController(context: AccountContext) -> ViewController {
     let settingsDisposable = MetaDisposable()
     let extraDisposable = MetaDisposable()
     let publishDisposable = MetaDisposable()
+    let filesDisposable = MetaDisposable()
     var presentImpl: ((ViewController) -> Void)?
 
     arguments.refresh = {
@@ -666,24 +734,94 @@ func alkuGramAdminController(context: AccountContext) -> ViewController {
             }
         }))
         // Optional parts: an older server without these endpoints just leaves the sections out.
-        extraDisposable.set(combineLatest(
-            shopRequest("GET", "/v1/app/latest") |> map { value -> [String: Any]? in value } |> `catch` { _ -> Signal<[String: Any]?, NoError> in .single(nil) },
-            shopRequest("GET", "/v1/admin/crashes", headers: headers) |> map { value -> [String: Any]? in value } |> `catch` { _ -> Signal<[String: Any]?, NoError> in .single(nil) }
-        ).start(next: { release, crashes in
-            Queue.mainQueue().async {
-                updateState { state in
-                    state.release = release.map { $0 as NSDictionary }
-                    if let crashes {
-                        state.crashes = (crashes["groups"] as? [[String: Any]] ?? []) as NSArray
-                        state.crashesTotalWeek = (crashes["total_week"] as? NSNumber)?.intValue ?? 0
+        let optional: (Signal<[String: Any], String>) -> Signal<[String: Any]?, NoError> = { signal in
+            return signal
+            |> map { value -> [String: Any]? in value }
+            |> `catch` { _ -> Signal<[String: Any]?, NoError> in .single(nil) }
+        }
+        extraDisposable.set((combineLatest(
+            combineLatest(AdminPlatform.allCases.map { optional(shopRequest("GET", "/v1/app/latest?platform=\($0.rawValue)")) }),
+            optional(shopRequest("GET", "/v1/admin/crashes", headers: headers))
+        )
+        |> deliverOnMainQueue).start(next: { releases, crashes in
+            updateState { state in
+                for (platform, release) in zip(AdminPlatform.allCases, releases) {
+                    if let release {
+                        state.releases[platform] = release as NSDictionary
                     }
+                }
+                if let crashes {
+                    state.crashes = (crashes["groups"] as? [[String: Any]] ?? []) as NSArray
+                    state.crashesTotalWeek = adminInt(crashes["total_week"])
                 }
             }
         }))
     }
+    arguments.selectReleasePlatform = { platform in
+        updateState { state in
+            guard state.releasePlatform != platform else {
+                return
+            }
+            state.releasePlatform = platform
+            state.releaseNotes = ""
+            if platform == .ios {
+                let initial = AdminState()
+                state.releaseBuild = initial.releaseBuild
+                state.releaseVersion = initial.releaseVersion
+                state.releaseUrl = initial.releaseUrl
+            } else {
+                // Another platform's build number and link are not this app's: they are typed in or picked.
+                state.releaseBuild = ""
+                state.releaseVersion = state.releases[platform]?["version"] as? String ?? ""
+                state.releaseUrl = ""
+            }
+        }
+    }
+    arguments.updateReleaseBuild = { value in
+        updateState { $0.releaseBuild = value.filter { $0.isASCII && $0.isNumber } }
+    }
+    arguments.updateReleaseVersion = { value in
+        updateState { $0.releaseVersion = value.trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
+    arguments.pickReleaseFile = {
+        guard let key = UserDefaults.standard.string(forKey: adminKeyDefaultsKey), !key.isEmpty else {
+            return
+        }
+        filesDisposable.set((shopRequest("GET", "/v1/admin/uploads", headers: ["X-Admin-Key": key])
+        |> deliverOnMainQueue).start(next: { result in
+            let platform = stateValue.with { $0.releasePlatform }
+            let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+            let files = (result["files"] as? [[String: Any]] ?? []).filter { file in
+                return platform.fileExtensions.contains(((file["name"] as? String ?? "") as NSString).pathExtension.lowercased())
+            }
+            let actionSheet = ActionSheetController(presentationData: presentationData)
+            var items: [ActionSheetItem] = [ActionSheetTextItem(title: files.isEmpty ? alkuL("Для \(platform.title) файлов на сервере нет. Загрузите файл на https://push.alkugram.lol/shop/admin.", "No files for \(platform.title) on the server. Upload one at https://push.alkugram.lol/shop/admin.", "服务器上没有 \(platform.title) 的文件。请在 https://push.alkugram.lol/shop/admin 上传。", "لا توجد ملفات لـ \(platform.title) على الخادم. ارفع ملفًا على https://push.alkugram.lol/shop/admin.") : alkuL("Файлы для \(platform.title), новые сверху", "Files for \(platform.title), newest first", "\(platform.title) 的文件，最新在前", "ملفات \(platform.title)، الأحدث أولًا"))]
+            for file in files.prefix(8) {
+                guard let name = file["name"] as? String, let url = file["url"] as? String else {
+                    continue
+                }
+                let megabytes = String(format: "%.1f", Double((file["bytes"] as? NSNumber)?.int64Value ?? 0) / 1048576.0)
+                let shortName = name.count > 24 ? "\(name.prefix(8))….\((name as NSString).pathExtension)" : name
+                items.append(ActionSheetButtonItem(title: "\(shortName) · \(megabytes) MB", color: .accent, action: { [weak actionSheet] in
+                    actionSheet?.dismissAnimated()
+                    updateState { $0.releaseUrl = url }
+                }))
+            }
+            actionSheet.setItemGroups([ActionSheetItemGroup(items: items), ActionSheetItemGroup(items: [
+                ActionSheetButtonItem(title: presentationData.strings.Common_Cancel, color: .accent, font: .bold, action: { [weak actionSheet] in
+                    actionSheet?.dismissAnimated()
+                })
+            ])])
+            presentImpl?(actionSheet)
+        }, error: { error in
+            updateState { $0.error = error == "forbidden" ? alkuL("Неверный ключ", "Wrong key", "密钥错误", "مفتاح خاطئ") : error }
+        }))
+    }
     arguments.updateReleaseUrl = { value in
         let value = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        UserDefaults.standard.set(value, forKey: "alkugram.admin.releaseUrl")
+        if stateValue.with({ $0.releasePlatform }) == .ios {
+            UserDefaults.standard.set(value, forKey: "alkugram.admin.releaseUrl")
+        }
         updateState { $0.releaseUrl = value }
     }
     arguments.updateReleaseNotes = { value in
@@ -694,23 +832,31 @@ func alkuGramAdminController(context: AccountContext) -> ViewController {
             return
         }
         let state = stateValue.with { $0 }
-        let info = Bundle.main.infoDictionary
-        let build = Int(info?["CFBundleVersion"] as? String ?? "") ?? 0
-        let version = info?["CFBundleShortVersionString"] as? String ?? ""
-        updateState { $0.publishing = true }
-        publishDisposable.set((shopRequest("POST", "/v1/admin/release", body: ["build": build, "version": version, "url": state.releaseUrl, "notes": state.releaseNotes], headers: ["X-Admin-Key": key])
-        |> deliverOnMainQueue).start(next: { result in
-            updateState { state in
-                state.publishing = false
-                state.release = result as NSDictionary
-                state.error = nil
-            }
-        }, error: { error in
-            updateState { state in
-                state.publishing = false
-                state.error = error == "forbidden" ? alkuL("Неверный ключ", "Wrong key", "密钥错误", "مفتاح خاطئ") : error
-            }
-        }))
+        guard let build = Int(state.releaseBuild), build > 0, !state.publishing else {
+            return
+        }
+        let platform = state.releasePlatform
+        let publish: () -> Void = {
+            updateState { $0.publishing = true }
+            publishDisposable.set((shopRequest("POST", "/v1/admin/release", body: ["platform": platform.rawValue, "build": build, "version": state.releaseVersion, "url": state.releaseUrl, "notes": state.releaseNotes], headers: ["X-Admin-Key": key])
+            |> deliverOnMainQueue).start(next: { result in
+                updateState { state in
+                    state.publishing = false
+                    state.releases[platform] = result as NSDictionary
+                    state.error = nil
+                }
+            }, error: { error in
+                updateState { state in
+                    state.publishing = false
+                    state.error = error == "forbidden" ? alkuL("Неверный ключ", "Wrong key", "密钥错误", "مفتاح خاطئ") : error
+                }
+            }))
+        }
+        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+        presentImpl?(textAlertController(context: context, title: alkuL("Опубликовать \(platform.title) \(build)?", "Publish \(platform.title) \(build)?", "发布 \(platform.title) \(build)？", "نشر \(platform.title) \(build)؟"), text: alkuL("Все, у кого сборка старше, увидят уведомление об обновлении с этой ссылкой:\n\(state.releaseUrl)", "Everyone on an older build will see an update notice with this link:\n\(state.releaseUrl)", "使用较旧构建的所有人都会看到带有此链接的更新通知：\n\(state.releaseUrl)", "سيرى كل من لديه بناء أقدم إشعار تحديث بهذا الرابط:\n\(state.releaseUrl)"), actions: [
+            TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),
+            TextAlertAction(type: .defaultAction, title: alkuL("Опубликовать", "Publish", "发布", "نشر"), action: publish)
+        ]))
     }
     arguments.openCrash = { index in
         guard let crashes = stateValue.with({ $0.crashes }), index < crashes.count, let item = crashes[index] as? [String: Any] else {
@@ -831,6 +977,7 @@ func alkuGramAdminController(context: AccountContext) -> ViewController {
                 settingsDisposable.dispose()
                 extraDisposable.dispose()
                 publishDisposable.dispose()
+                filesDisposable.dispose()
             }
         }
         return ItemListController(context: context, state: signal)
@@ -839,7 +986,9 @@ func alkuGramAdminController(context: AccountContext) -> ViewController {
     arguments.refresh()
     let controller = makePageController(.main)
     presentImpl = { [weak controller] c in
-        controller?.present(c, in: .window(.root))
+        // From the page on screen: the main one is covered while the crash reports are open, and presents nothing then.
+        let top = (controller?.navigationController as? NavigationController)?.topViewController as? ViewController
+        (top ?? controller)?.present(c, in: .window(.root))
     }
     arguments.openPage = { [weak controller] page in
         controller?.push(makePageController(page))

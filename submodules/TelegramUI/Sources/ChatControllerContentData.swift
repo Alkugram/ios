@@ -1873,6 +1873,8 @@ extension ChatControllerImpl {
                     switch customChatContents.kind {
                     case .hashTagSearch:
                         break
+                    case let .alkuGramArchive(title, subtitle):
+                        self.state.chatTitleContent = .custom(title: [ChatTitleContent.TitleTextItem(id: AnyHashable(0), content: .text(title))], subtitle: subtitle, isEnabled: false)
                     case let .quickReplyMessageInput(shortcut, shortcutType):
                         switch shortcutType {
                         case .generic:

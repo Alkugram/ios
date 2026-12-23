@@ -1409,6 +1409,8 @@ public enum ChatCustomContentsKind: Equatable {
     case businessLinkSetup(link: TelegramBusinessChatLinks.Link)
     case hashTagSearch(publicPosts: Bool)
     case welcomeMessages
+    /// AlkuGram: a chat restored from the database or the saved copy, read-only ("Restore Chats").
+    case alkuGramArchive(title: String, subtitle: String?)
 }
 
 public protocol ChatCustomContentsProtocol: AnyObject {

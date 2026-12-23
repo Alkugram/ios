@@ -992,8 +992,8 @@ public class ChatMessageActionBubbleContentNode: ChatMessageBubbleContentNode {
         
         if let backgroundNode = self.backgroundNode, backgroundNode.frame.contains(point), gesture == .tap, let peerId = alkuGramJoinedPeerId(item.message) {
             // AlkuGram: a "joined" / "added" notice opens that user's profile wherever it is tapped, not only on the
-            // name, which can be empty or a single letter.
-            return ChatMessageBubbleContentTapAction(content: .peerMention(peerId: peerId, mention: "", openProfile: true))
+            // name, which can be empty or a single letter. Long-press still opens the message's menu.
+            return ChatMessageBubbleContentTapAction(content: .peerMention(peerId: peerId, mention: "", openProfile: true), hasLongTapAction: false)
         }
         if let backgroundNode = self.backgroundNode, backgroundNode.frame.contains(point) {
             if let item = self.item, item.message.media.contains(where: { $0 is TelegramMediaStory }) {

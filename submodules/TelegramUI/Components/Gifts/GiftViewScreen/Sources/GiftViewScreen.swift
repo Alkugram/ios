@@ -6812,7 +6812,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                         background: buttonBackground,
                         content: AnyComponentWithIdentity(
                             id: AnyHashable("alkuMarket"),
-                            component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: alkuL("Открыть в ", "Open in ", "在  中打开", "فتح في ") + marketTitle, font: Font.semibold(17.0), textColor: theme.list.itemCheckColors.foregroundColor, paragraphAlignment: .center))))
+                            component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: alkuL("Открыть в \(marketTitle)", "Open in \(marketTitle)", "在 \(marketTitle) 中打开", "فتح في \(marketTitle)"), font: Font.semibold(17.0), textColor: theme.list.itemCheckColors.foregroundColor, paragraphAlignment: .center))))
                         ),
                         isEnabled: true,
                         displaysProgress: false,

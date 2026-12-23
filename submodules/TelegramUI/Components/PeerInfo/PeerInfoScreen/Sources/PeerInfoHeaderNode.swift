@@ -1644,7 +1644,8 @@ final class PeerInfoHeaderNode: ASDisplayNode {
                             peer: peer,
                             starRating: currentStarRating,
                             pendingStarRating: self.currentPendingStarRating,
-                            customTheme: self.presentationData?.theme
+                            // The header's own theme is tinted for the full-screen backdrop (white text); a sheet needs the plain one.
+                            customTheme: self.controller?.presentationData.theme ?? self.presentationData?.theme
                         ))
                     },
                     debugLevel: self.context.sharedContext.immediateExperimentalUISettings.debugRatingLayout,

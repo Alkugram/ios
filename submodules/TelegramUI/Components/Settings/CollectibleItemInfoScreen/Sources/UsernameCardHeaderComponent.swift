@@ -2,48 +2,69 @@ import Foundation
 import UIKit
 import Display
 import ComponentFlow
+import CryptoKit
 
-/// AlkuGram: the colors of a collectible username's card, picked by the username itself the way Telegram for Android
-/// does it: Java's `String.hashCode` of the lowercased name, modulo the 19 palettes below (gift backdrops).
+/// AlkuGram: the colors of a collectible username's card, picked by the username itself: the first four bytes of the
+/// SHA-256 of the name, read little-endian, modulo the 20 base colors below. The gradient, the pattern and the subtitle
+/// are shades of that one color.
 struct UsernameCardPalette: Equatable {
     let center: UInt32
     let edge: UInt32
     let pattern: UInt32
     let text: UInt32
     
-    private static let all: [UsernameCardPalette] = [
-        UsernameCardPalette(center: 0xc2af64, edge: 0x887e45, pattern: 0x594c04, text: 0xf5ebbc), // Light Olive
-        UsernameCardPalette(center: 0xdab345, edge: 0xb1802a, pattern: 0x7a3100, text: 0xffedc7), // Amber
-        UsernameCardPalette(center: 0x95b457, edge: 0x3d9755, pattern: 0x046b06, text: 0xc2efbe), // Malachite
-        UsernameCardPalette(center: 0x78c585, edge: 0x42a171, pattern: 0x006532, text: 0xb9f9d9), // Emerald
-        UsernameCardPalette(center: 0x5abea6, edge: 0x3d95ba, pattern: 0x02648d, text: 0xb6efff), // Pacific Cyan
-        UsernameCardPalette(center: 0x6c9edd, edge: 0x5c6ec9, pattern: 0x1239a2, text: 0xd3e1ff), // Navy Blue
-        UsernameCardPalette(center: 0xa980f3, edge: 0x5b62d8, pattern: 0x3722ab, text: 0xd8d8ff), // Electric Indigo
-        UsernameCardPalette(center: 0xca70c6, edge: 0x9662d4, pattern: 0x620fb4, text: 0xebceff), // Electric Purple
-        UsernameCardPalette(center: 0xe36692, edge: 0xc9497c, pattern: 0x750230, text: 0xffd6e6), // Mexican Pink
-        UsernameCardPalette(center: 0xf05f4f, edge: 0xc43949, pattern: 0x690009, text: 0xffb7a6), // Fire Engine
-        UsernameCardPalette(center: 0xa35e66, edge: 0x6d414a, pattern: 0x340307, text: 0xe7bcc0), // Burgundy
-        UsernameCardPalette(center: 0xda896b, edge: 0xc4654f, pattern: 0x891200, text: 0xffd9d2), // Coral Red
-        UsernameCardPalette(center: 0x97a2ac, edge: 0x63727c, pattern: 0x334552, text: 0xdfe4e8), // Steel Grey
-        UsernameCardPalette(center: 0x6ba97c, edge: 0x3e7970, pattern: 0x0b4833, text: 0xd8f5e5), // Pine Green
-        UsernameCardPalette(center: 0xa46e58, edge: 0x74443b, pattern: 0x3e0a02, text: 0xe4b6ac), // Chocolate
-        UsernameCardPalette(center: 0x363738, edge: 0x0e0f0f, pattern: 0x6c6868, text: 0x8c8f91), // Black
-        UsernameCardPalette(center: 0x537991, edge: 0x416479, pattern: 0x031b29, text: 0xc2dcee), // Indigo Dye
-        UsernameCardPalette(center: 0x7596f9, edge: 0x6862e4, pattern: 0x2828bc, text: 0xcfddff), // Neon Blue
-        UsernameCardPalette(center: 0x9d74c1, edge: 0x794da0, pattern: 0x3e0a6b, text: 0xe0bdfe) // Grape
+    private static let base: [UInt32] = [
+        0x66A14D, // green
+        0x288576, // dark teal
+        0x5863D1, // blue
+        0x377E8A, // petrol
+        0x998655, // olive
+        0x8D66E3, // violet
+        0x111518, // black
+        0x6F7D8A, // grey
+        0x984D4B, // burgundy
+        0xD47650, // orange
+        0xE06054, // red
+        0xBD66DA, // lilac
+        0x3BA76E, // emerald
+        0x14ACB9, // cyan
+        0x43A34E, // grass
+        0xC49A3F, // gold
+        0x7A6147, // brown
+        0x73589A, // purple
+        0x368DEB, // light blue
+        0xD35E9E  // pink
     ]
     
-    static func index(username: String) -> Int {
-        var hash: Int32 = 0
-        for unit in username.lowercased().utf16 {
-            hash = hash &* 31 &+ Int32(unit)
+    private static func mix(_ color: UInt32, _ other: UInt32, _ fraction: Double) -> UInt32 {
+        var result: UInt32 = 0
+        for shift in [16, 8, 0] as [UInt32] {
+            let a = Double((color >> shift) & 0xff)
+            let b = Double((other >> shift) & 0xff)
+            let value = UInt32(max(0.0, min(255.0, (a + (b - a) * fraction).rounded())))
+            result |= value << shift
         }
-        let count = Int32(self.all.count)
-        return Int((hash % count + count) % count)
+        return result
+    }
+    
+    private static func make(_ color: UInt32) -> UsernameCardPalette {
+        let r = Double((color >> 16) & 0xff), g = Double((color >> 8) & 0xff), b = Double(color & 0xff)
+        let luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+        if luminance < 0.15 {
+            // Black: a dark gradient with light details, as dark gift backdrops have.
+            return UsernameCardPalette(center: mix(color, 0xffffff, 0.16), edge: color, pattern: mix(color, 0xffffff, 0.38), text: mix(color, 0xffffff, 0.6))
+        }
+        return UsernameCardPalette(center: mix(color, 0xffffff, 0.16), edge: mix(color, 0x000000, 0.22), pattern: mix(color, 0x000000, 0.55), text: mix(color, 0xffffff, 0.72))
+    }
+    
+    static func index(username: String) -> Int {
+        let digest = Array(SHA256.hash(data: Data(username.utf8)))
+        let value = UInt32(digest[0]) | (UInt32(digest[1]) << 8) | (UInt32(digest[2]) << 16) | (UInt32(digest[3]) << 24)
+        return Int(value % UInt32(self.base.count))
     }
     
     static func palette(username: String) -> UsernameCardPalette {
-        return self.all[self.index(username: username)]
+        return self.make(self.base[self.index(username: username)])
     }
 }
 

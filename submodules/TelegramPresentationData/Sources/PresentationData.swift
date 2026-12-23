@@ -430,14 +430,18 @@ public func currentPresentationDataAndSettings(accountManager: AccountManager<Te
         let effectiveColors = themeSettings.themeSpecificAccentColors[effectiveTheme.index]
         var theme = makePresentationTheme(mediaBox: accountManager.mediaBox, themeReference: effectiveTheme, baseTheme: preferredBaseTheme, accentColor: effectiveColors?.colorFor(baseTheme: preferredBaseTheme ?? .day), bubbleColors: effectiveColors?.customBubbleColors ?? [], baseColor: effectiveColors?.baseColor) ?? defaultPresentationTheme
         
-        var effectiveChatWallpaper: TelegramWallpaper = (themeSettings.themeSpecificChatWallpapers[coloredThemeIndex(reference: effectiveTheme, accentColor: effectiveColors)] ?? themeSettings.themeSpecificChatWallpapers[effectiveTheme.index]) ?? theme.chat.defaultWallpaper
+        let storedChatWallpaper = themeSettings.themeSpecificChatWallpapers[coloredThemeIndex(reference: effectiveTheme, accentColor: effectiveColors)] ?? themeSettings.themeSpecificChatWallpapers[effectiveTheme.index]
+        var effectiveChatWallpaper: TelegramWallpaper = storedChatWallpaper ?? theme.chat.defaultWallpaper
         if case .builtin = effectiveChatWallpaper {
             effectiveChatWallpaper = defaultBuiltinWallpaper(data: .legacy, colors: legacyBuiltinWallpaperGradientColors.map(\.rgb))
         }
-        // AlkuGram: Monochrome replaces the theme and its background, keeping whether it is light or dark.
+        // AlkuGram: Monochrome replaces the theme, keeping whether it is light or dark, and its gray background unless
+        // a wallpaper was chosen.
         if themeSettings.chatBubbleSettings.monochrome {
             theme = makeMonochromePresentationTheme(dark: theme.overallDarkAppearance, bubbleless: false)
-            effectiveChatWallpaper = theme.chat.defaultWallpaper
+            if !monochromeKeepsWallpaper(storedChatWallpaper) {
+                effectiveChatWallpaper = theme.chat.defaultWallpaper
+            }
         }
         
         let dateTimeFormat = currentDateTimeFormat()
@@ -870,10 +874,13 @@ public func updatedPresentationData(accountManager: AccountManager<TelegramAccou
                                     break
                             }
                         }
-                        // AlkuGram: Monochrome replaces the theme and its background, keeping whether it is light or dark.
+                        // AlkuGram: Monochrome replaces the theme, keeping whether it is light or dark, and its gray
+                        // background unless a wallpaper was chosen.
                         if themeSettings.chatBubbleSettings.monochrome {
                             themeValue = makeMonochromePresentationTheme(dark: themeValue.overallDarkAppearance, bubbleless: false)
-                            effectiveChatWallpaper = themeValue.chat.defaultWallpaper
+                            if !monochromeKeepsWallpaper((themeSpecificWallpaper != nil || switchedToNightModeWallpaper) ? effectiveChatWallpaper : nil) {
+                                effectiveChatWallpaper = themeValue.chat.defaultWallpaper
+                            }
                         }
                         
                         let localizationSettings: LocalizationSettings?
@@ -1002,4 +1009,15 @@ public func themeDisplayName(strings: PresentationStrings, reference: Presentati
         }
     }
     return name
+}
+
+/// AlkuGram: whether Monochrome shows the wallpaper chosen for the theme under it, rather than its own gray.
+private func monochromeKeepsWallpaper(_ wallpaper: TelegramWallpaper?) -> Bool {
+    guard let wallpaper else {
+        return false
+    }
+    if case .builtin = wallpaper {
+        return false
+    }
+    return true
 }

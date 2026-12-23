@@ -184,18 +184,50 @@ extension ChatControllerImpl {
         let accountPeerId = context.account.peerId
         let isGroup = peerId.namespace != Namespaces.Peer.CloudUser
         var hiddenTexts: [String] = []
+        var hasUnsealableText = false
         for message in messages {
-            if case let .message(text, _, _, _, _, _, _, _, _, _) = message, !text.isEmpty {
-                hiddenTexts.append(text)
+            if case let .message(text, attributes, _, _, _, _, _, _, _, _) = message {
+                if !text.isEmpty {
+                    hiddenTexts.append(text)
+                }
+                if attributes.contains(where: { $0 is RichTextMessageAttribute }) {
+                    hasUnsealableText = true
+                }
             }
+        }
+        // The composer empties when the sent message shows up; when nothing is sent, that must not happen later, on
+        // somebody else's message.
+        let cancelComposerUpdate: () -> Void = { [weak self] in
+            guard let self else {
+                return
+            }
+            self.layoutActionOnViewTransitionAction = nil
+            self.chatDisplayNode.historyNode.layoutActionOnViewTransition = nil
+            self.chatDisplayNode.messageTransitionNode.alkuGramCancelPendingItems()
+        }
+        if hasUnsealableText {
+            cancelComposerUpdate()
+            self.present(textAlertController(context: context, title: alkuL("Скрытое сообщение не отправлено", "Hidden Message Not Sent", "隐藏消息未发送", "لم تُرسل الرسالة المخفية"), text: alkuL("Таблицы, заголовки и другое сложное оформление нельзя зашифровать. Уберите оформление и отправьте ещё раз.", "Tables, headings and other rich formatting can't be encrypted. Remove the formatting and send again.", "表格、标题等富文本格式无法加密。请移除格式后重新发送。", "لا يمكن تشفير الجداول والعناوين والتنسيقات الغنية الأخرى. أزل التنسيق وأرسل مجددًا."), actions: [TextAlertAction(type: .defaultAction, title: self.presentationData.strings.Common_OK, action: {})]), in: .window(.root))
+            return .single([])
         }
         if hiddenTexts.isEmpty {
             return enqueue(messages)
+        }
+        if self.alkuGramHiddenSealingTexts == hiddenTexts {
+            // A second tap on Send while the same text is still being sealed.
+            self.chatDisplayNode.messageTransitionNode.alkuGramCancelPendingItems()
+            return .single([])
+        }
+        self.alkuGramHiddenSealingTexts = hiddenTexts
+        let finishSealing: () -> Void = { [weak self] in
+            self?.alkuGramHiddenSealingTexts = nil
         }
         let restore: (String) -> Void = { [weak self] errorText in
             guard let self else {
                 return
             }
+            finishSealing()
+            cancelComposerUpdate()
             let restored = hiddenTexts.joined(separator: "\n")
             self.updateChatPresentationInterfaceState(animated: true, interactive: false, { state in
                 return state.updatedInterfaceState { $0.withUpdatedComposeInputState(ChatTextInputState(inputText: NSAttributedString(string: restored))) }
@@ -212,12 +244,18 @@ extension ChatControllerImpl {
                         result.append(message)
                         continue
                     }
+                    // A link's preview would show everyone what the hidden text links to.
+                    var mediaReference = mediaReference
+                    if mediaReference?.media is TelegramMediaWebpage {
+                        mediaReference = nil
+                    }
                     // A caption gets no cover: the media is what everyone sees.
                     let cover = mediaReference == nil ? AlkuGramHidden.shared.cover(for: text, peerId: peerId) : ""
                     guard let sealed = AlkuGramHidden.shared.compose(cover: cover, hiddenText: text, recipients: keys) else {
                         return nil
                     }
-                    let updatedAttributes = attributes.filter { !($0 is TextEntitiesMessageAttribute) }
+                    var updatedAttributes = attributes.filter { !($0 is TextEntitiesMessageAttribute) && !($0 is WebpagePreviewMessageAttribute) && !($0 is OutgoingContentInfoMessageAttribute) }
+                    updatedAttributes.append(OutgoingContentInfoMessageAttribute(flags: [.disableLinkPreviews]))
                     result.append(.message(text: sealed, attributes: updatedAttributes, inlineStickers: inlineStickers, mediaReference: mediaReference, threadId: threadId, replyToMessageId: replyToMessageId, replyToStoryId: replyToStoryId, localGroupingKey: localGroupingKey, correlationId: correlationId, bubbleUpEmojiOrStickersets: bubbleUpEmojiOrStickersets))
                 case .forward:
                     result.append(message)
@@ -240,6 +278,7 @@ extension ChatControllerImpl {
                         subscriber.putCompletion()
                         return
                     }
+                    finishSealing()
                     let _ = enqueue(sealed).start(next: { ids in
                         subscriber.putNext(ids)
                     }, completed: {
@@ -255,6 +294,8 @@ extension ChatControllerImpl {
                     guard let self else {
                         return
                     }
+                    // The question can be closed without an answer, and the text must stay sendable then.
+                    finishSealing()
                     let names = peers.values.compactMap { $0?.compactDisplayTitle }.joined(separator: ", ")
                     let text = alkuL("У \(names) появился новый ключ: новое устройство или переустановка AlkuGram. Если вы этого не ожидали, сверьте ключи в профиле (🤫 Сверить ключи).", "\(names) has a new key: a new device or a reinstalled AlkuGram. If you didn't expect this, compare keys in their profile (🤫 Verify Keys).", "\(names) 有了新的密钥：新设备或重新安装了 AlkuGram。若未预料到此情况，请在对方资料中比对密钥（🤫 验证密钥）。", "لدى \(names) مفتاح جديد: جهاز جديد أو AlkuGram أُعيد تثبيته. إن لم تتوقع ذلك، قارن المفاتيح في ملفه (🤫 التحقق من المفاتيح).")
                     self.present(textAlertController(context: context, title: alkuL("Новый ключ", "New Key", "新密钥", "مفتاح جديد"), text: text, actions: [

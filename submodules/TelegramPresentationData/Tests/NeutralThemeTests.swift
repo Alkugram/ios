@@ -38,6 +38,23 @@ final class NeutralThemeTests: XCTestCase {
         XCTAssertEqual(theme.name, .builtin(.night))
     }
 
+    // A theme file can make the list's text white and leave the sheets white: a gift's table was unreadable there.
+    func testThemeWithUnreadableSheetsTakesTheListColors() {
+        let base = makeDefaultPresentationTheme(reference: .dayClassic, serviceBackgroundColor: nil)
+        XCTAssertTrue(themeWithReadableSheets(base) === base)
+
+        let night = makeDefaultPresentationTheme(reference: .night, serviceBackgroundColor: nil)
+        XCTAssertTrue(themeWithReadableSheets(night) === night)
+
+        let background = UIColor(rgb: 0x5c2338)
+        let list = base.list.withUpdated(itemPrimaryTextColor: .white, itemSecondaryTextColor: UIColor(rgb: 0xffc0dd), itemModalBlocksBackgroundColor: background)
+        let broken = PresentationTheme(name: base.name, index: base.index, referenceTheme: base.referenceTheme, overallDarkAppearance: false, intro: base.intro, passcode: base.passcode, rootController: base.rootController, list: list, chatList: base.chatList, chat: base.chat, actionSheet: base.actionSheet, contextMenu: base.contextMenu, inAppNotification: base.inAppNotification, chart: base.chart)
+        let fixed = themeWithReadableSheets(broken)
+        XCTAssertEqual(fixed.actionSheet.opaqueItemBackgroundColor, background)
+        XCTAssertEqual(fixed.actionSheet.primaryTextColor, .white)
+        XCTAssertGreaterThan(fixed.list.itemPrimaryTextColor.contrastRatio(with: fixed.actionSheet.opaqueItemBackgroundColor), 4.0)
+    }
+
     func testNeutralKeepsItsGrayUnderAnAccent() {
         let theme = makePresentationTheme(mediaBox: mediaBox, themeReference: .builtin(.neutral), accentColor: UIColor(rgb: 0xff3b30))!
         XCTAssertEqual(theme.chat.message.outgoing.bubble.withoutWallpaper.fill.map(\.rgb), [0xf4f4f4])

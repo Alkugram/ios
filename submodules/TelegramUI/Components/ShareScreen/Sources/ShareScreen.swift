@@ -9,6 +9,7 @@ import TelegramPresentationData
 import ViewControllerComponent
 import ResizableSheetComponent
 import GlassBarButtonComponent
+import CollectibleItemInfoScreen
 import BundleIconComponent
 import MultilineTextComponent
 import ComponentDisplayAdapters
@@ -23,6 +24,7 @@ import ContextUI
 import GlassBackgroundComponent
 import SegmentControlComponent
 import UIKitRuntimeUtils
+import TelegramUIPreferences
 
 public struct ShareScreenSegmentedValue {
     public let title: String
@@ -297,6 +299,8 @@ public final class ShareScreen: ViewControllerComponentContainer {
     fileprivate let segmentedValues: [ShareScreenSegmentedValue]?
     fileprivate private(set) var selectedSegment = 0
     fileprivate let collectibleItemInfo: TelegramCollectibleItemInfo?
+    /// AlkuGram: the username a shared `t.me/<username>` link names, whose card color the "…" menu previews.
+    fileprivate var alkuGramPreviewUsername: String?
     private let forcedActionTitle: String?
     fileprivate private(set) var startAtTimestampEnabled = false
     private let peerDisposable = MetaDisposable()
@@ -406,7 +410,9 @@ public final class ShareScreen: ViewControllerComponentContainer {
                     self?.linkExported(link, fallbackText: nil)
                 }))
             }
-        case let .url(url): self.copyText = url; self.copyIsLink = true
+        case let .url(url):
+            self.copyText = url; self.copyIsLink = true
+            self.alkuGramPreviewUsername = alkuGramUsernameFromLink(url)
         case let .text(text): self.copyText = text.isEmpty ? nil : text
         case let .messages(messages):
             if let message = messages.first, messages.allSatisfy({ !$0.isCopyProtected() }) {
@@ -1045,9 +1051,19 @@ private final class ShareScreenComponent: Component {
             let screen = controller() as? ShareScreen
             let loadingNode = screen?.loadingNode
             if loadingNode != nil { self.panelState.initialCaption = screen?.caption ?? component.initialCaption }
-            var rightItem: AnyComponent<Empty> = AnyComponent(ShareScreenBarButtonComponent(theme: theme, title: strings.ShareMenu_ShareTo, icon: "Navigation/Share", isVisible: nestedPeer == nil && !model.isSearching && component.externalShare && (copyTitle != nil || screen?.externalShareSubject != nil), action: {
+            let shareButtonVisible = nestedPeer == nil && !model.isSearching && component.externalShare && (copyTitle != nil || screen?.externalShareSubject != nil)
+            var rightItem: AnyComponent<Empty> = AnyComponent(ShareScreenBarButtonComponent(theme: theme, title: strings.ShareMenu_ShareTo, icon: "Navigation/Share", isVisible: shareButtonVisible, action: {
                 (controller() as? ShareScreen)?.externalShare()
             }))
+            if shareButtonVisible, screen?.alkuGramPreviewUsername != nil {
+                // AlkuGram: a "…" beside share, on the same line, with the username's card color.
+                rightItem = AnyComponent(HStack([
+                    AnyComponentWithIdentity(id: "more", component: AnyComponent(ShareScreenBarButtonComponent(theme: theme, title: strings.Common_More, icon: "alkuMore", isVisible: true, image: shareScreenMoreImage, action: {}, sourceAction: { sourceView in
+                        (controller() as? ShareScreen)?.alkuGramOpenMoreMenu(sourceView: sourceView)
+                    }))),
+                    AnyComponentWithIdentity(id: "share", component: rightItem)
+                ], spacing: 10.0))
+            }
             if let configuration = screen?.externalConfiguration, let account = configuration.accounts.first(where: { $0.context.account.id == model.context.account.id }) {
                 rightItem = AnyComponent(ShareScreenFadeComponent(content: AnyComponent(AccountSwitchComponent(context: account.context, theme: theme, peer: account.peer, canSwitch: configuration.accounts.count > 1, isVisible: true, action: { source in
                     (controller() as? ShareScreen)?.presentAccountMenu(source: source)
@@ -1133,5 +1149,67 @@ private final class ShareScreenComponent: Component {
     func makeView() -> View { return View(frame: .zero) }
     func update(view: View, availableSize: CGSize, state: State, environment: Environment<EnvironmentType>, transition: ComponentTransition) -> CGSize {
         return view.update(component: self, availableSize: availableSize, state: state, environment: environment, transition: transition)
+    }
+}
+
+/// AlkuGram: `https://t.me/<username>` (or `t.me/<username>`) → the username, nil for any other link.
+private func alkuGramUsernameFromLink(_ link: String) -> String? {
+    var string = link
+    for prefix in ["https://", "http://"] where string.lowercased().hasPrefix(prefix) {
+        string = String(string.dropFirst(prefix.count))
+    }
+    let lower = string.lowercased()
+    guard lower.hasPrefix("t.me/") || lower.hasPrefix("telegram.me/") else {
+        return nil
+    }
+    let path = String(string[string.index(after: string.firstIndex(of: "/")!)...])
+    guard !path.isEmpty, path.count >= 4, path.count <= 32, !path.contains("/"), !path.contains("?"), !path.hasPrefix("+") else {
+        return nil
+    }
+    let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
+    guard path.unicodeScalars.allSatisfy({ allowed.contains($0) }), path.first?.isLetter == true else {
+        return nil
+    }
+    return path
+}
+
+private let shareScreenMoreImage: UIImage? = generateImage(CGSize(width: 20.0, height: 4.0), rotatedContext: { size, context in
+    context.clear(CGRect(origin: CGPoint(), size: size))
+    context.setFillColor(UIColor.white.cgColor)
+    for i in 0 ..< 3 {
+        context.fillEllipse(in: CGRect(x: CGFloat(i) * 8.0, y: 0.0, width: 4.0, height: 4.0))
+    }
+})?.withRenderingMode(.alwaysTemplate)
+
+private final class ShareScreenMoreReferenceContentSource: ContextReferenceContentSource {
+    private let sourceView: UIView
+    
+    init(sourceView: UIView) {
+        self.sourceView = sourceView
+    }
+    
+    func transitionInfo() -> ContextControllerReferenceViewInfo? {
+        return ContextControllerReferenceViewInfo(referenceView: self.sourceView, contentAreaInScreenSpace: UIScreen.main.bounds)
+    }
+}
+
+extension ShareScreen {
+    fileprivate func alkuGramOpenMoreMenu(sourceView: UIView) {
+        guard let username = self.alkuGramPreviewUsername else {
+            return
+        }
+        let context = self.context
+        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+        let items: [ContextMenuItem] = [
+            .action(ContextMenuActionItem(text: alkuL("Цвет юзернейма", "Username color", "用户名颜色", "لون اسم المستخدم"), icon: { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Palette"), color: theme.contextMenu.primaryColor)
+            }, action: { [weak self] c, _ in
+                c?.dismiss(completion: {
+                    self?.present(CollectibleItemInfoScreen(context: context, previewUsername: username), in: .window(.root))
+                })
+            }))
+        ]
+        let contextController = makeContextController(presentationData: presentationData, source: .reference(ShareScreenMoreReferenceContentSource(sourceView: sourceView)), items: .single(ContextController.Items(content: .list(items))), gesture: nil)
+        self.presentInGlobalOverlay(contextController)
     }
 }

@@ -84,7 +84,7 @@ func _internal_retainMessagesAsDeleted(transaction: Transaction, ids: [MessageId
         transaction.setPendingMessageAction(type: .readReactionOrPollVote, id: id, action: nil)
         let forwardInfo = message.forwardInfo.flatMap(StoreMessageForwardInfo.init)
         transaction.updateMessage(id, update: { _ in
-            return .update(StoreMessage(id: message.id, customStableId: nil, globallyUniqueId: message.globallyUniqueId, groupingKey: message.groupingKey, threadId: message.threadId, timestamp: message.timestamp, flags: StoreMessageFlags(message.flags), tags: tags, globalTags: message.globalTags, localTags: message.localTags, forwardInfo: forwardInfo, authorId: message.author?.id, text: message.text, attributes: attributes, media: message.media))
+            return .update(StoreMessage(id: message.id, customStableId: nil, globallyUniqueId: message.globallyUniqueId, groupingKey: message.groupingKey, threadId: message.threadId, timestamp: message.timestamp, flags: StoreMessageFlags(message.flags), tags: tags, globalTags: message.globalTags, localTags: message.localTags.union(.AlkuGramRetainedDeleted), forwardInfo: forwardInfo, authorId: message.author?.id, text: message.text, attributes: attributes, media: message.media))
         })
     }
 }

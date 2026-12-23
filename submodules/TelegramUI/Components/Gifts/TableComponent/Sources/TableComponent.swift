@@ -125,7 +125,13 @@ public final class TableComponent: CombinedComponent {
             } else {
                 let backgroundColor = context.component.theme.actionSheet.opaqueItemBackgroundColor
                 borderColor = backgroundColor.mixedWith(context.component.theme.list.itemBlocksSeparatorColor, alpha: 0.6)
-                secondaryBackgroundColor = context.component.theme.overallDarkAppearance ? context.component.theme.list.itemModalBlocksBackgroundColor : context.component.theme.list.itemInputField.backgroundColor
+                let titleBackgroundColor = context.component.theme.overallDarkAppearance ? context.component.theme.list.itemModalBlocksBackgroundColor : context.component.theme.list.itemInputField.backgroundColor
+                // A user-made theme can pair light list text with a light input field: the titles would not be readable.
+                if context.component.theme.list.itemPrimaryTextColor.contrastRatio(with: titleBackgroundColor) < 1.8 {
+                    secondaryBackgroundColor = backgroundColor.mixedWith(context.component.theme.list.itemPrimaryTextColor, alpha: 0.06)
+                } else {
+                    secondaryBackgroundColor = titleBackgroundColor
+                }
             }
             
             var leftColumnWidth: CGFloat = 0.0

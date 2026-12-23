@@ -10,9 +10,14 @@ import UserNotifications
 /// account in private chats and basic groups, so the recipient is part of it.
 enum AlkuGramNotificationDedupe {
     private static let maxEntries = 300
+    /// Marks a reaction's notification, which carries the id of the message reacted to.
+    static let reactionKey = "alkugram_reaction"
 
     /// Returns true when the message in `userInfo` was already shown; otherwise records it and returns false.
     static func isDuplicate(_ userInfo: [AnyHashable: Any]) -> Bool {
+        if userInfo[self.reactionKey] != nil {
+            return false
+        }
         guard let accountPeerId = userInfo["accountPeerId"] as? String, let peerId = userInfo["peerId"] as? String, let messageId = userInfo["msg_id"] as? String else {
             return false
         }

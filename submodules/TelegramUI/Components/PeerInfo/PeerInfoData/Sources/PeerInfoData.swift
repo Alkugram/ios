@@ -427,6 +427,8 @@ public final class PeerInfoScreenData {
     public internal(set) var alkuGramUsernameOwnership: AlkuGramUsernameOwnership?
     /// AlkuGram: the "Мои чаты" tab's source (users and bots only, not your own profile).
     public internal(set) var alkuGramAdminChats: AlkuGramAdminChatsContext?
+    /// AlkuGram: the "Expired" stories tab's source (other users only).
+    public internal(set) var alkuGramExpiredStories: AlkuGramExpiredStoryListContext?
     public let firstWelcomeMessageText: String?
     public let status: PeerInfoStatusData?
     public let peerNotificationSettings: TelegramPeerNotificationSettings?
@@ -1233,6 +1235,10 @@ public func peerInfoScreenData(
             let alkuGramHasAdminChats: Signal<Bool, NoError> = alkuGramAdminChats.flatMap { adminChats in
                 adminChats.state |> map { !$0.peers.isEmpty } |> distinctUntilChanged
             } ?? .single(false)
+            let alkuGramExpiredStories: AlkuGramExpiredStoryListContext? = (groupsInCommon != nil && userPeerId != context.account.peerId) ? AlkuGramExpiredStoryListContext(account: context.account, peerId: userPeerId) : nil
+            let alkuGramHasExpiredStories: Signal<Bool, NoError> = alkuGramExpiredStories.flatMap { expired in
+                expired.state |> map { !$0.items.isEmpty } |> distinctUntilChanged
+            } ?? .single(false)
                         
             let premiumGiftOptions: Signal<[PremiumGiftCodeOption], NoError>
             let profileGiftsContext: ProfileGiftsContext?
@@ -1802,12 +1808,20 @@ public func peerInfoScreenData(
                     alkuGramUsernames = .single(nil)
                 }
                 
-                return combineLatest(linkedCommunityData, sharedMediaPeer, alkuGramWallet, alkuGramOwnership, alkuGramUsernames, alkuGramHasAdminChats)
-                |> map { linkedCommunityData, sharedMediaPeer, alkuGramWallet, alkuGramOwnership, alkuGramUsernames, alkuGramHasAdminChats -> PeerInfoScreenData in
+                return combineLatest(linkedCommunityData, sharedMediaPeer, alkuGramWallet, alkuGramOwnership, alkuGramUsernames, alkuGramHasAdminChats, alkuGramHasExpiredStories)
+                |> map { linkedCommunityData, sharedMediaPeer, alkuGramWallet, alkuGramOwnership, alkuGramUsernames, alkuGramHasAdminChats, alkuGramHasExpiredStories -> PeerInfoScreenData in
                     let alkuGramWalletAddress = alkuGramWallet.address
                     var availablePanes = availablePanes
                     if availablePanes != nil, alkuGramHasAdminChats {
                         availablePanes?.append(.alkuGramAdminChats)
+                    }
+                    if availablePanes != nil, alkuGramHasExpiredStories {
+                        // Right after the stories tab, or first.
+                        if let index = availablePanes?.firstIndex(of: .stories) {
+                            availablePanes?.insert(.alkuGramExpiredStories, at: index + 1)
+                        } else {
+                            availablePanes?.insert(.alkuGramExpiredStories, at: 0)
+                        }
                     }
                     var effectiveStatus = status
                     if let linkedPeer = linkedCommunityData?.cachedData?.linkedPeers.first(where: { $0.peerId == userPeerId }), linkedPeer.visible == false, let status = effectiveStatus {
@@ -1871,6 +1885,7 @@ public func peerInfoScreenData(
                     screenData.alkuGramNumberOwnership = alkuGramOwnership
                     screenData.alkuGramUsernameOwnership = alkuGramUsernames
                     screenData.alkuGramAdminChats = alkuGramAdminChats
+                    screenData.alkuGramExpiredStories = alkuGramExpiredStories
                     return screenData
                 }
             }

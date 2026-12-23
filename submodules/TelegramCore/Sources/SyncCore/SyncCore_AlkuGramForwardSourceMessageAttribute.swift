@@ -86,3 +86,7 @@ public extension Message {
 /// AlkuGram: called (on a Postbox queue) when one of our messages is acknowledged by the server, with the
 /// account's peer id and the message's final cloud id. Set by the app.
 public var alkuGramMessageDelivered: ((PeerId, MessageId) -> Void)?
+
+/// AlkuGram: whether a chat's draft must stay on this device (account, chat), set by the app: a text typed in hidden
+/// mode is not uploaded in clear as a cloud draft. Called on Postbox's queue.
+public var alkuGramKeepsDraftLocal: ((PeerId, PeerId) -> Bool)?

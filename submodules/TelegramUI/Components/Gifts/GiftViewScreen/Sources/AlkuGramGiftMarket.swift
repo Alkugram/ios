@@ -403,7 +403,8 @@ public final class AlkuGramGiftMarket {
                             return cancelled
                         }
                         let result = self.load(collection: collection, number: number, model: model, backdrop: backdrop, credentials: credentials, isCancelled: isCancelled)
-                        if let result {
+                        // A closed gift stops loading halfway: its prices are incomplete.
+                        if let result, !isCancelled() {
                             self.cache[key] = (CFAbsoluteTimeGetCurrent(), result)
                         }
                         subscriber.putNext(result.flatMap { $0.isEmpty ? nil : $0 })

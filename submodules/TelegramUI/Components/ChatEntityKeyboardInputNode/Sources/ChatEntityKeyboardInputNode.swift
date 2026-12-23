@@ -1865,7 +1865,7 @@ public final class ChatEntityKeyboardInputNode: ChatInputNode {
             switch customChatContents.kind {
             case .quickReplyMessageInput, .welcomeMessages:
                 break
-            case .hashTagSearch:
+            case .hashTagSearch, .alkuGramArchive:
                 break
             case .businessLinkSetup:
                 stickerContent = nil

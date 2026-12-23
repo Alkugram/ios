@@ -202,6 +202,11 @@ private func synchronizeChatInputState(transaction: Transaction, postbox: Postbo
         helperValue.updatePeerMediaNeeds(peerId: peerId, media: draftMedia, network: network, postbox: postbox, messageMediaPreuploadManager: messageMediaPreuploadManager)
     }
 
+    // AlkuGram: a draft typed in hidden mode is not uploaded; an emptied one is, so an older cloud draft goes away.
+    if inputState != nil, let accountPeerId = (transaction.getState() as? AuthorizedAccountState)?.peerId, alkuGramKeepsDraftLocal?(accountPeerId, peerId) == true {
+        return .complete()
+    }
+
     if let peer = transaction.getPeer(peerId), let inputPeer = apiInputPeer(peer) {
         var flags: Int32 = 0
         if let inputState = inputState {

@@ -296,7 +296,13 @@ extension PeerInfoScreenNode {
         case .alkuGramTabBar:
             push(alkuGramTabBarSettingsController(context: self.context))
         case .alkuGramRestore:
+            #if ALKUGRAM_APPSTORE
             alkuGramRestoreConversations(context: self.context, controller: self.controller)
+            #else
+            // AlkuGram: the restore menu (every chat in the database, server downloads, the copy); reloading the chat
+            // list from the server, which this row used to start at once, is one of its rows.
+            push(alkuGramRestoreChatsController(context: self.context))
+            #endif
         case .businessSetup:
             guard let controller = self.controller, !controller.presentAccountFrozenInfoIfNeeded() else {
                 return

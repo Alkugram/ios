@@ -757,7 +757,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
     let hasEphemeralMessages = messages.contains { Namespaces.Message.allEphemeral.contains($0.id.namespace) }
     var canReply = canReplyInChat(chatPresentationInterfaceState, accountPeerId: context.account.peerId)
     var canPin = false
-    let canSelect = !isAction && !hasEphemeralMessages
+    let canSelect = (!isAction || messages.allSatisfy(alkuGramIsMembershipNotice)) && !hasEphemeralMessages
     
     let message = messages[0]
     let isNonReplyableEphemeralMessage = Namespaces.Message.allEphemeral.contains(message.id.namespace) && !canReplyToEphemeralMessage(message, accountPeerId: context.account.peerId)
@@ -1411,6 +1411,15 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
         #endif
         
         let isCopyProtected = chatPresentationInterfaceState.copyProtectionEnabled || message.isCopyProtected()
+        if alkuGramIsMembershipNotice(message), !isCopyProtected, let serviceText = plainServiceMessageString(strings: chatPresentationInterfaceState.strings, nameDisplayOrder: chatPresentationInterfaceState.nameDisplayOrder, dateTimeFormat: chatPresentationInterfaceState.dateTimeFormat, message: EngineMessage(message), accountPeerId: context.account.peerId, forChatList: false, forForumOverview: false)?.text, !serviceText.isEmpty {
+            // AlkuGram: a membership notice has no text of its own: copy what it says.
+            actions.append(.action(ContextMenuActionItem(text: chatPresentationInterfaceState.strings.Conversation_ContextMenuCopy, icon: { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Copy"), color: theme.actionSheet.primaryTextColor)
+            }, action: { _, f in
+                UIPasteboard.general.string = serviceText
+                f(.default)
+            })))
+        }
         if !messageText.isEmpty || richMessageMarkdown != nil || (resourceAvailable && isImage) || diceEmoji != nil {
             if !isExpired {
                 if !isPoll {
@@ -2500,7 +2509,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
         
         if let message = messages.first, case let .customChatContents(customChatContents) = chatPresentationInterfaceState.subject {
             switch customChatContents.kind {
-            case .hashTagSearch:
+            case .hashTagSearch, .alkuGramArchive:
                 break
             case .quickReplyMessageInput, .welcomeMessages:
                 actions.removeAll()
@@ -4303,4 +4312,17 @@ private func alkuGramStoreMessageText(_ text: String, entities: [MessageTextEnti
     let _ = accountPeerId
     #endif
     storeMessageTextInPasteboard(text, entities: entities)
+}
+
+/// AlkuGram: a membership notice ("joined", "added", "removed"). It can be selected, copied and deleted like a message.
+private func alkuGramIsMembershipNotice(_ message: EngineRawMessage) -> Bool {
+    guard let action = message.media.first(where: { $0 is TelegramMediaAction }) as? TelegramMediaAction else {
+        return false
+    }
+    switch action.action {
+    case .joinedChannel, .joinedByLink, .joinedByRequest, .addedMembers, .removedMembers:
+        return true
+    default:
+        return false
+    }
 }

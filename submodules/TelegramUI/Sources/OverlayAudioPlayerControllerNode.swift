@@ -1580,6 +1580,7 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
             guard let self else {
                 return
             }
+            AlkuGramPlayNext.shared.expectManual(fileId: track.file.media.fileId)
             let _ = self.alkuGramOpenMessage?(track.messageId)
         }
         self.alkuGramQueueView.menu = { [weak self] row, gesture in
@@ -1647,6 +1648,7 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
             items.append(.action(ContextMenuActionItem(text: alkuL("Играть сейчас", "Play Now", "立即播放", "تشغيل الآن"), icon: icon("Chat/Context Menu/Play"), action: { [weak self] _, f in
                 f(.default)
                 AlkuGramPlayNext.shared.remove(fileId: fileId)
+                AlkuGramPlayNext.shared.expectManual(fileId: fileId)
                 let _ = self?.alkuGramOpenMessage?(track.messageId)
             })))
             if isQueued {
@@ -1907,14 +1909,14 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
         for minutes in [15, 30, 45, 60, 90] {
             items.append(ActionSheetButtonItem(title: alkuL("\(minutes) мин", "\(minutes) min", "\(minutes) 分钟", "\(minutes) د"), color: .accent, action: { [weak actionSheet] in
                 actionSheet?.dismissAnimated()
-                AlkuGramSleepTimer.shared.start(after: Double(minutes) * 60.0, endOfTrack: false, pause: pause)
+                AlkuGramSleepTimer.shared.start(after: Double(minutes) * 60.0, pause: pause)
             }))
         }
         let remaining = self.controlsNode.currentDuration - self.controlsNode.currentPosition
         if remaining > 1.0 {
             items.append(ActionSheetButtonItem(title: alkuL("В конце трека", "At the end of the track", "曲目结束时", "في نهاية المقطع"), color: .accent, action: { [weak actionSheet] in
                 actionSheet?.dismissAnimated()
-                AlkuGramSleepTimer.shared.start(after: remaining, endOfTrack: true, pause: pause)
+                AlkuGramSleepTimer.shared.startAtEndOfTrack(pause: pause)
             }))
         }
         if AlkuGramSleepTimer.shared.isActive {

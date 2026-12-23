@@ -26,6 +26,8 @@ public enum PeerInfoPaneKey: Int32 {
     case storyArchive
     /// AlkuGram: groups and channels you administer that the user is in.
     case alkuGramAdminChats
+    /// AlkuGram: the user's stories that expired or were deleted, as this device saw them.
+    case alkuGramExpiredStories
     
     public init(tab: TelegramProfileTab) {
         switch tab {
