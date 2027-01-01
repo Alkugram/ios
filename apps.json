@@ -1,0 +1,30 @@
+{
+  "name": "AlkuGram",
+  "subtitle": "Неофициальный клиент Telegram / Unofficial Telegram client",
+  "identifier": "lol.alkugram.source",
+  "sourceURL": "https://raw.githubusercontent.com/Alkugram/ios/master/apps.json",
+  "iconURL": "https://raw.githubusercontent.com/Alkugram/ios/master/Telegram/Telegram-iOS/Telegram.icon/Assets/AlkuGram.png",
+  "website": "https://alkugram.lol",
+  "tintColor": "#1F8FE8",
+  "featuredApps": [
+    "com.alkugram.ios"
+  ],
+  "apps": [
+    {
+      "name": "AlkuGram",
+      "bundleIdentifier": "com.alkugram.ios",
+      "developerName": "Alkury",
+      "subtitle": "Неофициальный клиент Telegram для iPhone",
+      "localizedDescription": "AlkuGram — неофициальный клиент Telegram с дополнительными функциями: закладки, метки чатов, плагины, цены подарков, история правок, свои настройки оформления.\n\nAlkuGram is an unofficial Telegram client with extra features: bookmarks, chat labels, plugins, gift prices, edit history and appearance settings.",
+      "iconURL": "https://raw.githubusercontent.com/Alkugram/ios/master/Telegram/Telegram-iOS/Telegram.icon/Assets/AlkuGram.png",
+      "tintColor": "#1F8FE8",
+      "category": "social",
+      "versions": [],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": []
+}

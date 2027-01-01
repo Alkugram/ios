@@ -1,0 +1,47 @@
+name: Update app source
+
+# Puts a new release into apps.json, which AltStore, SideStore, Feather and similar installers read.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (empty for the latest release)
+        required: false
+
+permissions:
+  contents: write
+
+concurrency: app-source
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          sparse-checkout: |
+            apps.json
+            tools/app-source
+          sparse-checkout-cone-mode: false
+      - name: Update apps.json
+        run: |
+          if [ -n "$TAG" ]; then path="tags/$TAG"; else path=latest; fi
+          gh api "repos/$GH_REPO/releases/$path" > "$RUNNER_TEMP/release.json"
+          tag=$(jq -r .tag_name "$RUNNER_TEMP/release.json")
+          gh release download "$tag" --pattern '*.ipa' --output "$RUNNER_TEMP/app.ipa"
+          python3 tools/app-source/update.py "$RUNNER_TEMP/app.ipa" "$RUNNER_TEMP/release.json"
+      - name: Commit
+        run: |
+          git diff --quiet -- apps.json && { echo "Nothing changed"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "App source: $(jq -r '.apps[0] | "\(.version) (\(.versions[0].buildVersion))"' apps.json)" -- apps.json
+          git push origin HEAD:master
