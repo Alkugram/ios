@@ -19,11 +19,46 @@
       "iconURL": "https://raw.githubusercontent.com/Alkugram/ios/master/Telegram/Telegram-iOS/Telegram.icon/Assets/AlkuGram.png",
       "tintColor": "#1F8FE8",
       "category": "social",
-      "versions": [],
+      "versions": [
+        {
+          "version": "13.5",
+          "buildVersion": "345",
+          "date": "2027-01-01T19:49:22Z",
+          "localizedDescription": "Русский\n\n• Кружки с формой и с двух камер теперь видны и в официальном Telegram на iPhone. Раньше они приходили туда обычными.\n• Запись кружка: все кнопки в одном ряду с паузой, под видео полоска времени по его форме.\n• Вместо «Сообщения блоками» теперь «Стиль сообщений» с примерами: «Простой» и «Пузыри». Настройки ▸ Оформление.\n• В простом стиле ответ показывается строкой над именем автора.\n• Исправлено: в простом стиле не нажималась кнопка комментариев под постом.\n\nEnglish\n\n• Shaped and two-camera video messages now show in the official Telegram for iPhone too. Before, they arrived there as ordinary circles.\n• Recording a video message: all buttons are in one row with pause, and a time bar under the video follows its shape.\n• Bubble Mode is now Message Style with previews: Simple and Bubbles. Settings ▸ Appearance.\n• In Simple, a reply is shown as a line above the author's name.\n• Fixed: in Simple, the comments button under a post did not respond.",
+          "downloadURL": "https://github.com/Alkugram/ios/releases/download/v13.5-build345/AlkuGram-13.5-345.ipa",
+          "size": 105066149,
+          "minOSVersion": "15.0",
+          "sha256": "e05b858d9f88ddfefb26ff726628499ac2a69785a8a6cdaab36b3b9d5a91ee1f"
+        }
+      ],
       "appPermissions": {
-        "entitlements": [],
-        "privacy": {}
-      }
+        "entitlements": [
+          "aps-environment",
+          "com.apple.developer.usernotifications.communication",
+          "com.apple.security.application-groups",
+          "get-task-allow",
+          "keychain-access-groups"
+        ],
+        "privacy": {
+          "NSCameraUsageDescription": "We need this so that you can take and share photos and videos.",
+          "NSContactsUsageDescription": "AlkuGram syncs your contacts with your Telegram account, where they are stored encrypted in the Telegram cloud, so you can connect with your friends across all your devices.",
+          "NSFaceIDUsageDescription": "You can use Face ID to unlock the app.",
+          "NSLocationAlwaysAndWhenInUseUsageDescription": "When you share your live location with friends, AlkuGram needs access to keep it updated while the app is in the background.",
+          "NSLocationAlwaysUsageDescription": "When you send your location to your friends, AlkuGram needs access to show them a map. You also need this to send locations from an Apple Watch.",
+          "NSLocationWhenInUseUsageDescription": "When you send your location to your friends, AlkuGram needs access to show them a map.",
+          "NSMicrophoneUsageDescription": "We need this so that you can record and share voice messages and videos with sound.",
+          "NSMotionUsageDescription": "When you send your location to your friends, AlkuGram needs access to show them a map.",
+          "NSPhotoLibraryAddUsageDescription": "We need this so that you can share photos and videos from your photo library.",
+          "NSPhotoLibraryUsageDescription": "We need this so that you can share photos and videos from your photo library.",
+          "NSSiriUsageDescription": "You can use Siri to send messages.",
+          "NSSpeechRecognitionUsageDescription": "We need this to transcribe audio messages on your request."
+        }
+      },
+      "version": "13.5",
+      "versionDate": "2027-01-01T19:49:22Z",
+      "versionDescription": "Русский\n\n• Кружки с формой и с двух камер теперь видны и в официальном Telegram на iPhone. Раньше они приходили туда обычными.\n• Запись кружка: все кнопки в одном ряду с паузой, под видео полоска времени по его форме.\n• Вместо «Сообщения блоками» теперь «Стиль сообщений» с примерами: «Простой» и «Пузыри». Настройки ▸ Оформление.\n• В простом стиле ответ показывается строкой над именем автора.\n• Исправлено: в простом стиле не нажималась кнопка комментариев под постом.\n\nEnglish\n\n• Shaped and two-camera video messages now show in the official Telegram for iPhone too. Before, they arrived there as ordinary circles.\n• Recording a video message: all buttons are in one row with pause, and a time bar under the video follows its shape.\n• Bubble Mode is now Message Style with previews: Simple and Bubbles. Settings ▸ Appearance.\n• In Simple, a reply is shown as a line above the author's name.\n• Fixed: in Simple, the comments button under a post did not respond.",
+      "downloadURL": "https://github.com/Alkugram/ios/releases/download/v13.5-build345/AlkuGram-13.5-345.ipa",
+      "size": 105066149
     }
   ],
   "news": []
