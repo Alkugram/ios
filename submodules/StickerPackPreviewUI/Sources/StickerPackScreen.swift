@@ -524,6 +524,7 @@ private final class StickerPackContainer: ASDisplayNode {
                                         f(.default)
                                     })))
                                 }
+                                menuItems.append(alkuGramSaveStickerMenuItem(context: strongSelf.context, file: item.file._parse()))
                                 menuItems.append(.action(ContextMenuActionItem(text: isStarred ? strongSelf.presentationData.strings.Stickers_RemoveFromFavorites : strongSelf.presentationData.strings.Stickers_AddToFavorites, icon: { theme in generateTintedImage(image: isStarred ? UIImage(bundleImageName: "Chat/Context Menu/Unfave") : UIImage(bundleImageName: "Chat/Context Menu/Fave"), color: theme.contextMenu.primaryColor) }, action: { [weak self] _, f in
                                     f(.default)
                                     
@@ -968,6 +969,7 @@ private final class StickerPackContainer: ASDisplayNode {
                 copyEmoji(file)
                 f(.default)
             })))
+            menuItems.append(alkuGramSaveStickerMenuItem(context: context, file: file))
             
             if menuItems.isEmpty {
                 return nil

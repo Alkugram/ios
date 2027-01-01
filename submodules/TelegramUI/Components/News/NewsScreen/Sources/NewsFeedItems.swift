@@ -57,6 +57,8 @@ struct NewsFeedItemEnvironment {
     let spoilerReveals: NewsSpoilerReveals
     /// What a sponsored post's row does (For you's only).
     let adActions: NewsFeedAdActions?
+    /// AlkuGram: a post as it is shown, translated or not (For you's only): its messages and its row's identity.
+    let translation: (([EngineMessage], AnyHashable) -> NewsPostTranslation)?
 }
 
 /// What a tab's rows read from its "Post hidden" flow (spec §3).
@@ -140,6 +142,10 @@ func newsPostItem(entry: EngineFeedEntry, messages: [EngineMessage.Id: EngineMes
     let openPost = environment.openPost
     let messageId = first.id
     let identity = newsPostIdentity(entry)
+    let translation = environment.translation?(resolved, identity)
+    if let translation {
+        resolved = translation.messages
+    }
     var fading = false
     // On its way out (fading for its panel, or a hidden channel's post until its fade): no swipe, no tap.
     let isLeaving = environment.feedback?.state.isLeaving(identity) ?? false
@@ -202,6 +208,8 @@ func newsPostItem(entry: EngineFeedEntry, messages: [EngineMessage.Id: EngineMes
         },
         separatorFromEdge: separatorFromEdge,
         searchQuery: searchQuery,
+        translation: translation?.label,
+        toggleTranslation: translation?.toggle,
         action: {
             if !isLeaving {
                 openPost(peer, messageId)

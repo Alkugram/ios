@@ -82,6 +82,16 @@ private func chatContextMenuPeerIsMuted(peer: EnginePeer, notificationSettings: 
 }
 
 public func chatContextMenuItems(context: AccountContext, peerId: EnginePeer.Id, promoInfo: ChatListNodeEntryPromoInfo?, source: ChatContextMenuSource, chatListController: ChatListMenuHost?, joined: Bool) -> Signal<[ContextMenuItem], NoError> {
+    // AlkuGram: in an automatic or label tab a chat's menu is the main list's: Telegram knows no such folder.
+    var source = source
+    if case let .chatList(filter) = source, let filter, alkuGramIsLocalFolderId(filter.id) {
+        source = .chatList(filter: nil)
+    }
+    let menuSource = source
+    return alkuGramResolvedChatContextMenuItems(context: context, peerId: peerId, promoInfo: promoInfo, source: menuSource, chatListController: chatListController, joined: joined)
+}
+
+private func alkuGramResolvedChatContextMenuItems(context: AccountContext, peerId: EnginePeer.Id, promoInfo: ChatListNodeEntryPromoInfo?, source: ChatContextMenuSource, chatListController: ChatListMenuHost?, joined: Bool) -> Signal<[ContextMenuItem], NoError> {
     let presentationData = context.sharedContext.currentPresentationData.with({ $0 })
     let strings = presentationData.strings
 
@@ -367,6 +377,30 @@ public func chatContextMenuItems(context: AccountContext, peerId: EnginePeer.Id,
                                 })))
                                 items.append(.separator)
                             }
+                        }
+                        
+                        if peerGroup != nil && !isCommunity && !isForum {
+                            // AlkuGram: straight to the chat's very first message.
+                            items.append(.action(ContextMenuActionItem(text: alkuL("Перейти в начало", "Go to First Message", "跳转到第一条消息", "الانتقال إلى أول رسالة"), icon: { theme in generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/GoToMessage"), color: theme.contextMenu.primaryColor) }, action: { [weak chatListController] _, f in
+                                f(.default)
+                                guard let chatListController, let navigationController = chatListController.navigationController as? NavigationController else {
+                                    return
+                                }
+                                alkuGramOpenFirstMessage(context: context, peerId: peerId, navigationController: navigationController, failed: { [weak chatListController] in
+                                    chatListController?.present(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: alkuL("Не удалось найти первое сообщение", "Couldn’t find the first message", "找不到第一条消息", "تعذّر العثور على أول رسالة"), timeout: nil, customUndoText: nil), elevatedLayout: false, animateInAsReplacement: true, action: { _ in return false }), in: .current)
+                                })
+                            })))
+                        }
+                        if peerGroup != nil && !isCommunity {
+                            items.append(.action(ContextMenuActionItem(text: alkuL("Метки", "Labels", "标签", "الوسوم"), icon: { theme in generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Tag"), color: theme.contextMenu.primaryColor) }, action: { [weak chatListController] c, _ in
+                                // `peer` is a secret chat's user: a label, like a folder, names people.
+                                let labelItems = alkuGramChatLabelItems(context: context, peerId: peer.id, back: { c in
+                                    c?.setItems(chatContextMenuItems(context: context, peerId: peerId, promoInfo: promoInfo, source: source, chatListController: chatListController, joined: joined) |> map { ContextController.Items(content: .list($0)) }, minHeight: nil, animated: true)
+                                }, present: { controller in
+                                    chatListController?.present(controller, in: .window(.root), with: nil)
+                                })
+                                c?.setItems(.single(ContextController.Items(content: .list(labelItems))), minHeight: nil, animated: true)
+                            })))
                         }
                         
                         if !isCommunity {

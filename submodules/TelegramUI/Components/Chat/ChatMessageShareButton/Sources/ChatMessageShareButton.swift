@@ -483,8 +483,11 @@ private final class StarsView: UIView {
 }
 
 
+#if !ALKUGRAM_APPSTORE
 private var alkuGramEditHistoryIconCache: (PresentationTheme, UIColor, UIImage)?
+#endif
 
+#if !ALKUGRAM_APPSTORE
 /// AlkuGram: "edit history" side button icon — a clock with a counter-clockwise arrow around it.
 public func alkuGramEditHistoryButtonIcon(presentationData: ChatPresentationData) -> UIImage? {
     let color = bubbleVariableColor(variableColor: presentationData.theme.theme.chat.message.shareButtonForegroundColor, wallpaper: presentationData.theme.wallpaper)
@@ -522,3 +525,4 @@ public func alkuGramEditHistoryButtonIcon(presentationData: ChatPresentationData
     }
     return image
 }
+#endif

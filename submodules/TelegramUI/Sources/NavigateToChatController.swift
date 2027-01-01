@@ -281,7 +281,11 @@ public func navigateToChatControllerImpl(_ params: NavigateToChatControllerParam
                         controller.presentThemeSelection()
                     }
                     if let botStart = params.botStart {
-                        controller.startBot(botStart.payload)
+                        if case .interactive = botStart.behavior {
+                            controller.alkuGramStartBotFromLink(botStart.payload)
+                        } else {
+                            controller.startBot(botStart.payload)
+                        }
                     }
                     if let attachBotStart = params.attachBotStart {
                         controller.presentAttachmentBot(botId: attachBotStart.botId, payload: attachBotStart.payload, justInstalled: attachBotStart.justInstalled)

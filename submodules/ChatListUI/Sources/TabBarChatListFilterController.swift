@@ -8,7 +8,22 @@ import AccountContext
 import TelegramUIPreferences
 import TelegramCore
 
-public func chatListFilterItems(context: AccountContext) -> Signal<(Int, [(ChatListFilter, Int, Bool)]), NoError> {
+/// `alkuGramLocalTabs`: AlkuGram's automatic and label tabs follow the folders (the chat list's own bar only).
+public func chatListFilterItems(context: AccountContext, alkuGramLocalTabs: Bool = false) -> Signal<(Int, [(ChatListFilter, Int, Bool)]), NoError> {
+    let allFilters: Signal<[ChatListFilter], NoError>
+    if alkuGramLocalTabs {
+        allFilters = combineLatest(context.engine.peers.updatedChatListFilters(), AlkuGramOrganizer.shared(accountPeerId: context.account.peerId).state |> map(alkuGramTabFolders) |> distinctUntilChanged)
+        |> map { filters, tabs -> [ChatListFilter] in
+            if tabs.isEmpty {
+                return filters
+            }
+            // An account without folders has no All Chats entry of its own.
+            let hasAllChats = filters.contains(where: { if case .allChats = $0 { return true } else { return false } })
+            return (hasAllChats ? filters : [.allChats] + filters) + tabs
+        }
+    } else {
+        allFilters = context.engine.peers.updatedChatListFilters()
+    }
     // A folder never names a secret chat. ChatListFilterPredicate resolves a secret chat's identity
     // to its associated cloud user, so including or excluding the user silently does the same to the
     // secret chat; and a folder can pin one, which ChatListFilterIncludePeers deliberately keeps out
@@ -17,7 +32,7 @@ public func chatListFilterItems(context: AccountContext) -> Signal<(Int, [(ChatL
     //
     // The folder users' secret chats are observed (`associatedPeerIds`), so one created later is picked up in
     // the transaction that stores it. A secret chat a folder names keeps the user it was created with.
-    return context.engine.peers.updatedChatListFilters()
+    return allFilters
     |> distinctUntilChanged
     |> mapToSignal { filters -> Signal<([ChatListFilter], ChatListFilterBadgeSecretChats), NoError> in
         var folderUserIds = Set<EnginePeer.Id>()
@@ -215,6 +230,16 @@ public func chatListFilterItems(context: AccountContext) -> Signal<(Int, [(ChatL
                     let correction = chatListFilterBadgeCorrection(data: data, accountPeerId: context.account.peerId, unreadChats: unreadChats, secretChatsByUserId: secretChatsByUserId, userIdBySecretChatId: userIdBySecretChatId)
                     count += correction.count
                     unmutedUnreadCount += correction.unmuted
+                }
+                if case let .filter(_, _, _, data) = filter {
+                    switch data.alkuGramKind {
+                    case .admin, .owner, .mentions, .deletedAccounts:
+                        // The counters go by chat type, which says nothing of these: no badge rather than a wrong one.
+                        count = 0
+                        unmutedUnreadCount = 0
+                    case .category, .label, nil:
+                        break
+                    }
                 }
                 result.append((filter, max(0, count), unmutedUnreadCount > 0))
             }

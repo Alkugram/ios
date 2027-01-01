@@ -73,6 +73,32 @@ extension UpdateInterpreter {
         }
     }
     
+    /// Every message of a chat up to an id (layer 238), or of one of its threads: a cleared history, which used to arrive as
+    /// a list of ids. A channel's is checked against its own pts, as `applyDeleteChannelMessages` does; any other is in the
+    /// common box, whose sequence the caller has checked.
+    mutating func applyDeleteMessagesUpTo(_ data: Api.Update.Cons_updateDeleteMessagesUpTo) {
+        let peerId = data.peer.peerId
+        let threadId = data.topMsgId.flatMap(Int64.init)
+        guard peerId.namespace == Namespaces.Peer.CloudChannel else {
+            updatedState.deleteMessagesUpTo(peerId: peerId, threadId: threadId, maxId: data.maxId)
+            return
+        }
+        guard let previousState = updatedState.channelStates[peerId] else {
+            channelRecovery.noteUnknownChannelState(peerId)
+            return
+        }
+        if previousState.pts >= data.pts {
+            Logger.shared.log("State", "channel \(peerId) (\((updatedState.peers[peerId] as? TelegramChannel)?.title ?? "nil")) skip old delete-up-to update")
+        } else if previousState.pts + data.ptsCount == data.pts {
+            updatedState.deleteMessagesUpTo(peerId: peerId, threadId: threadId, maxId: data.maxId)
+            updatedState.updateChannelState(peerId, pts: data.pts)
+        } else {
+            if channelRecovery.markGap(peerId) {
+                Logger.shared.log("State", "channel \(peerId) (\((updatedState.peers[peerId] as? TelegramChannel)?.title ?? "nil")) delete-up-to pts hole \(previousState.pts) + \(data.ptsCount) != \(data.pts)")
+            }
+        }
+    }
+    
     mutating func applyEditChannelMessage(_ updateEditChannelMessageData: Api.Update.Cons_updateEditChannelMessage) {
         let (apiMessage, pts, ptsCount) = (updateEditChannelMessageData.message, updateEditChannelMessageData.pts, updateEditChannelMessageData.ptsCount)
         var peerIsForum = false

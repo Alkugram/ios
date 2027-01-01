@@ -1289,9 +1289,39 @@ extension PeerInfoScreenNode {
                     }
                 }
                 
+                // AlkuGram: straight to the chat's very first message (a topic's, in a topic's profile).
+                let firstMessagePeerId = strongSelf.chatLocation.peerId ?? strongSelf.peerId
+                let firstMessageThreadId = strongSelf.chatLocation.threadId
+                var hasFirstMessage = firstMessagePeerId != strongSelf.context.account.peerId
+                if case let .channel(channel) = peer, channel.isForumOrMonoForum, firstMessageThreadId == nil {
+                    hasFirstMessage = false
+                } else if case .community = peer {
+                    hasFirstMessage = false
+                }
+                if hasFirstMessage {
+                    items.append(.action(ContextMenuActionItem(text: alkuL("Перейти в начало", "Go to First Message", "跳转到第一条消息", "الانتقال إلى أول رسالة"), icon: { theme in
+                        generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/GoToMessage"), color: theme.contextMenu.primaryColor)
+                    }, action: { [weak self] _, f in
+                        f(.dismissWithoutContent)
+                        guard let self, let navigationController = self.controller?.navigationController as? NavigationController else {
+                            return
+                        }
+                        alkuGramOpenFirstMessage(context: self.context, peerId: firstMessagePeerId, threadId: firstMessageThreadId, navigationController: navigationController, failed: { [weak self] in
+                            guard let self else {
+                                return
+                            }
+                            self.controller?.present(UndoOverlayController(presentationData: self.presentationData, content: .info(title: nil, text: alkuL("Не удалось найти первое сообщение", "Couldn’t find the first message", "找不到第一条消息", "تعذّر العثور على أول رسالة"), timeout: nil, customUndoText: nil), elevatedLayout: false, animateInAsReplacement: true, action: { _ in return false }), in: .current)
+                        })
+                    })))
+                }
                 // AlkuGram: per-chat privacy rules (lock, hide, don't read, don't show typing) and chat export; the
-                // App Store build has only the export.
-                do {
+                // App Store build has only the export, and not where saving content is restricted.
+                #if ALKUGRAM_APPSTORE
+                let alkuGramShowsChatMenu = !peerInfoIsCopyProtected(data: data, sharedMediaFromForumTopic: strongSelf.sharedMediaFromForumTopic)
+                #else
+                let alkuGramShowsChatMenu = true
+                #endif
+                if alkuGramShowsChatMenu {
                     #if !ALKUGRAM_APPSTORE
                     let rulesPeerId = strongSelf.chatLocation.peerId ?? strongSelf.peerId
                     #endif

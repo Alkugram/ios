@@ -23,6 +23,15 @@ import WalletContext
 import WalletSendScreen
 import PeerInfoData
 
+/// AlkuGram: "50 TON (≈ $140)", as the server reports the purchase.
+private func alkuGramCollectiblePriceText(_ info: TelegramCollectibleItemInfo, presentationData: PresentationData) -> String {
+    let fiat = formatCurrencyAmount(info.currencyAmount, currency: info.currency)
+    guard info.cryptoCurrency == "TON" else {
+        return fiat
+    }
+    return "\(formatTonAmountText(info.cryptoCurrencyAmount, dateTimeFormat: presentationData.dateTimeFormat)) TON (≈ \(fiat))"
+}
+
 private let enabledPublicBioEntities: EnabledEntityTypes = [.allUrl, .mention, .hashtag]
 private let enabledPrivateBioEntities: EnabledEntityTypes = [.internalUrl, .mention, .hashtag]
 
@@ -145,6 +154,7 @@ func infoItems(
         let ItemPhoneOwner = 11001
         #endif
         let ItemUsernameOrigin = 11002
+        let ItemUsernamePrices = 11003
         
         if let cachedUserData = data.cachedData as? CachedUserData, cachedUserData.flags.contains(.unofficialSecurityRisk) {
             items[.unofficial]!.append(PeerInfoScreenInfoItem(id: 0, title: "", text: .plain(presentationData.strings.PeerInfo_UnofficialSecurityRisk(EnginePeer(user).compactDisplayTitle).string), style: .compact, linkAction: nil))
@@ -248,6 +258,9 @@ func infoItems(
             } else {
                 label = presentationData.strings.ContactInfo_PhoneLabelMobile
             }
+            if let price = data.alkuGramCollectiblePrices.first(where: { if case .phoneNumber = $0.subject { return true } else { return false } }) {
+                label += " · " + alkuGramCollectiblePriceText(price, presentationData: presentationData)
+            }
             items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemPhoneNumber, label: label, text: formattedPhone, textColor: .accent, action: { node, progress in
                 interaction.openPhone(phone, node, nil, progress)
             }, longTapAction: nil, contextAction: { node, gesture, _ in
@@ -317,6 +330,19 @@ func infoItems(
                     }
                 )
             )
+            
+            // AlkuGram: what each collectible username was bought for.
+            let usernamePrices = data.alkuGramCollectiblePrices.compactMap { info -> String? in
+                guard case let .username(username) = info.subject else {
+                    return nil
+                }
+                return "@\(username) — \(alkuGramCollectiblePriceText(info, presentationData: presentationData))"
+            }
+            if !usernamePrices.isEmpty {
+                items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemUsernamePrices, label: alkuL("цена покупки", "purchase price", "购买价格", "سعر الشراء"), text: usernamePrices.joined(separator: "\n"), textColor: .primary, textBehavior: .multiLine(maxLines: 8, enabledEntities: []), action: nil, requestLayout: { animated in
+                    interaction.requestLayout(animated)
+                }))
+            }
             
             // AlkuGram: where the collectible usernames come from — the user's own wallet, a rental, or unknown.
             if let usernameOwnership = data.alkuGramUsernameOwnership {
@@ -1400,6 +1426,7 @@ func editingItems(data: PeerInfoScreenData?, boostStatus: ChannelBoostStatus?, s
                 let ItemCommunity = 18
                 let ItemRemoveFromCommunity = 19
                 let ItemWelcomeMessages = 20
+                let ItemCollectibleLinks = 21
                 
                 let isCreator = channel.flags.contains(.isCreator)
 
@@ -1412,6 +1439,11 @@ func editingItems(data: PeerInfoScreenData?, boostStatus: ChannelBoostStatus?, s
                     }
                     items[.peerSettings]!.append(PeerInfoScreenDisclosureItem(id: ItemUsername, label: .text(linkText), text: presentationData.strings.Channel_TypeSetup_Title, icon: PresentationResourcesSettings.channelType, action: {
                         interaction.editingOpenPublicLinkSetup()
+                    }))
+                }
+                if canManageCollectibleLinks(channel: channel, canChangeUsername: (data.cachedData as? CachedChannelData)?.flags.contains(.canChangeUsername) ?? false) {
+                    items[.peerSettings]!.append(PeerInfoScreenDisclosureItem(id: ItemCollectibleLinks, text: presentationData.strings.Channel_CollectibleLinks_Title, icon: PresentationResourcesSettings.links, action: {
+                        interaction.editingOpenCollectibleLinks()
                     }))
                 }
 
@@ -1690,6 +1722,7 @@ func editingItems(data: PeerInfoScreenData?, boostStatus: ChannelBoostStatus?, s
                 let ItemCommunity = 122
                 let ItemRemoveFromCommunity = 123
                 let ItemWelcomeMessages = 124
+                let ItemCollectibleLinks = 125
                 
                 let isCreator = channel.flags.contains(.isCreator)
                 let isPublic = channel.addressName != nil
@@ -1701,6 +1734,12 @@ func editingItems(data: PeerInfoScreenData?, boostStatus: ChannelBoostStatus?, s
                                 interaction.editingOpenPublicLinkSetup()
                             }))
                         }
+                    }
+                    
+                    if canManageCollectibleLinks(channel: channel, canChangeUsername: cachedData.flags.contains(.canChangeUsername)) {
+                        items[.peerPublicSettings]!.append(PeerInfoScreenDisclosureItem(id: ItemCollectibleLinks, text: presentationData.strings.Channel_CollectibleLinks_Title, icon: PresentationResourcesSettings.links, action: {
+                            interaction.editingOpenCollectibleLinks()
+                        }))
                     }
                     
                     if (isCreator && (channel.addressName?.isEmpty ?? true)) || (!isCreator && channel.adminRights?.rights.contains(.canInviteUsers) == true) {

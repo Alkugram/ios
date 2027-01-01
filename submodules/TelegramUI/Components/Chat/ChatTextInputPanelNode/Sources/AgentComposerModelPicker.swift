@@ -16,6 +16,8 @@ final class AgentComposerModelPickerItem: ContextMenuCustomItem {
     private let initialPage: EngineAgentModelsPage?
     private let loadPage: (_ query: String?, _ offset: String?) -> Signal<EngineAgentModelsPage, EngineAgentError>
     private let selectedModelId: String
+    /// AlkuGram: the models picked before (`AgentRecentModels`), listed above the others while there is no query.
+    private let recentModels: [EngineAgentModel]
     private let maxHeight: CGFloat
     /// How far the list runs on below the item, under the top of the next one down to its separator line, so the
     /// rows end at that line.
@@ -27,10 +29,11 @@ final class AgentComposerModelPickerItem: ContextMenuCustomItem {
     private let dismissDelay: () -> Double
     private weak var pickerNode: AgentComposerModelPickerNode?
 
-    init(initialPage: EngineAgentModelsPage?, loadPage: @escaping (_ query: String?, _ offset: String?) -> Signal<EngineAgentModelsPage, EngineAgentError>, selectedModelId: String, maxHeight: CGFloat, bottomOverhang: CGFloat = 0.0, autocorrectionType: UITextAutocorrectionType = .default, action: @escaping (EngineAgentModel) -> Void, dismissDelay: @escaping () -> Double) {
+    init(initialPage: EngineAgentModelsPage?, loadPage: @escaping (_ query: String?, _ offset: String?) -> Signal<EngineAgentModelsPage, EngineAgentError>, selectedModelId: String, recentModels: [EngineAgentModel] = [], maxHeight: CGFloat, bottomOverhang: CGFloat = 0.0, autocorrectionType: UITextAutocorrectionType = .default, action: @escaping (EngineAgentModel) -> Void, dismissDelay: @escaping () -> Double) {
         self.initialPage = initialPage
         self.loadPage = loadPage
         self.selectedModelId = selectedModelId
+        self.recentModels = recentModels
         self.maxHeight = maxHeight
         self.bottomOverhang = bottomOverhang
         self.autocorrectionType = autocorrectionType
@@ -45,7 +48,7 @@ final class AgentComposerModelPickerItem: ContextMenuCustomItem {
     }
 
     func node(presentationData: PresentationData, getController: @escaping () -> ContextControllerProtocol?, actionSelected: @escaping (ContextMenuActionResult) -> Void) -> ContextMenuCustomNode {
-        let node = AgentComposerModelPickerNode(presentationData: presentationData, initialPage: self.initialPage, loadPage: self.loadPage, selectedModelId: self.selectedModelId, maxHeight: self.maxHeight, bottomOverhang: self.bottomOverhang, autocorrectionType: self.autocorrectionType, getController: getController, action: { [action = self.action, dismissDelay = self.dismissDelay] model in
+        let node = AgentComposerModelPickerNode(presentationData: presentationData, initialPage: self.initialPage, loadPage: self.loadPage, selectedModelId: self.selectedModelId, recentModels: self.recentModels, maxHeight: self.maxHeight, bottomOverhang: self.bottomOverhang, autocorrectionType: self.autocorrectionType, getController: getController, action: { [action = self.action, dismissDelay = self.dismissDelay] model in
             action(model)
             DispatchQueue.main.asyncAfter(deadline: .now() + dismissDelay()) {
                 actionSelected(.default)
@@ -67,6 +70,8 @@ private final class AgentComposerModelPickerNode: ASDisplayNode, ContextMenuCust
     private static let separatorY: CGFloat = 10.0 + 42.0 + 10.0
     private static let listTopInset: CGFloat = 2.0
     private static let rowHeight: CGFloat = 52.0
+    /// A section's title, "Recent" or "All Models".
+    private static let headerHeight: CGFloat = 32.0
     /// Under the last row while more pages are to come: the spinner of the page loading.
     private static let footerHeight: CGFloat = 44.0
     /// The next page loads once the list is scrolled to within this many rows of its end.
@@ -143,6 +148,7 @@ private final class AgentComposerModelPickerNode: ASDisplayNode, ContextMenuCust
     private var presentationData: PresentationData
     private let loadPage: (_ query: String?, _ offset: String?) -> Signal<EngineAgentModelsPage, EngineAgentError>
     private let selectedModelId: String
+    private let recentModels: [EngineAgentModel]
     private let maxHeight: CGFloat
     private let bottomOverhang: CGFloat
     private let autocorrectionType: UITextAutocorrectionType
@@ -168,6 +174,24 @@ private final class AgentComposerModelPickerNode: ASDisplayNode, ContextMenuCust
     private let loadDisposable = MetaDisposable()
     private var searchTimer: SwiftSignalKit.Timer?
 
+    private enum Entry {
+        case header(String)
+        case model(EngineAgentModel)
+
+        var height: CGFloat {
+            switch self {
+            case .header:
+                return AgentComposerModelPickerNode.headerHeight
+            case .model:
+                return AgentComposerModelPickerNode.rowHeight
+            }
+        }
+    }
+
+    /// What the list shows, with each entry's top: the models, under the sections' titles while there is no query.
+    private var entries: [(entry: Entry, y: CGFloat)] = []
+    private var entriesHeight: CGFloat = 0.0
+    private var visibleHeaders: [Int: UILabel] = [:]
     private var visibleRows: [Int: RowView] = [:]
     private var reusableRows: [RowView] = []
     private var checkImage: UIImage?
@@ -194,10 +218,11 @@ private final class AgentComposerModelPickerNode: ASDisplayNode, ContextMenuCust
         return false
     }
 
-    init(presentationData: PresentationData, initialPage: EngineAgentModelsPage?, loadPage: @escaping (_ query: String?, _ offset: String?) -> Signal<EngineAgentModelsPage, EngineAgentError>, selectedModelId: String, maxHeight: CGFloat, bottomOverhang: CGFloat, autocorrectionType: UITextAutocorrectionType, getController: @escaping () -> ContextControllerProtocol?, action: @escaping (EngineAgentModel) -> Void) {
+    init(presentationData: PresentationData, initialPage: EngineAgentModelsPage?, loadPage: @escaping (_ query: String?, _ offset: String?) -> Signal<EngineAgentModelsPage, EngineAgentError>, selectedModelId: String, recentModels: [EngineAgentModel], maxHeight: CGFloat, bottomOverhang: CGFloat, autocorrectionType: UITextAutocorrectionType, getController: @escaping () -> ContextControllerProtocol?, action: @escaping (EngineAgentModel) -> Void) {
         self.presentationData = presentationData
         self.loadPage = loadPage
         self.selectedModelId = selectedModelId
+        self.recentModels = recentModels
         self.maxHeight = maxHeight
         self.bottomOverhang = bottomOverhang
         self.autocorrectionType = autocorrectionType
@@ -351,6 +376,7 @@ private final class AgentComposerModelPickerNode: ASDisplayNode, ContextMenuCust
             }
             self.visibleRows.removeAll()
         }
+        self.updateEntries()
         guard self.isNodeLoaded else {
             return
         }
@@ -359,7 +385,7 @@ private final class AgentComposerModelPickerNode: ASDisplayNode, ContextMenuCust
         if reset {
             self.scrollView.contentOffset = CGPoint(x: 0.0, y: -self.scrollView.contentInset.top)
         }
-        self.emptyLabel.isHidden = !self.models.isEmpty || self.isLoading
+        self.emptyLabel.isHidden = !self.entries.isEmpty || self.isLoading
         // The first page's spinner and "No models found" stand in the middle of the list's visible part, above the
         // slider's separator.
         let emptyCenterY = self.scrollView.bounds.minY + floorToScreenPixels((self.scrollView.bounds.height - self.bottomOverhang) * 0.5)
@@ -367,10 +393,10 @@ private final class AgentComposerModelPickerNode: ASDisplayNode, ContextMenuCust
         if self.isLoading {
             // A further page's spinner goes under the last row.
             let y: CGFloat
-            if self.models.isEmpty {
+            if self.entries.isEmpty {
                 y = emptyCenterY
             } else {
-                y = CGFloat(self.models.count) * Self.rowHeight + Self.footerHeight * 0.5
+                y = self.entriesHeight + Self.footerHeight * 0.5
             }
             self.activityIndicator.center = CGPoint(x: width * 0.5, y: y)
             self.activityIndicator.startAnimating()
@@ -378,6 +404,52 @@ private final class AgentComposerModelPickerNode: ASDisplayNode, ContextMenuCust
             self.activityIndicator.stopAnimating()
         }
         self.updateVisibleEntries()
+    }
+
+    private func updateEntries() {
+        var entries: [Entry] = []
+        if self.query.isEmpty && !self.recentModels.isEmpty {
+            let strings = self.presentationData.strings
+            // A recent model as the server names it now, once its page is in.
+            let recentModels = self.recentModels.map { recent in
+                return self.models.first(where: { $0.id == recent.id }) ?? recent
+            }
+            let recentIds = Set(recentModels.map(\.id))
+            let otherModels = self.models.filter { !recentIds.contains($0.id) }
+            entries.append(.header(strings.Agent_Models_Recent))
+            entries.append(contentsOf: recentModels.map(Entry.model))
+            if !otherModels.isEmpty || self.isLoading || self.nextOffset != nil {
+                entries.append(.header(strings.Agent_Models_All))
+                entries.append(contentsOf: otherModels.map(Entry.model))
+            }
+        } else {
+            entries = self.models.map(Entry.model)
+        }
+        var y: CGFloat = 0.0
+        self.entries = entries.map { entry in
+            defer {
+                y += entry.height
+            }
+            return (entry, y)
+        }
+        self.entriesHeight = y
+        // A row whose place another model took is laid out again.
+        for (index, row) in self.visibleRows {
+            if index < self.entries.count, case let .model(model) = self.entries[index].entry, model == row.model, row.frame.minY == self.entries[index].y {
+                continue
+            }
+            row.isHidden = true
+            row.isHighlighted = false
+            self.visibleRows[index] = nil
+            self.reusableRows.append(row)
+        }
+        for (index, label) in self.visibleHeaders {
+            if index < self.entries.count, case .header = self.entries[index].entry {
+                continue
+            }
+            label.removeFromSuperview()
+            self.visibleHeaders[index] = nil
+        }
     }
 
     @objc private func searchTextChanged() {
@@ -525,18 +597,20 @@ private final class AgentComposerModelPickerNode: ASDisplayNode, ContextMenuCust
             return
         }
         // Near the end of what is loaded, the next page.
-        if !self.isLoading, self.nextOffset != nil, bounds.maxY > CGFloat(self.models.count) * Self.rowHeight - Self.rowHeight * Self.preloadRows {
+        if !self.isLoading, self.nextOffset != nil, bounds.maxY > self.entriesHeight - Self.rowHeight * Self.preloadRows {
             self.loadNextPage(reset: false)
             self.updateList(reset: false)
             return
         }
 
         var visibleIndices = Set<Int>()
-        if !self.models.isEmpty {
-            let firstIndex = max(0, Int(floor((bounds.minY - Self.rowHeight) / Self.rowHeight)))
-            let lastIndex = min(self.models.count - 1, Int(floor((bounds.maxY + Self.rowHeight) / Self.rowHeight)))
-            if firstIndex <= lastIndex {
-                visibleIndices = Set(firstIndex ... lastIndex)
+        for index in 0 ..< self.entries.count {
+            let (entry, y) = self.entries[index]
+            if y > bounds.maxY + Self.rowHeight {
+                break
+            }
+            if y + entry.height >= bounds.minY - Self.rowHeight {
+                visibleIndices.insert(index)
             }
         }
 
@@ -547,8 +621,30 @@ private final class AgentComposerModelPickerNode: ASDisplayNode, ContextMenuCust
             self.reusableRows.append(row)
         }
 
+        for (index, label) in self.visibleHeaders where !visibleIndices.contains(index) {
+            label.removeFromSuperview()
+            self.visibleHeaders[index] = nil
+        }
+
         let width = bounds.width
         for index in visibleIndices {
+            let (entry, y) = self.entries[index]
+            guard case let .model(model) = entry else {
+                if case let .header(title) = entry {
+                    let label: UILabel
+                    if let current = self.visibleHeaders[index] {
+                        label = current
+                    } else {
+                        label = UILabel()
+                        label.accessibilityTraits = .header
+                        self.scrollView.addSubview(label)
+                        self.visibleHeaders[index] = label
+                    }
+                    label.attributedText = NSAttributedString(string: title, font: Font.semibold(13.0), textColor: self.presentationData.theme.contextMenu.secondaryColor)
+                    label.frame = CGRect(x: Self.sideInset, y: y + 8.0, width: width - Self.sideInset * 2.0, height: 18.0)
+                }
+                continue
+            }
             if self.visibleRows[index] != nil {
                 continue
             }
@@ -561,9 +657,9 @@ private final class AgentComposerModelPickerNode: ASDisplayNode, ContextMenuCust
                 row.addTarget(self, action: #selector(self.rowPressed(_:)), for: .touchUpInside)
                 self.scrollView.addSubview(row)
             }
-            row.model = self.models[index]
+            row.model = model
             self.configure(row: row)
-            row.frame = CGRect(x: 0.0, y: CGFloat(index) * Self.rowHeight, width: width, height: Self.rowHeight)
+            row.frame = CGRect(x: 0.0, y: y, width: width, height: Self.rowHeight)
             row.layout(width: width)
             self.visibleRows[index] = row
         }
@@ -627,8 +723,8 @@ private final class AgentComposerModelPickerNode: ASDisplayNode, ContextMenuCust
 
     /// The rows in, and a footer for the spinner while more pages are to come.
     private var contentHeight: CGFloat {
-        var height = CGFloat(self.models.count) * Self.rowHeight
-        if !self.models.isEmpty && (self.isLoading || self.nextOffset != nil) {
+        var height = self.entriesHeight
+        if !self.entries.isEmpty && (self.isLoading || self.nextOffset != nil) {
             height += Self.footerHeight
         }
         return height

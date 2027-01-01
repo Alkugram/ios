@@ -8,7 +8,7 @@ swift_library(
     module_name = "ChatListUI",
     srcs = glob([
         "Sources/**/*.swift",
-    ], exclude = alkugram_appstore_exclude(['Sources/AlkuGramLarpController.swift', 'Sources/AlkuGramRepeatSendController.swift', 'Sources/AlkuGramHiddenChats.swift', 'Sources/AlkuGramHiddenCoversController.swift', 'Sources/AlkuGramPushRelayController.swift', 'Sources/AlkuGramToncenterKeyFlow.swift'])),
+    ], exclude = alkugram_appstore_exclude(['Sources/AlkuGramLarpController.swift', 'Sources/AlkuGramRepeatSendController.swift', 'Sources/AlkuGramHiddenChats.swift', 'Sources/AlkuGramHiddenCoversController.swift', 'Sources/AlkuGramPushRelayController.swift', 'Sources/AlkuGramToncenterKeyFlow.swift', 'Sources/AlkuGramRestoreChatsController.swift', 'Sources/AlkuGramDeletedStorageController.swift', 'Sources/AlkuGramArchiveChatContents.swift'])),
     copts = [
         "-warnings-as-errors",
     ] + ALKUGRAM_APPSTORE_COPTS,
@@ -135,6 +135,8 @@ swift_library(
         "//submodules/TelegramUI/Components/ChatList/ChatListHeaderNoticeComponent",
         "//submodules/TelegramUI/Components/GlassBackgroundComponent",
         "//submodules/TelegramUI/Components/AlertComponent",
+        "//submodules/TelegramUI/Components/MediaEditor",
+        "//submodules/DrawingUI:DrawingUI",
         "//submodules/TelegramUI/Components/AlertComponent/AlertHeaderComponent",
         "//submodules/TelegramUI/Components/AlertComponent/AlertTransferHeaderComponent",
         "//submodules/TelegramUI/Components/AvatarComponent",

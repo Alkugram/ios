@@ -35,6 +35,7 @@ swift_library(
         "//submodules/UrlEscaping:UrlEscaping",
         "//submodules/ManagedAnimationNode:ManagedAnimationNode",
         "//submodules/ContextUI:ContextUI",
+        "//submodules/TelegramUI/Components/Chat/ChatMessageItemCommon",
         "//submodules/SaveToCameraRoll:SaveToCameraRoll",
         "//submodules/TelegramUIPreferences:TelegramUIPreferences",
         "//submodules/ImageContentAnalysis:ImageContentAnalysis",

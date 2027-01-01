@@ -47,6 +47,8 @@ swift_library(
         "//submodules/TelegramUI/Components/ChatControllerInteraction",
         "//submodules/TelegramUI/Components/LottieComponent",
         "//submodules/TelegramUI/Components/GlassBackgroundComponent",
+        "//submodules/TelegramUI/Components/Chat/RoundVideoShape",
+        "//submodules/TelegramUI/Components/Chat/RoundVideoRecording",
     ],
     visibility = [
         "//visibility:public",

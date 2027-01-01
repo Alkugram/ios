@@ -157,8 +157,8 @@ enum AlkuGramPluginScanner {
 
         let hosts = AlkuGramPluginScanner.hosts(in: code)
         let readsMessages = isPython
-            ? code.range(of: #"on_send_message_hook|on_update_hook|on_updates_hook|MESSAGE_CONTEXT_MENU"#, options: .regularExpression) != nil
-            : code.range(of: #"onIncoming|onOutgoing|getInputText"#, options: .regularExpression) != nil
+            ? code.range(of: #"on_send_message_hook|on_send_photo_hook|on_update_hook|on_updates_hook|MESSAGE_CONTEXT_MENU"#, options: .regularExpression) != nil
+            : code.range(of: #"onIncoming|onOutgoing|getInputText|getPhoto"#, options: .regularExpression) != nil
         let hasNetwork = isPython
             ? code.range(of: #"requests\.|urllib|http"#, options: .regularExpression) != nil
             : code.range(of: #"\bfetch\s*\("#, options: .regularExpression) != nil

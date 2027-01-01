@@ -325,10 +325,3 @@ public func alkuGramDeletedStorageController(context: AccountContext) -> ViewCon
     }
     return controller
 }
-
-/// Whether Data and Storage lists "Deleted Messages": not in the App Store build, which keeps no deleted messages.
-#if ALKUGRAM_APPSTORE
-public let alkuGramDeletedStorageAvailable = false
-#else
-public let alkuGramDeletedStorageAvailable = true
-#endif

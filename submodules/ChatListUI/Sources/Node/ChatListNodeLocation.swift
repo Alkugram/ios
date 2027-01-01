@@ -125,7 +125,7 @@ public func chatListFilterPredicate(filter: ChatListFilterData, accountPeerId: E
     
     // A chat with an unread mention counts as unread, and a muted one as unmuted (the counter index's mention key).
     var messageCounterKind: MessageCounterKind?
-    if filter.excludeRead || filter.excludeMuted {
+    if filter.excludeRead || filter.excludeMuted || filter.alkuGramKind == .mentions {
         messageCounterKind = .mention
     }
     return ChatListFilterPredicate(includePeerIds: includePeers, excludePeerIds: excludePeers, pinnedPeerIds: filter.includePeers.pinnedPeers, messageCounterKind: messageCounterKind, includeAdditionalPeerGroupIds: includeAdditionalPeerGroupIds, include: { peer, isMuted, isUnread, isContact, messageTagSummaryResult in
@@ -133,6 +133,49 @@ public func chatListFilterPredicate(filter: ChatListFilterData, accountPeerId: E
         // not the contact list holds the account itself: it enters and leaves that list with each user object the
         // server sends for the account (`updateContacts`), so going by it made the folder's list change with it.
         let isContact = isContact || peer.id == accountPeerId
+        // AlkuGram: the automatic tabs that go by more than the chat's type.
+        switch filter.alkuGramKind {
+        case .admin:
+            if let group = peer as? TelegramGroup {
+                switch group.role {
+                case .creator, .admin:
+                    break
+                case .member:
+                    return false
+                }
+            } else if let channel = peer as? TelegramChannel {
+                if !channel.flags.contains(.isCreator) && channel.adminRights == nil {
+                    return false
+                }
+            } else {
+                return false
+            }
+        case .owner:
+            if let group = peer as? TelegramGroup {
+                guard case .creator = group.role else {
+                    return false
+                }
+            } else if let channel = peer as? TelegramChannel {
+                if !channel.flags.contains(.isCreator) {
+                    return false
+                }
+            } else {
+                return false
+            }
+        case .mentions:
+            if messageTagSummaryResult != true {
+                return false
+            }
+        case .deletedAccounts:
+            guard let user = peer as? TelegramUser, user.isDeleted else {
+                return false
+            }
+        case .label:
+            // A label holds the chats it was put on, nothing by type.
+            return false
+        case .category, nil:
+            break
+        }
         if filter.excludeRead {
             var effectiveUnread = isUnread
             if let messageTagSummaryResult = messageTagSummaryResult, messageTagSummaryResult {

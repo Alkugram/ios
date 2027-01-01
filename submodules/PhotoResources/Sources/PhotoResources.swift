@@ -1195,7 +1195,7 @@ public func chatMessagePhotoThumbnail(account: Account, userLocation: MediaResou
 public func chatMessageVideoThumbnail(account: Account, userLocation: MediaResourceUserLocation, fileReference: FileMediaReference, blurred: Bool = false, synchronousLoads: Bool = false) -> Signal<(TransformImageArguments) -> DrawingContext?, NoError> {
     let signal = chatMessageVideoDatas(postbox: account.postbox, userLocation: userLocation, fileReference: fileReference, previewSourceFileReference: nil, thumbnailSize: true, synchronousLoad: synchronousLoads, autoFetchFullSizeThumbnail: true, forceThumbnail: blurred)
     
-    return signal
+    return roundVideoPreview(file: fileReference.media, signal: signal
     |> map { value in
         let thumbnailData = value._0
         let fullSizeData = value._1
@@ -1297,7 +1297,7 @@ public func chatMessageVideoThumbnail(account: Account, userLocation: MediaResou
             
             return context
         }
-    }
+    })
 }
 
 public func chatSecretPhoto(account: Account, userLocation: MediaResourceUserLocation, photoReference: ImageMediaReference, ignoreFullSize: Bool = false, synchronousLoad: Bool = false) -> Signal<(TransformImageArguments) -> DrawingContext?, NoError> {
@@ -1716,10 +1716,10 @@ public func mediaGridMessagePhoto(account: Account, userLocation: MediaResourceU
 }
 
 public func mediaGridMessageVideo(postbox: Postbox, userLocation: MediaResourceUserLocation, userContentType customUserContentType: MediaResourceUserContentType? = nil, videoReference: FileMediaReference, hlsFiles: [(playlist: TelegramMediaFile, video: TelegramMediaFile)] = [], onlyFullSize: Bool = false, useLargeThumbnail: Bool = false, synchronousLoad: Bool = false, autoFetchFullSizeThumbnail: Bool = false, overlayColor: UIColor? = nil, nilForEmptyResult: Bool = false, useMiniThumbnailIfAvailable: Bool = false, blurred: Bool = false, preferredHLSQualityFileId: Int64? = nil) -> Signal<(TransformImageArguments) -> DrawingContext?, NoError> {
-    return internalMediaGridMessageVideo(postbox: postbox, userLocation: userLocation, customUserContentType: customUserContentType, videoReference: videoReference, hlsFiles: hlsFiles, onlyFullSize: onlyFullSize, useLargeThumbnail: useLargeThumbnail, synchronousLoad: synchronousLoad, autoFetchFullSizeThumbnail: autoFetchFullSizeThumbnail, overlayColor: overlayColor, nilForEmptyResult: nilForEmptyResult, useMiniThumbnailIfAvailable: useMiniThumbnailIfAvailable, blurred: blurred, preferredHLSQualityFileId: preferredHLSQualityFileId)
+    return roundVideoPreview(file: videoReference.media, signal: internalMediaGridMessageVideo(postbox: postbox, userLocation: userLocation, customUserContentType: customUserContentType, videoReference: videoReference, hlsFiles: hlsFiles, onlyFullSize: onlyFullSize, useLargeThumbnail: useLargeThumbnail, synchronousLoad: synchronousLoad, autoFetchFullSizeThumbnail: autoFetchFullSizeThumbnail, overlayColor: overlayColor, nilForEmptyResult: nilForEmptyResult, useMiniThumbnailIfAvailable: useMiniThumbnailIfAvailable, blurred: blurred, preferredHLSQualityFileId: preferredHLSQualityFileId)
     |> map {
         return $0.1
-    }
+    })
 }
 
 public func internalMediaGridMessageVideo(postbox: Postbox, userLocation: MediaResourceUserLocation, customUserContentType: MediaResourceUserContentType? = nil, videoReference: FileMediaReference, hlsFiles: [(playlist: TelegramMediaFile, video: TelegramMediaFile)] = [],previewSourceFileReference: FileMediaReference? = nil, imageReference: ImageMediaReference? = nil, alternativeFileAndRange: Signal<(TelegramMediaFile, Range<Int64>), NoError>? = nil, onlyFullSize: Bool = false, useLargeThumbnail: Bool = false, synchronousLoad: Bool = false, autoFetchFullSizeThumbnail: Bool = false, overlayColor: UIColor? = nil, nilForEmptyResult: Bool = false, useMiniThumbnailIfAvailable: Bool = false, blurred: Bool = false, preferredHLSQualityFileId: Int64? = nil) -> Signal<(() -> CGSize?, (TransformImageArguments) -> DrawingContext?), NoError> {
@@ -2085,7 +2085,7 @@ public func chatWebpageSnippetPhotoData(account: Account, userLocation: MediaRes
 public func chatWebpageSnippetFile(account: Account, userLocation: MediaResourceUserLocation, mediaReference: AnyMediaReference, representation: TelegramMediaImageRepresentation, automaticFetch: Bool = true, placeholderColor: UIColor? = nil) -> Signal<(TransformImageArguments) -> DrawingContext?, NoError> {
     let signal = chatWebpageSnippetFileData(account: account, userLocation: userLocation, mediaReference: mediaReference, resource: representation.resource, automaticFetch: automaticFetch)
     
-    return signal |> map { fullSizeData in
+    return roundVideoPreview(file: mediaReference.media as? TelegramMediaFile, signal: signal |> map { fullSizeData in
         return { arguments in
             var fullSizeImage: CGImage?
             var imageOrientation: UIImage.Orientation = .up
@@ -2180,7 +2180,7 @@ public func chatWebpageSnippetFile(account: Account, userLocation: MediaResource
                 }
             }
         }
-    }
+    })
 }
 
 public func chatWebpageSnippetPhoto(account: Account, userLocation: MediaResourceUserLocation, photoReference: ImageMediaReference, placeholderColor: UIColor? = nil) -> Signal<(TransformImageArguments) -> DrawingContext?, NoError> {
@@ -2443,7 +2443,7 @@ public func chatMessageImageFile(account: Account, userLocation: MediaResourceUs
         signal = chatMessageFileDatas(account: account, userLocation: userLocation, fileReference: fileReference, progressive: false, fetched: fetched)
     }
     
-    return signal
+    return roundVideoPreview(file: fileReference.media, signal: signal
     |> map { value in
         let thumbnailData = value._0
         let fullSizePath = value._1
@@ -2576,7 +2576,7 @@ public func chatMessageImageFile(account: Account, userLocation: MediaResourceUs
             
             return context
         }
-    }
+    })
 }
 
 public func instantPageImageFile(account: Account, userLocation: MediaResourceUserLocation, fileReference: FileMediaReference, fetched: Bool = false) -> Signal<(TransformImageArguments) -> DrawingContext?, NoError> {
@@ -3166,7 +3166,7 @@ public func playerAlbumArt(engine: TelegramEngine, fileReference: FileMediaRefer
         immediateArtworkData = .single(Tuple(nil, nil, false))
     }
     
-    return combineLatest(fileArtworkData, immediateArtworkData)
+    return roundVideoPreview(file: fileReference?.media, signal: combineLatest(fileArtworkData, immediateArtworkData)
     |> map { fileArtworkData, remoteArtworkData in
         let remoteThumbnailData = remoteArtworkData._0
         let remoteFullSizeData = remoteArtworkData._1
@@ -3217,7 +3217,7 @@ public func playerAlbumArt(engine: TelegramEngine, fileReference: FileMediaRefer
             
             return context
         }
-    }
+    })
 }
 
 public func securePhoto(account: Account, resource: TelegramMediaResource, accessContext: SecureIdAccessContext) -> Signal<(TransformImageArguments) -> DrawingContext?, NoError> {

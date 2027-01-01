@@ -37,6 +37,9 @@ private let minimumCountToDisplayFilters = 0
 private let minimumCountToDisplayFilters = 18
 #endif
 
+/// What the market's search field takes under the navigation bar.
+private let marketSearchHeight: CGFloat = 52.0
+
 public final class GiftStoreContentComponent: Component {
     let context: AccountContext
     let resaleGiftsContext: ResaleGiftsContext
@@ -48,7 +51,8 @@ public final class GiftStoreContentComponent: Component {
     let navigationHeight: CGFloat
     let overNavigationContainer: UIView
     let peerId: EnginePeer.Id
-    let gift: StarGift.Gift
+    let gift: StarGift.Gift?
+    let isMarket: Bool
     let isPlain: Bool
     let confirmPurchaseImmediately: Bool
     let starsTopUpOptions: Signal<[StarsTopUpOption]?, NoError>?
@@ -67,7 +71,8 @@ public final class GiftStoreContentComponent: Component {
         navigationHeight: CGFloat,
         overNavigationContainer: UIView,
         peerId: EnginePeer.Id,
-        gift: StarGift.Gift,
+        gift: StarGift.Gift?,
+        isMarket: Bool = false,
         isPlain: Bool,
         confirmPurchaseImmediately: Bool,
         starsTopUpOptions: Signal<[StarsTopUpOption]?, NoError>?,
@@ -86,6 +91,7 @@ public final class GiftStoreContentComponent: Component {
         self.overNavigationContainer = overNavigationContainer
         self.peerId = peerId
         self.gift = gift
+        self.isMarket = isMarket
         self.isPlain = isPlain
         self.confirmPurchaseImmediately = confirmPurchaseImmediately
         self.starsTopUpOptions = starsTopUpOptions
@@ -124,6 +130,15 @@ public final class GiftStoreContentComponent: Component {
         
         private var giftItems: [AnyHashable: ComponentView<Empty>] = [:]
         private let filterSelector = ComponentView<Empty>()
+        private let searchField = ComponentView<Empty>()
+        private let unlistedNote = ComponentView<Empty>()
+        private var unlistedNoteSize: CGSize?
+        
+        /// The collections with lots, for the filter, the title and the "of M listed" count. Only the market reads them.
+        private(set) var collections: [StarGift.Gift] = []
+        private var collectionsDisposable: Disposable?
+        private var searchQuery = ""
+        private var searchDisposable: Disposable?
         
         private var initialCount: Int32?
         private var showLoading = true
@@ -151,6 +166,69 @@ public final class GiftStoreContentComponent: Component {
         
         deinit {
             self.starGiftsDisposable?.dispose()
+            self.collectionsDisposable?.dispose()
+            self.searchDisposable?.dispose()
+        }
+        
+        func endSearchEditing() {
+            (self.searchField.view as? GiftMarketSearchFieldComponent.View)?.endEditing()
+        }
+        
+        private func updateSearchQuery(_ query: String) {
+            let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard self.searchQuery != query else {
+                return
+            }
+            self.searchQuery = query
+            self.searchDisposable?.dispose()
+            self.searchDisposable = (Signal<Never, NoError>.complete()
+            |> delay(query.isEmpty ? 0.0 : 0.25, queue: Queue.mainQueue())).startStrict(completed: { [weak self] in
+                guard let self, let component = self.component else {
+                    return
+                }
+                self.showLoading = true
+                self.starGiftsContext?.updateQuery(query)
+                component.scrollToTop()
+            })
+        }
+        
+        /// Filters differ from those the screen opened with.
+        private var hasActiveFilters: Bool {
+            guard let component = self.component, let state = self.starGiftsState else {
+                return false
+            }
+            if !state.filterAttributes.isEmpty {
+                return true
+            }
+            return component.isMarket && (state.query != nil || state.giftIds != component.gift.map({ [$0.id] }) ?? [])
+        }
+        
+        private func clearAllFilters() {
+            guard let component = self.component else {
+                return
+            }
+            self.showLoading = true
+            if component.isMarket {
+                self.searchDisposable?.dispose()
+                self.searchQuery = ""
+                (self.searchField.view as? GiftMarketSearchFieldComponent.View)?.clear()
+                self.starGiftsContext?.updateQuery(nil)
+                self.starGiftsContext?.updateGiftIds(component.gift.map({ [$0.id] }) ?? [])
+            }
+            self.starGiftsContext?.updateFilterAttributes([])
+            component.scrollToTop()
+        }
+        
+        private func displaysFilters(initialCount: Int32?) -> Bool {
+            if self.component?.isMarket == true {
+                return true
+            }
+            #if DEBUG
+            // With no listings at all `initialCount` stays nil: the filters are shown then as well.
+            return true
+            #else
+            return (initialCount ?? 0) >= minimumCountToDisplayFilters
+            #endif
         }
         
         private var currentGifts: ([StarGift], Set<String>, Set<String>, Set<String>)?
@@ -181,7 +259,9 @@ public final class GiftStoreContentComponent: Component {
             let availableHeight = bounds.height
             
             var topInset = component.navigationHeight + 53.0
-            if let initialCount = self.initialCount, initialCount < minimumCountToDisplayFilters {
+            if component.isMarket {
+                topInset += marketSearchHeight
+            } else if let initialCount = self.initialCount, initialCount < minimumCountToDisplayFilters {
                 topInset = component.navigationHeight
             }
                         
@@ -345,6 +425,7 @@ public final class GiftStoreContentComponent: Component {
                                                         return self.starGiftsContext?.updateStarGiftResellPrice(slug: uniqueGift.slug, price: price) ?? .complete()
                                                     }
                                                 )
+                                                giftController.allowsSendingAsGift = component.isMarket && component.peerId == component.context.account.peerId
                                                 // Bought from the wallet, not through the context's buyStarGift: the lot
                                                 // leaves the list here (the page swipes between gifts, so the one bought
                                                 // is the one reported).
@@ -426,12 +507,7 @@ public final class GiftStoreContentComponent: Component {
                         ),
                         effectAlignment: .center,
                         action: { [weak self] in
-                            guard let self else {
-                                return
-                            }
-                            self.showLoading = true
-                            self.starGiftsContext?.updateFilterAttributes([])
-                            component.scrollToTop()
+                            self?.clearAllFilters()
                         },
                         animateScale: false
                     )
@@ -440,9 +516,18 @@ public final class GiftStoreContentComponent: Component {
                 containerSize: CGSize(width: availableWidth - 44.0 * 2.0, height: 100.0)
             )
             
-            var showClearFilters = false
-            if let filterAttributes = self.starGiftsState?.filterAttributes, !filterAttributes.isEmpty {
-                showClearFilters = true
+            let showClearFilters = self.hasActiveFilters
+            let unlistedNoteSize = self.unlistedNoteSize
+            var unlistedNoteFrame = CGRect(
+                origin: CGPoint(
+                    x: floorToScreenPixels((availableWidth - (unlistedNoteSize?.width ?? 0.0)) / 2.0),
+                    y: self.contentHeight - component.safeInsets.bottom - (showClearFilters ? 78.0 : 28.0) - (unlistedNoteSize?.height ?? 0.0)
+                ),
+                size: unlistedNoteSize ?? CGSize()
+            )
+            var showsUnlistedNote = unlistedNoteSize != nil && self.starGiftsState?.dataState != .loading
+            if case let .ready(canLoadMore, _) = self.starGiftsState?.dataState, canLoadMore, self.effectiveGifts?.isEmpty == false {
+                showsUnlistedNote = false
             }
             
             let bottomInset: CGFloat = component.safeInsets.bottom
@@ -482,14 +567,16 @@ public final class GiftStoreContentComponent: Component {
                     containerSize: CGSize(width: emptyAnimationHeight, height: emptyAnimationHeight)
                 )
       
-                let emptyTotalHeight = emptyAnimationHeight + emptyAnimationSpacing + emptyResultsTitleSize.height + emptyResultsActionSize.height + emptyTextSpacing
+                let unlistedHeight = unlistedNoteSize.map { $0.height + 8.0 } ?? 0.0
+                let emptyTotalHeight = emptyAnimationHeight + emptyAnimationSpacing + emptyResultsTitleSize.height + unlistedHeight + emptyResultsActionSize.height + emptyTextSpacing
                 let emptyAnimationY = topInset + floorToScreenPixels((visibleHeight - topInset - bottomInset - emptyTotalHeight) / 2.0)
                 
                 let emptyResultsAnimationFrame = CGRect(origin: CGPoint(x: floorToScreenPixels((availableWidth - emptyResultsAnimationSize.width) / 2.0), y: emptyAnimationY), size: emptyResultsAnimationSize)
                 
                 let emptyResultsTitleFrame = CGRect(origin: CGPoint(x: floorToScreenPixels((availableWidth - emptyResultsTitleSize.width) / 2.0), y: emptyResultsAnimationFrame.maxY + emptyAnimationSpacing), size: emptyResultsTitleSize)
                 
-                emptyResultsActionFrame = CGRect(origin: CGPoint(x: floorToScreenPixels((availableWidth - emptyResultsActionSize.width) / 2.0), y: emptyResultsTitleFrame.maxY + emptyTextSpacing), size: emptyResultsActionSize)
+                emptyResultsActionFrame = CGRect(origin: CGPoint(x: floorToScreenPixels((availableWidth - emptyResultsActionSize.width) / 2.0), y: emptyResultsTitleFrame.maxY + unlistedHeight + emptyTextSpacing), size: emptyResultsActionSize)
+                unlistedNoteFrame.origin.y = emptyResultsTitleFrame.maxY + 8.0
                 
                 if let view = self.emptyResultsAnimation.view as? LottieComponent.View {
                     if view.superview == nil {
@@ -520,6 +607,20 @@ public final class GiftStoreContentComponent: Component {
                     fadeTransition.setAlpha(view: view, alpha: 0.0, completion: { _ in
                         view.removeFromSuperview()
                     })
+                }
+            }
+            
+            if let view = self.unlistedNote.view {
+                if showsUnlistedNote {
+                    if view.superview == nil {
+                        view.alpha = 0.0
+                        self.addSubview(view)
+                    }
+                    fadeTransition.setAlpha(view: view, alpha: 1.0)
+                    view.bounds = CGRect(origin: .zero, size: unlistedNoteFrame.size)
+                    ComponentTransition.immediate.setPosition(view: view, position: unlistedNoteFrame.center)
+                } else if view.superview != nil {
+                    view.removeFromSuperview()
                 }
             }
             
@@ -586,17 +687,23 @@ public final class GiftStoreContentComponent: Component {
             let presentationData = component.context.sharedContext.currentPresentationData.with { $0 }
             
             var items: [ContextMenuItem] = []
-            items.append(.action(ContextMenuActionItem(text: presentationData.strings.Gift_Store_SortByPrice, icon: { theme in
-                return generateTintedImage(image: UIImage(bundleImageName: "Peer Info/SortValue"), color: theme.contextMenu.primaryColor)
-            }, action: { [weak self] _, f in
-                f(.default)
-                guard let self else {
-                    return
-                }
-                self.showLoading = true
-                self.starGiftsContext?.updateSorting(.value)
-                component.scrollToTop()
-            })))
+            let priceItems: [(String, ResaleGiftsContext.Sorting)] = component.isMarket ? [
+                (presentationData.strings.Gift_Market_SortPriceAscending, .value),
+                (presentationData.strings.Gift_Market_SortPriceDescending, .valueDescending)
+            ] : [(presentationData.strings.Gift_Store_SortByPrice, .value)]
+            for (title, sorting) in priceItems {
+                items.append(.action(ContextMenuActionItem(text: title, icon: { theme in
+                    return generateTintedImage(image: UIImage(bundleImageName: "Peer Info/SortValue"), color: theme.contextMenu.primaryColor)
+                }, action: { [weak self] _, f in
+                    f(.default)
+                    guard let self else {
+                        return
+                    }
+                    self.showLoading = true
+                    self.starGiftsContext?.updateSorting(sorting)
+                    component.scrollToTop()
+                })))
+            }
             items.append(.action(ContextMenuActionItem(text: presentationData.strings.Gift_Store_SortByDate, icon: { theme in
                 return generateTintedImage(image: UIImage(bundleImageName: "Peer Info/SortDate"), color: theme.contextMenu.primaryColor)
             }, action: { [weak self] _, f in
@@ -647,6 +754,166 @@ public final class GiftStoreContentComponent: Component {
                 self.state?.updated()
             }
             controller.presentInGlobalOverlay(contextController)
+        }
+        
+        private func openCollectionsFilter() {
+            guard let component = self.component, let controller = component.controller() else {
+                return
+            }
+            self.endSearchEditing()
+            let strings = component.strings
+            let configuration = GiftMarketConfiguration(appConfiguration: component.context.currentAppConfiguration.with { $0 })
+            let items = marketCollections(context: component.context)
+            |> map { collections -> [GiftMarketFilterItem] in
+                return collections.map { gift in
+                    return GiftMarketFilterItem(id: .collection(gift.id), icon: .file(gift.file), title: gift.title ?? "", count: gift.availability?.resale)
+                }
+            }
+            controller.push(GiftMarketFilterScreen(
+                context: component.context,
+                title: strings.Gift_Market_Collections,
+                searchPlaceholder: strings.Gift_Store_Search,
+                emptyText: strings.Gift_Market_NoCollections,
+                items: items,
+                selectedIds: Set((self.starGiftsState?.giftIds ?? []).map { GiftMarketFilterItem.Id.collection($0) }),
+                maximumCount: configuration.collectionsLimit,
+                limitText: strings.Gift_Market_CollectionsLimit(Int32(clamping: configuration.collectionsLimit)),
+                apply: { [weak self] ids in
+                    guard let self, let component = self.component else {
+                        return
+                    }
+                    let giftIds = ids.compactMap { id -> Int64? in
+                        if case let .collection(giftId) = id {
+                            return giftId
+                        }
+                        return nil
+                    }.sorted()
+                    guard giftIds != (self.starGiftsState?.giftIds ?? []).sorted() else {
+                        return
+                    }
+                    self.showLoading = true
+                    self.starGiftsContext?.updateGiftIds(giftIds)
+                    component.scrollToTop()
+                }
+            ))
+        }
+        
+        private enum AttributeKind {
+            case model
+            case backdrop
+            case symbol
+            
+            func matches(_ attribute: ResaleGiftsContext.Attribute) -> Bool {
+                switch (self, attribute) {
+                case (.model, .model), (.backdrop, .backdrop), (.symbol, .pattern):
+                    return true
+                default:
+                    return false
+                }
+            }
+            
+            func item(_ attribute: StarGift.UniqueGift.Attribute, counts: [ResaleGiftsContext.Attribute: Int32]) -> GiftMarketFilterItem? {
+                let id: ResaleGiftsContext.Attribute
+                let icon: GiftMarketFilterItem.Icon
+                let title: String
+                switch (self, attribute) {
+                case let (.model, .model(name, file, _, _)):
+                    id = .model(file.fileId.id)
+                    icon = .file(file)
+                    title = name
+                case let (.backdrop, .backdrop(name, backdropId, innerColor, outerColor, _, _, _)):
+                    id = .backdrop(backdropId)
+                    icon = .gradient(inner: UInt32(bitPattern: innerColor), outer: UInt32(bitPattern: outerColor))
+                    title = name
+                case let (.symbol, .pattern(name, file, _)):
+                    id = .pattern(file.fileId.id)
+                    icon = .file(file)
+                    title = name
+                default:
+                    return nil
+                }
+                return GiftMarketFilterItem(id: .attribute(id), icon: icon, title: title, count: counts[id].flatMap(Int64.init))
+            }
+        }
+        
+        private func openAttributesFilter(kind: AttributeKind) {
+            guard let component = self.component, let controller = component.controller() else {
+                return
+            }
+            self.endSearchEditing()
+            let strings = component.strings
+            
+            if case .model = kind, self.starGiftsState?.giftIds.count != 1 {
+                // The models of one collection only: the request takes no others.
+                let presentationData = component.context.sharedContext.currentPresentationData.with { $0 }
+                controller.present(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: strings.Gift_Market_ModelNeedsSingleCollection, timeout: nil, customUndoText: nil), elevatedLayout: false, action: { _ in return true }), in: .current)
+                return
+            }
+            
+            let title: String
+            let searchPlaceholder: String
+            let emptyText: String
+            switch kind {
+            case .model:
+                title = strings.Gift_Store_Filter_Model
+                searchPlaceholder = strings.Gift_Market_SearchModels
+                emptyText = strings.Gift_Market_NoModels
+            case .backdrop:
+                title = strings.Gift_Store_Filter_Backdrop
+                searchPlaceholder = strings.Gift_Market_SearchBackdrops
+                emptyText = strings.Gift_Market_NoBackdrops
+            case .symbol:
+                title = strings.Gift_Store_Filter_Symbol
+                searchPlaceholder = strings.Gift_Market_SearchSymbols
+                emptyText = strings.Gift_Market_NoSymbols
+            }
+            let items = component.resaleGiftsContext.state
+            |> map { state -> [GiftMarketFilterItem] in
+                return state.attributes.compactMap({ kind.item($0, counts: state.attributeCount) }).sorted(by: { lhs, rhs in
+                    if lhs.count != rhs.count {
+                        return (lhs.count ?? 0) > (rhs.count ?? 0)
+                    }
+                    return lhs.title < rhs.title
+                })
+            }
+            |> distinctUntilChanged
+            controller.push(GiftMarketFilterScreen(
+                context: component.context,
+                title: title,
+                searchPlaceholder: searchPlaceholder,
+                emptyText: emptyText,
+                items: items,
+                selectedIds: Set((self.starGiftsState?.filterAttributes ?? []).filter(kind.matches).map { GiftMarketFilterItem.Id.attribute($0) }),
+                apply: { [weak self] ids in
+                    guard let self, let component = self.component else {
+                        return
+                    }
+                    let current = self.starGiftsState?.filterAttributes ?? []
+                    let picked = ids.compactMap { id -> ResaleGiftsContext.Attribute? in
+                        if case let .attribute(attribute) = id {
+                            return attribute
+                        }
+                        return nil
+                    }
+                    guard Set(picked) != Set(current.filter(kind.matches)) else {
+                        return
+                    }
+                    self.showLoading = true
+                    self.starGiftsContext?.updateFilterAttributes(current.filter({ !kind.matches($0) }) + picked)
+                    component.scrollToTop()
+                }
+            ))
+        }
+        
+        private func openUnlisted() {
+            guard let component = self.component, let state = self.starGiftsState, let controller = component.controller() else {
+                return
+            }
+            self.endSearchEditing()
+            let filter = UnlistedStarGiftsContext.Filter(state: state, collections: self.collections.map { ($0.id, $0.title ?? "") })
+            controller.push(UnlistedGiftsScreen(context: component.context, filter: filter, openGift: { [weak controller] gift in
+                (controller?.navigationController as? NavigationController)?.pushViewController(GiftViewScreen(context: component.context, subject: .uniqueGift(gift, nil)))
+            }))
         }
         
         func openModelContextMenu(sourceView: UIView) {
@@ -1017,6 +1284,18 @@ public final class GiftStoreContentComponent: Component {
                         self.state?.updated(transition: transition)
                     }
                 })
+                if component.isMarket {
+                    self.collectionsDisposable = (marketCollections(context: component.context)
+                    |> deliverOnMainQueue).startStrict(next: { [weak self] collections in
+                        guard let self, self.collections != collections else {
+                            return
+                        }
+                        self.collections = collections
+                        if !self.isUpdating {
+                            self.state?.updated(transition: .immediate)
+                        }
+                    })
+                }
             }
             self.component = component
             
@@ -1058,7 +1337,7 @@ public final class GiftStoreContentComponent: Component {
             var sortingIndex: Int = 0
             if let sorting = self.starGiftsState?.sorting {
                 switch sorting {
-                case .value:
+                case .value, .valueDescending:
                     sortingTitle = component.strings.Gift_Store_Sort_Price
                     sortingIcon = "GiftFilterPrice"
                     sortingIndex = 0
@@ -1075,6 +1354,7 @@ public final class GiftStoreContentComponent: Component {
             
             enum FilterItemId: Int32 {
                 case sort
+                case collections
                 case model
                 case backdrop
                 case symbol
@@ -1094,6 +1374,24 @@ public final class GiftStoreContentComponent: Component {
                     }
                 }
             ))
+            
+            if component.isMarket {
+                let giftIds = self.starGiftsState?.giftIds ?? component.gift.map({ [$0.id] }) ?? []
+                var collectionsTitle = strings.Gift_Market_Collections
+                if giftIds.count == 1, let title = self.collections.first(where: { $0.id == giftIds[0] })?.title ?? (component.gift?.id == giftIds[0] ? component.gift?.title : nil) {
+                    collectionsTitle = title
+                } else if !giftIds.isEmpty {
+                    collectionsTitle = strings.Gift_Market_CollectionsCount(Int32(giftIds.count))
+                }
+                filterItems.append(FilterSelectorComponent.Item(
+                    id: AnyHashable(FilterItemId.collections),
+                    index: giftIds.count,
+                    title: collectionsTitle,
+                    action: { [weak self] _ in
+                        self?.openCollectionsFilter()
+                    }
+                ))
+            }
             
             var modelTitle = component.strings.Gift_Store_Filter_Model
             var backdropTitle = component.strings.Gift_Store_Filter_Backdrop
@@ -1129,7 +1427,9 @@ public final class GiftStoreContentComponent: Component {
                 index: Int(modelCount),
                 title: modelTitle,
                 action: { [weak self] view in
-                    if let self, !self.effectiveIsLoading {
+                    if let self, self.component?.isMarket == true {
+                        self.openAttributesFilter(kind: .model)
+                    } else if let self, !self.effectiveIsLoading {
                         self.selectedFilterId = AnyHashable(FilterItemId.model)
                         self.openModelContextMenu(sourceView: view)
                         self.state?.updated()
@@ -1141,7 +1441,9 @@ public final class GiftStoreContentComponent: Component {
                 index: Int(backdropCount),
                 title: backdropTitle,
                 action: { [weak self] view in
-                    if let self, !self.effectiveIsLoading {
+                    if let self, self.component?.isMarket == true {
+                        self.openAttributesFilter(kind: .backdrop)
+                    } else if let self, !self.effectiveIsLoading {
                         self.selectedFilterId = AnyHashable(FilterItemId.backdrop)
                         self.openBackdropContextMenu(sourceView: view)
                         self.state?.updated()
@@ -1153,7 +1455,9 @@ public final class GiftStoreContentComponent: Component {
                 index: Int(symbolCount),
                 title: symbolTitle,
                 action: { [weak self] view in
-                    if let self, !self.effectiveIsLoading {
+                    if let self, self.component?.isMarket == true {
+                        self.openAttributesFilter(kind: .symbol)
+                    } else if let self, !self.effectiveIsLoading {
                         self.selectedFilterId = AnyHashable(FilterItemId.symbol)
                         self.openSymbolContextMenu(sourceView: view)
                         self.state?.updated()
@@ -1180,18 +1484,36 @@ public final class GiftStoreContentComponent: Component {
                     filterSelectorView.alpha = 0.0
                     component.overNavigationContainer.addSubview(filterSelectorView)
                 }
-                transition.setFrame(view: filterSelectorView, frame: CGRect(origin: CGPoint(x: floor((availableSize.width - filterSize.width) / 2.0), y: topInset + 60.0 + 18.0), size: filterSize))
+                transition.setFrame(view: filterSelectorView, frame: CGRect(origin: CGPoint(x: floor((availableSize.width - filterSize.width) / 2.0), y: topInset + 60.0 + 18.0 + (component.isMarket ? marketSearchHeight : 0.0)), size: filterSize))
                 
-                #if DEBUG
-                // With no listings at all `initialCount` stays nil: the filters are shown then as well.
-                let displaysFilters = true
-                #else
-                let displaysFilters = (self.initialCount ?? 0) >= minimumCountToDisplayFilters
-                #endif
-                if displaysFilters {
+                if self.displaysFilters(initialCount: self.initialCount) {
                     loadingTransition.setAlpha(view: filterSelectorView, alpha: 1.0)
                     showingFilters = true
                 }
+            }
+            
+            if component.isMarket {
+                let searchSize = self.searchField.update(
+                    transition: transition,
+                    component: AnyComponent(GiftMarketSearchFieldComponent(
+                        theme: theme,
+                        placeholder: strings.Gift_Market_Search,
+                        clearTitle: strings.WebSearch_RecentSectionClear,
+                        style: .glass,
+                        updated: { [weak self] query in
+                            self?.updateSearchQuery(query)
+                        }
+                    )),
+                    environment: {},
+                    containerSize: CGSize(width: availableSize.width - sideInset - rightSideInset, height: 44.0)
+                )
+                if let searchView = self.searchField.view {
+                    if searchView.superview == nil {
+                        component.overNavigationContainer.addSubview(searchView)
+                    }
+                    transition.setFrame(view: searchView, frame: CGRect(origin: CGPoint(x: sideInset, y: topInset + 60.0 + 14.0), size: searchSize))
+                }
+                contentHeight += marketSearchHeight
             }
             
             if let starGifts = self.starGiftsState?.gifts {
@@ -1199,6 +1521,38 @@ public final class GiftStoreContentComponent: Component {
                 let optionSpacing: CGFloat = 10.0
                 contentHeight += ceil(CGFloat(starGifts.count) / 3.0) * (starsOptionSize.height + optionSpacing)
                 contentHeight += -optionSpacing + 66.0
+            }
+            
+            if component.isMarket, let state = self.starGiftsState, state.unlistedCount > 0 {
+                let countText = state.gifts.isEmpty ? strings.Gift_Market_UnlistedOnly(state.unlistedCount) : strings.Gift_Market_UnlistedMore(state.unlistedCount)
+                let noteText = NSMutableAttributedString(string: countText + " ", font: Font.regular(14.0), textColor: theme.list.freeTextColor)
+                noteText.append(NSAttributedString(string: strings.Gift_Market_UnlistedView, font: Font.regular(14.0), textColor: theme.list.itemAccentColor))
+                if let range = noteText.string.range(of: ">", options: .backwards), let chevron = generateTintedImage(image: UIImage(bundleImageName: "Item List/InlineTextRightArrow"), color: theme.list.itemAccentColor) {
+                    noteText.addAttribute(.attachment, value: chevron, range: NSRange(range, in: noteText.string))
+                }
+                let noteSize = self.unlistedNote.update(
+                    transition: .immediate,
+                    component: AnyComponent(PlainButtonComponent(
+                        content: AnyComponent(MultilineTextComponent(
+                            text: .plain(noteText),
+                            horizontalAlignment: .center,
+                            maximumNumberOfLines: 0,
+                            lineSpacing: 0.1
+                        )),
+                        effectAlignment: .center,
+                        action: { [weak self] in
+                            self?.openUnlisted()
+                        },
+                        animateScale: false
+                    )),
+                    environment: {},
+                    containerSize: CGSize(width: availableSize.width - component.safeInsets.left - component.safeInsets.right - 64.0, height: 200.0)
+                )
+                self.unlistedNoteSize = noteSize
+                contentHeight += noteSize.height + 16.0
+            } else {
+                self.unlistedNoteSize = nil
+                self.unlistedNote.view?.removeFromSuperview()
             }
             
             contentHeight += bottomContentInset
@@ -1215,7 +1569,7 @@ public final class GiftStoreContentComponent: Component {
             } else {
                 loadingTransition.setAlpha(view: self.loadingView, alpha: 0.0)
             }
-            transition.setFrame(view: self.loadingView, frame: CGRect(origin: CGPoint(x: 0.0, y: component.navigationHeight + 10.0), size: loadingSize))
+            transition.setFrame(view: self.loadingView, frame: CGRect(origin: CGPoint(x: 0.0, y: component.navigationHeight + 10.0 + (component.isMarket ? marketSearchHeight : 0.0)), size: loadingSize))
                 
             return CGSize(width: availableSize.width, height: contentHeight)
         }
@@ -1237,14 +1591,14 @@ final class GiftStoreScreenComponent: Component {
     let resaleGiftsContext: ResaleGiftsContext
     let overNavigationContainer: UIView
     let peerId: EnginePeer.Id
-    let gift: StarGift.Gift
+    let gift: StarGift.Gift?
     
     init(
         context: AccountContext,
         resaleGiftsContext: ResaleGiftsContext,
         overNavigationContainer: UIView,
         peerId: EnginePeer.Id,
-        gift: StarGift.Gift
+        gift: StarGift.Gift?
     ) {
         self.context = context
         self.resaleGiftsContext = resaleGiftsContext
@@ -1332,6 +1686,10 @@ final class GiftStoreScreenComponent: Component {
 
         func scrollToTop() {
             self.scrollView.setContentOffset(CGPoint(), animated: true)
+        }
+        
+        func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+            (self.content.view as? GiftStoreContentComponent.View)?.endSearchEditing()
         }
         
         var starsFilterIsHidden = false
@@ -1465,10 +1823,7 @@ final class GiftStoreScreenComponent: Component {
                         
             let headerSideInset: CGFloat = 24.0 + environment.safeInsets.left
                         
-            var topPanelHeight = environment.navigationHeight + 53.0
-            if let initialCount = self.initialCount, initialCount < minimumCountToDisplayFilters {
-                topPanelHeight = environment.navigationHeight
-            }
+            let topPanelHeight = environment.navigationHeight + 53.0 + marketSearchHeight
             
             let edgeEffectHeight: CGFloat = topPanelHeight + 8.0
             let edgeEffectFrame = CGRect(origin: CGPoint(x: 0.0, y: 0.0), size: CGSize(width: availableSize.width, height: edgeEffectHeight))
@@ -1514,22 +1869,6 @@ final class GiftStoreScreenComponent: Component {
                 topInset = environment.statusBarHeight - 6.0
             }
             
-            let titleSize = self.title.update(
-                transition: transition,
-                component: AnyComponent(MultilineTextComponent(
-                    text: .plain(NSAttributedString(string: component.gift.title ?? "Gift", font: Font.semibold(17.0), textColor: theme.rootController.navigationBar.primaryTextColor)),
-                    horizontalAlignment: .center
-                )),
-                environment: {},
-                containerSize: CGSize(width: availableSize.width - headerSideInset * 2.0, height: 100.0)
-            )
-            if let titleView = self.title.view {
-                if titleView.superview == nil {
-                    component.overNavigationContainer.addSubview(titleView)
-                }
-                transition.setFrame(view: titleView, frame: CGRect(origin: CGPoint(x: floor((availableSize.width - titleSize.width) / 2.0), y: topInset + 22.0), size: titleSize))
-            }
-                            
             let controller = environment.controller
             self.content.parentState = state
             let contentSize = self.content.update(
@@ -1547,6 +1886,7 @@ final class GiftStoreScreenComponent: Component {
                         overNavigationContainer: component.overNavigationContainer,
                         peerId: component.peerId,
                         gift: component.gift,
+                        isMarket: true,
                         isPlain: false,
                         confirmPurchaseImmediately: false,
                         starsTopUpOptions: nil,
@@ -1571,23 +1911,69 @@ final class GiftStoreScreenComponent: Component {
                 transition.setFrame(view: contentView, frame: contentFrame)
             }
             
+            let contentView = self.content.view as? GiftStoreContentComponent.View
+            let collections = contentView?.collections ?? []
+            let giftIds = contentView?.starGiftsState?.giftIds ?? component.gift.map({ [$0.id] }) ?? []
+            let titleText: String
+            if giftIds.count == 1 {
+                titleText = collections.first(where: { $0.id == giftIds[0] })?.title ?? (component.gift?.id == giftIds[0] ? component.gift?.title : nil) ?? strings.Gift_Market_Title
+            } else if giftIds.isEmpty {
+                titleText = strings.Gift_Market_Title
+            } else {
+                titleText = strings.Gift_Market_CollectionsCount(Int32(giftIds.count))
+            }
+            let titleSize = self.title.update(
+                transition: transition,
+                component: AnyComponent(MultilineTextComponent(
+                    text: .plain(NSAttributedString(string: titleText, font: Font.semibold(17.0), textColor: theme.rootController.navigationBar.primaryTextColor)),
+                    horizontalAlignment: .center
+                )),
+                environment: {},
+                containerSize: CGSize(width: availableSize.width - headerSideInset * 2.0, height: 100.0)
+            )
+            if let titleView = self.title.view {
+                if titleView.superview == nil {
+                    component.overNavigationContainer.addSubview(titleView)
+                }
+                transition.setFrame(view: titleView, frame: CGRect(origin: CGPoint(x: floor((availableSize.width - titleSize.width) / 2.0), y: topInset + 22.0), size: titleSize))
+            }
+                            
 
             let effectiveCount: Int32
-            if let contentView = self.content.view as? GiftStoreContentComponent.View, let starGiftsState = contentView.starGiftsState, let count = starGiftsState.count, count > 0 || self.initialCount != nil {
+            if let count = contentView?.starGiftsState?.count, count > 0 || self.initialCount != nil {
                 if self.initialCount == nil {
                     self.initialCount = count
                 }
                 effectiveCount = Int32(count)
-            } else if let resale = component.gift.availability?.resale {
-                effectiveCount = Int32(resale)
+            } else if let gift = component.gift, giftIds == [gift.id], let resale = gift.availability?.resale {
+                effectiveCount = Int32(clamping: resale)
             } else {
                 effectiveCount = 0
+            }
+            
+            let listedCount = collections.reduce(Int64(0), { result, gift in
+                return giftIds.isEmpty || giftIds.contains(gift.id) ? result + (gift.availability?.resale ?? 0) : result
+            })
+            let countText = presentationStringsFormattedNumber(effectiveCount, environment.dateTimeFormat.groupingSeparator)
+            let subtitleText: String
+            if effectiveCount == 0 {
+                if case .loading = contentView?.starGiftsState?.dataState {
+                    subtitleText = " "
+                } else if contentView?.starGiftsState == nil {
+                    subtitleText = " "
+                } else {
+                    subtitleText = strings.Gift_Store_ForResaleNoResults
+                }
+            } else if listedCount > Int64(effectiveCount) {
+                subtitleText = strings.Gift_Market_ListedOf(countText, compactNumericCountString(Int(clamping: listedCount), decimalSeparator: environment.dateTimeFormat.decimalSeparator)).string
+            } else {
+                subtitleText = strings.Gift_Market_Listed(countText).string
             }
             
             let subtitleSize = self.subtitle.update(
                 transition: transition,
                 component: AnyComponent(BalancedTextComponent(
-                    text: .plain(NSAttributedString(string: effectiveCount == 0 ? environment.strings.Gift_Store_ForResaleNoResults :  environment.strings.Gift_Store_ForResale(effectiveCount), font: Font.regular(13.0), textColor: theme.rootController.navigationBar.secondaryTextColor)),
+                    text: .plain(NSAttributedString(string: subtitleText, font: Font.regular(13.0), textColor: theme.rootController.navigationBar.secondaryTextColor)),
                     horizontalAlignment: .center,
                     maximumNumberOfLines: 1
                 )),
@@ -1666,6 +2052,7 @@ public class GiftStoreScreen: ViewControllerComponentContainer {
     private let context: AccountContext
     
     private let overNavigationContainer: UIView
+    private var linkDisposable: Disposable?
     
     public var parentController: () -> ViewController? = {
         return nil
@@ -1674,13 +2061,14 @@ public class GiftStoreScreen: ViewControllerComponentContainer {
     public init(
         context: AccountContext,
         peerId: EnginePeer.Id,
-        gift: StarGift.Gift
+        gift: StarGift.Gift?,
+        link: GiftMarketLink? = nil
     ) {
         self.context = context
         self.overNavigationContainer = SparseContainerView()
         
         let initialCurrencyFilter = initialResaleCurrencyFilter(context: context, peerId: peerId)
-        let resaleGiftsContext = ResaleGiftsContext(account: self.context.account, giftId: gift.id, forCrafting: false, currencyFilter: initialCurrencyFilter, onchainFixedSalesOnly: false, ownListingsExcluded: peerId != context.account.peerId)
+        let resaleGiftsContext = ResaleGiftsContext(account: self.context.account, giftIds: gift.map({ [$0.id] }) ?? [], forCrafting: false, currencyFilter: initialCurrencyFilter, onchainFixedSalesOnly: false, ownListingsExcluded: peerId != context.account.peerId)
         
         super.init(context: context, component: GiftStoreScreenComponent(
             context: context,
@@ -1691,6 +2079,10 @@ public class GiftStoreScreen: ViewControllerComponentContainer {
         ), navigationBarAppearance: .transparent, theme: .default, updatedPresentationData: nil)
         
         self.navigationItem.backBarButtonItem = UIBarButtonItem(title: self.context.sharedContext.currentPresentationData.with { $0 }.strings.Common_Back, style: .plain, target: nil, action: nil)
+        
+        if let link {
+            self.linkDisposable = link.apply(context: context, to: resaleGiftsContext)
+        }
         
         self.scrollToTop = { [weak self] in
             guard let self, let componentView = self.node.hostView.componentView as? GiftStoreScreenComponent.View else {
@@ -1709,6 +2101,7 @@ public class GiftStoreScreen: ViewControllerComponentContainer {
     }
     
     deinit {
+        self.linkDisposable?.dispose()
     }
     
     override public func containerLayoutUpdated(_ layout: ContainerViewLayout, transition: ContainedViewLayoutTransition) {

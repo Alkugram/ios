@@ -207,7 +207,12 @@ extension ChatControllerImpl {
 
     /// `.botButtons` and `.editHistory`: checked once scrolling / history updates settle.
     func alkuGramScheduleHistoryHintsCheck() {
-        if !AlkuGramHints.shared.canShow(.botButtons) && !AlkuGramHints.shared.canShow(.editHistory) {
+        #if ALKUGRAM_APPSTORE
+        let canShowHint = AlkuGramHints.shared.canShow(.botButtons)
+        #else
+        let canShowHint = AlkuGramHints.shared.canShow(.botButtons) || AlkuGramHints.shared.canShow(.editHistory)
+        #endif
+        if !canShowHint {
             return
         }
         self.alkuGramHistoryHintsTimer?.invalidate()

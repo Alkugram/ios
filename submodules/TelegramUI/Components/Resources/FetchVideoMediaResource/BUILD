@@ -19,6 +19,7 @@ swift_library(
         "//submodules/LocalMediaResources",
         "//submodules/LegacyMediaPickerUI",
         "//submodules/TelegramUI/Components/MediaEditor",
+        "//submodules/TelegramUI/Components/Chat/RoundVideoRecording",
     ],
     visibility = [
         "//visibility:public",

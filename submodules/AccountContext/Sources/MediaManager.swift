@@ -76,6 +76,7 @@ public struct InstantPagePlaylistLocation: SharedMediaPlaylistLocation {
     }
 }
 
+#if !ALKUGRAM_APPSTORE
 /// AlkuGram: a playlist a plugin built from an external music service's tracks. Lives here, like
 /// `InstantPagePlaylistLocation`, so the mini player can open the full-screen player for it.
 /// `tracks` are display-only (the queue); `play(index)` restarts the same playlist at that track.
@@ -99,6 +100,7 @@ public struct AlkuGramPluginPlaylistLocation: SharedMediaPlaylistLocation {
         return self.playlistId == to.playlistId
     }
 }
+#endif
 
 public enum PeerMessagesPlaylistLocation: Equatable, SharedMediaPlaylistLocation {
     case messages(chatLocation: ChatLocation, tagMask: EngineMessage.Tags, at: EngineMessage.Id)

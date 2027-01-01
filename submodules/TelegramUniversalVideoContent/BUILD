@@ -24,6 +24,7 @@ swift_library(
         "//submodules/AppBundle:AppBundle",
         "//submodules/Utils/RangeSet:RangeSet",
         "//submodules/HLSPlayback:HLSPlayback",
+        "//submodules/TelegramUI/Components/Chat/RoundVideoShape",
     ],
     visibility = [
         "//visibility:public",

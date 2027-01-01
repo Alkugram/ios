@@ -27,10 +27,6 @@ final class AlkuGramUpdateChecker {
     }
 
     func setup(primaryContext: Signal<AccountContext?, NoError>, inForeground: Signal<Bool, NoError>) {
-        // App Store builds are updated by the App Store; offering an outside download is not allowed there.
-        if AlkuGramSettingsStore.isAppStoreBuild {
-            return
-        }
         self.disposable.set((combineLatest(queue: .mainQueue(), primaryContext, inForeground |> distinctUntilChanged)
         |> filter { context, inForeground in
             return context != nil && inForeground
@@ -43,9 +39,6 @@ final class AlkuGramUpdateChecker {
     }
 
     func check(context: AccountContext, force: Bool) {
-        if AlkuGramSettingsStore.isAppStoreBuild {
-            return
-        }
         let now = Date().timeIntervalSince1970
         if !force && now - UserDefaults.standard.double(forKey: AlkuGramUpdateChecker.lastCheckKey) < AlkuGramUpdateChecker.checkInterval {
             return

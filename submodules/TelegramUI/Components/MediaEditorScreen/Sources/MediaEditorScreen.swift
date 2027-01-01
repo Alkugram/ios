@@ -1900,6 +1900,9 @@ final class MediaEditorScreenComponent: Component {
                                     return
                                 }
                                 controller.node.highlightCollageItem(trackId: trackId)
+                            },
+                            trimHandleReleased: { [weak controller] handleFrame in
+                                controller?.node.presentPrecisionTooltipIfNeeded(handleFrame: handleFrame)
                             }
                         )),
                         environment: {},
@@ -4890,6 +4893,19 @@ public final class MediaEditorScreenImpl: ViewController, MediaEditorScreen, UID
                 
                 let _ = ApplicationSpecificNotice.incrementMultipleStoriesTooltip(accountManager: self.context.sharedContext.accountManager).start()
             })
+        }
+        
+        /// AlkuGram: "Hold a handle to trim precisely", once per install, over the handle just let go.
+        func presentPrecisionTooltipIfNeeded(handleFrame: CGRect) {
+            guard takeTrimPrecisionTip() else {
+                return
+            }
+            let parentFrame = self.view.convert(self.bounds, to: nil)
+            let location = CGRect(origin: CGPoint(x: handleFrame.midX - parentFrame.minX, y: handleFrame.minY - 3.0), size: CGSize())
+            let tooltipController = TooltipScreen(account: self.context.account, sharedContext: self.context.sharedContext, text: .plain(text: self.presentationData.strings.MediaEditor_PrecisionTip), location: .point(location, .bottom), displayDuration: .default, inset: 8.0, shouldDismissOnTouch: { _, _ in
+                return .dismiss(consume: false)
+            })
+            self.controller?.present(tooltipController, in: .current)
         }
         
         fileprivate weak var saveTooltip: SaveProgressScreen?

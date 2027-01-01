@@ -221,6 +221,18 @@ public struct ChatListFilterData: Equatable, Hashable {
     public var excludePeers: [PeerId]
     public var color: PeerNameColor?
     
+    /// AlkuGram: a local folder (a chat label or an automatic tab) that exists on this device only. It is never encoded,
+    /// so no such folder reaches the stored folders or the server.
+    public enum AlkuGramKind: Int32 {
+        case category
+        case label
+        case admin
+        case owner
+        case mentions
+        case deletedAccounts
+    }
+    public var alkuGramKind: AlkuGramKind?
+    
     public init(
         isShared: Bool,
         hasSharedLinks: Bool,

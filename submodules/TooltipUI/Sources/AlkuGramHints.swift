@@ -14,17 +14,23 @@ public enum AlkuGramHint: String, CaseIterable {
     case chatListLogo
     case folderLock
     case chatActivity
+    #if !ALKUGRAM_APPSTORE
     case tripleTap
     case sendRepeat
+    #endif
     case botButtons
+    #if !ALKUGRAM_APPSTORE
     case editHistory
+    #endif
     case forwardAsReply
     case cameraZoom
     case roundVideoZoom
     case peerMenu
     case massBlock
     case musicFullscreen
+    #if !ALKUGRAM_APPSTORE
     case settingsLarp
+    #endif
     case settingsStorage
 }
 

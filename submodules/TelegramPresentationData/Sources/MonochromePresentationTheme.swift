@@ -43,6 +43,7 @@ public func makeMonochromePresentationTheme(dark: Bool, bubbleless: Bool) -> Pre
     var theme: PresentationTheme
     if dark {
         theme = customizeDefaultDarkPresentationTheme(theme: makeDefaultDarkPresentationTheme(extendingThemeReference: nil, preview: false), editing: true, title: nil, accentColor: UIColor(rgb: palette.accent), backgroundColors: [], bubbleColors: [palette.outgoingBubble], animateBubbleColors: false, wallpaper: .color(palette.chatBackground))
+        theme = blackOnAccentPresentationTheme(theme)
     } else {
         theme = customizeDefaultDayTheme(theme: makeDefaultDayPresentationTheme(extendingThemeReference: nil, serviceBackgroundColor: nil, day: true, preview: false), editing: true, title: nil, accentColor: UIColor(rgb: palette.accent), outgoingAccentColor: nil, backgroundColors: [], bubbleColors: [palette.outgoingBubble], animateBubbleColors: false, wallpaper: .color(palette.chatBackground), serviceBackgroundColor: nil)
     }
@@ -59,6 +60,31 @@ public func makeMonochromePresentationTheme(dark: Bool, bubbleless: Bool) -> Pre
     monochromeThemeCache[key] = result
     monochromeThemeCacheLock.unlock()
     return result
+}
+
+/// Night writes in white on every accent but pure white. The dark half's accent is almost white, so what stands on it is
+/// black: the count of a reaction you chose, the check of a selected message, the unread count of the scroll-down button.
+private func blackOnAccentPresentationTheme(_ theme: PresentationTheme) -> PresentationTheme {
+    let ink = UIColor(rgb: 0x000000)
+    let message = theme.chat.message
+    let incomingBubble = message.incoming.bubble
+    let freeform = message.freeform
+    let chat = theme.chat.withUpdated(
+        message: message.withUpdated(
+            incoming: message.incoming.withUpdated(bubble: incomingBubble.withUpdated(
+                withWallpaper: incomingBubble.withWallpaper.withUpdated(reactionActiveForeground: ink),
+                withoutWallpaper: incomingBubble.withoutWallpaper.withUpdated(reactionActiveForeground: ink)
+            )),
+            freeform: freeform.withUpdated(
+                withWallpaper: freeform.withWallpaper.withUpdated(reactionActiveForeground: ink),
+                withoutWallpaper: freeform.withoutWallpaper.withUpdated(reactionActiveForeground: ink)
+            ),
+            selectionControlColors: message.selectionControlColors.withUpdated(foregroundColor: ink)
+        ),
+        historyNavigation: theme.chat.historyNavigation.withUpdated(badgeTextColor: ink)
+    )
+    let chatList = theme.chatList.withUpdated(verifiedIconForegroundColor: ink)
+    return PresentationTheme(name: theme.name, index: theme.index, referenceTheme: theme.referenceTheme, overallDarkAppearance: theme.overallDarkAppearance, intro: theme.intro, passcode: theme.passcode, rootController: theme.rootController, list: theme.list, chatList: chatList, chat: chat, actionSheet: theme.actionSheet, contextMenu: theme.contextMenu, inAppNotification: theme.inAppNotification, chart: theme.chart)
 }
 
 /// The theme with every colour turned gray (luma 0.299 / 0.587 / 0.114, the macOS `ContentFilter.monochrome`), by way of

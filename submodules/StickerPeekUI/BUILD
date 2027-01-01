@@ -26,6 +26,8 @@ swift_library(
         "//submodules/TelegramAnimatedStickerNode:TelegramAnimatedStickerNode",
         "//submodules/ShimmerEffect:ShimmerEffect",
         "//submodules/ContextUI:ContextUI",
+        "//submodules/UndoUI:UndoUI",
+        "//submodules/GZip:GZip",
         "//submodules/SolidRoundedButtonNode:SolidRoundedButtonNode",
         "//submodules/ReactionSelectionNode",
         "//submodules/TelegramUI/Components/EntityKeyboard",

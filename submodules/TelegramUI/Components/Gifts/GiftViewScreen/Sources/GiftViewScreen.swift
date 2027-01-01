@@ -2949,7 +2949,43 @@ private final class GiftViewSheetContent: CombinedComponent {
             }
         }
         
-        func commitBuy(acceptedPrice: CurrencyAmount? = nil, skipConfirmation: Bool = false) {
+        /// Picks who gets the lot, then buys it for them: the purchase's own confirmation names them and takes the caption.
+        func sendAsGift() {
+            guard let controller = self.getController() as? GiftViewScreen, !self.inProgress else {
+                return
+            }
+            controller.dismissAllTooltips()
+            let context = self.context
+            let _ = (context.account.stateManager.contactBirthdays
+            |> take(1)
+            |> deliverOnMainQueue).startStandalone(next: { [weak self, weak controller] birthdays in
+                guard let controller else {
+                    return
+                }
+                let picker = context.sharedContext.makeContactSelectionController(ContactSelectionControllerParams(
+                    context: context,
+                    mode: .starsGifting(birthdays: birthdays, hasActions: false, showSelf: false, selfSubtitle: nil),
+                    autoDismiss: false,
+                    title: { strings in return strings.Gift_Market_ChooseRecipient },
+                    allowChannelsInSearch: true
+                ))
+                picker.navigationPresentation = .modal
+                let _ = (picker.result
+                |> take(1)
+                |> deliverOnMainQueue).startStandalone(next: { [weak self, weak picker] result in
+                    picker?.dismiss()
+                    guard let (peers, _, _, _, _, _) = result, let contactPeer = peers.first, case let .peer(peer, _, _) = contactPeer else {
+                        return
+                    }
+                    Queue.mainQueue().after(0.35) { [weak self] in
+                        self?.commitBuy(giftRecipientPeerId: peer.id)
+                    }
+                })
+                controller.push(picker)
+            })
+        }
+        
+        func commitBuy(acceptedPrice: CurrencyAmount? = nil, skipConfirmation: Bool = false, giftRecipientPeerId: EnginePeer.Id? = nil) {
             guard case let .unique(uniqueGift) = self.subject.arguments?.gift, let controller = self.getController() as? GiftViewScreen else {
                 return
             }
@@ -2985,7 +3021,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                 return
             }
             
-            let recipientPeerId = self.recipientPeerId ?? self.context.account.peerId
+            let recipientPeerId = giftRecipientPeerId ?? self.recipientPeerId ?? self.context.account.peerId
             buyStarGiftImpl(
                 context: self.context,
                 recipientPeerId: recipientPeerId,
@@ -5959,6 +5995,13 @@ private final class GiftViewSheetContent: CombinedComponent {
                         )
                     ), at: hasOriginalInfo ? tableItems.count - 1 : tableItems.count)
                     
+                    // Telegram's own change of the value in a week, under the value.
+                    var valueWeekChange: NSAttributedString?
+                    if let percent = uniqueGift.valueWeekChangePercent {
+                        let percentText = (percent > 0 ? "+" : "-") + "\(presentationStringsFormattedNumber(Int32(clamping: abs(percent)), dateTimeFormat.groupingSeparator))%"
+                        valueWeekChange = NSAttributedString(string: strings.Gift_Unique_ValueWeekChange(percentText).string, font: Font.regular(13.0), textColor: percent > 0 ? theme.list.freeTextSuccessColor : theme.list.itemDestructiveColor)
+                    }
+                    
                     if let market = state.alkuMarketInfo, let estimate = market.estimate ?? market.collectionFloor, !isDismantled {
                         // AlkuGram: Value is the market estimate (`alkuGramValuate`: Portals' and MRKT's sales, Portals' listings) with
                         // its dollar price at the coin's current rate in grey; then the range when the estimate is
@@ -5967,11 +6010,15 @@ private final class GiftViewSheetContent: CombinedComponent {
                         if let usdRate = market.usdRate {
                             valueString.append(NSAttributedString(string: "  " + alkuGramFormatUsd(estimate, rate: usdRate), font: Font.regular(13.0), textColor: theme.list.itemSecondaryTextColor))
                         }
+                        if let valueWeekChange {
+                            valueString.append(NSAttributedString(string: "\n"))
+                            valueString.append(valueWeekChange)
+                        }
                         // A different id from Telegram's own value row: a row keeps one component type per id.
                         var marketRows: [TableComponent.Item] = [.init(
                             id: "alkuMarketValue",
                             title: strings.Gift_Unique_Value,
-                            component: AnyComponent(MultilineTextComponent(text: .plain(valueString)))
+                            component: AnyComponent(MultilineTextComponent(text: .plain(valueString), maximumNumberOfLines: 2))
                         )]
                         if let valuation = market.valuation, let range = valuation.range {
                             let rangeString = NSMutableAttributedString(string: alkuGramFormatTonRange(range), font: tableFont, textColor: tableTextColor)
@@ -6005,6 +6052,11 @@ private final class GiftViewSheetContent: CombinedComponent {
                         }
                         tableItems.insert(contentsOf: marketRows, at: hasOriginalInfo ? tableItems.count - 1 : tableItems.count)
                     } else if let valueAmount = uniqueGift.valueAmount, let valueCurrency = uniqueGift.valueCurrency, !isDismantled {
+                        let fiatValueString = NSMutableAttributedString(string: "~\(formatCurrencyAmount(valueAmount, currency: valueCurrency))", font: tableFont, textColor: tableTextColor)
+                        if let valueWeekChange {
+                            fiatValueString.append(NSAttributedString(string: "\n"))
+                            fiatValueString.append(valueWeekChange)
+                        }
                         tableItems.insert(.init(
                             id: "fiatValue",
                             title: strings.Gift_Unique_Value,
@@ -6012,7 +6064,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                                 HStack([
                                     AnyComponentWithIdentity(
                                         id: AnyHashable(0),
-                                        component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: "~\(formatCurrencyAmount(valueAmount, currency: valueCurrency))", font: tableFont, textColor: tableTextColor))))
+                                        component: AnyComponent(MultilineTextComponent(text: .plain(fiatValueString), maximumNumberOfLines: 2))
                                     ),
                                     AnyComponentWithIdentity(
                                         id: AnyHashable(1),
@@ -6878,6 +6930,18 @@ private final class GiftViewSheetContent: CombinedComponent {
                     ),
                     action: { [weak state] in
                         state?.openUpgradePricePreview()
+                    },
+                    animateScale: false
+                )
+            }
+
+            if upgradePriceButtonComponent == nil, !incoming, uniqueGift?.resellAmounts?.isEmpty == false, !isMyOwnedUniqueGift, !isMyWalletGift, !showWearPreview, (controller() as? GiftViewScreen)?.allowsSendingAsGift == true, state.recipientPeerId == nil || state.recipientPeerId == component.context.account.peerId {
+                upgradePriceButtonComponent = PlainButtonComponent(
+                    content: AnyComponent(
+                        MultilineTextComponent(text: .plain(NSAttributedString(string: strings.Gift_Market_SendAsGift, font: Font.regular(17.0), textColor: theme.actionSheet.controlAccentColor)))
+                    ),
+                    action: { [weak state] in
+                        state?.sendAsGift()
                     },
                     animateScale: false
                 )
@@ -7749,6 +7813,8 @@ public class GiftViewScreen: ViewControllerComponentContainer {
     /// An on-chain lot was bought from this page (the wallet has sent the transaction): the screen that listed it
     /// takes it off its list, as `buyGift` does for a resale purchase.
     public var onchainPurchaseSent: ((StarGift.UniqueGift) -> Void)?
+    /// Opened from the market: a lot on sale can also be bought for somebody else ("Send as a Gift" under Buy).
+    public var allowsSendingAsGift: Bool = false
     
     public init(
         context: AccountContext,

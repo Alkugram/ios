@@ -13,10 +13,12 @@ import ContextUI
 import LegacyUI
 import AppBundle
 import SaveToCameraRoll
+import SaveProgressScreen
 import PresentationDataUtils
 import TelegramPresentationData
 import TelegramStringFormatting
 import UndoUI
+import StickerPeekUI
 import ShimmerEffect
 import AnimatedAvatarSetNode
 import AvatarNode
@@ -1411,6 +1413,31 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
         #endif
         
         let isCopyProtected = chatPresentationInterfaceState.copyProtectionEnabled || message.isCopyProtected()
+        if !isCopyProtected, !isEmbeddedMode, let file = message.media.first(where: { ($0 as? TelegramMediaFile)?.isSticker == true || ($0 as? TelegramMediaFile)?.isVideoSticker == true }) as? TelegramMediaFile {
+            actions.append(alkuGramSaveStickerMenuItem(context: context, file: file))
+        }
+        // AlkuGram: a bookmark keeps a link to the message on this device; nothing is forwarded.
+        if messages.count == 1 || message.groupingKey != nil, message.id.namespace == Namespaces.Message.Cloud, message.id.peerId.namespace != Namespaces.Peer.SecretChat, !isEmbeddedMode {
+            let organizer = AlkuGramOrganizer.shared(accountPeerId: context.account.peerId)
+            let isBookmarked = organizer.current.isBookmarked(message.id)
+            actions.append(.action(ContextMenuActionItem(text: isBookmarked ? alkuL("Убрать из закладок", "Remove Bookmark", "移除书签", "إزالة الإشارة") : alkuL("В закладки", "Add Bookmark", "添加书签", "إضافة إشارة"), icon: { theme in
+                return generateTintedImage(image: UIImage(systemName: isBookmarked ? "bookmark.slash" : "bookmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17.0, weight: .regular)), color: theme.actionSheet.primaryTextColor)
+            }, action: { _, f in
+                f(.default)
+                let strings = chatPresentationInterfaceState.strings
+                organizer.update { state in
+                    state.bookmarks.removeAll(where: { $0.messageId == message.id })
+                    if !isBookmarked {
+                        let chatTitle = message.peers[message.id.peerId].flatMap { EnginePeer($0).displayTitle(strings: strings, displayOrder: chatPresentationInterfaceState.nameDisplayOrder) } ?? ""
+                        // The content of a chat that forbids saving is not copied, only where it is.
+                        let text = isCopyProtected ? alkuL("Сообщение", "Message", "消息", "رسالة") : foldLineBreaks(descriptionStringForMessage(contentSettings: context.currentContentSettings.with { $0 }, message: EngineMessage(message), strings: strings, nameDisplayOrder: chatPresentationInterfaceState.nameDisplayOrder, dateTimeFormat: chatPresentationInterfaceState.dateTimeFormat, accountPeerId: context.account.peerId).0.string)
+                        state.bookmarks.insert(AlkuGramBookmark(messageId: message.id, threadId: message.threadId, chatTitle: chatTitle, text: String(text.prefix(120)), messageDate: message.timestamp, addedDate: Int32(Date().timeIntervalSince1970)), at: 0)
+                    }
+                }
+                let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                controllerInteraction.presentControllerInCurrent(UndoOverlayController(presentationData: presentationData, content: .succeed(text: isBookmarked ? alkuL("Закладка убрана", "Bookmark removed", "书签已移除", "أُزيلت الإشارة") : alkuL("В закладках: Настройки ▸ AlkuGram ▸ Закладки", "Bookmarked: Settings ▸ AlkuGram ▸ Bookmarks", "已添加书签：设置 ▸ AlkuGram ▸ 书签", "أُضيفت: الإعدادات ▸ AlkuGram ▸ الإشارات المرجعية"), timeout: nil, customUndoText: nil), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), nil)
+            })))
+        }
         if alkuGramIsMembershipNotice(message), !isCopyProtected, let serviceText = plainServiceMessageString(strings: chatPresentationInterfaceState.strings, nameDisplayOrder: chatPresentationInterfaceState.nameDisplayOrder, dateTimeFormat: chatPresentationInterfaceState.dateTimeFormat, message: EngineMessage(message), accountPeerId: context.account.peerId, forChatList: false, forForumOverview: false)?.text, !serviceText.isEmpty {
             // AlkuGram: a membership notice has no text of its own: copy what it says.
             actions.append(.action(ContextMenuActionItem(text: chatPresentationInterfaceState.strings.Conversation_ContextMenuCopy, icon: { theme in
@@ -1607,8 +1634,9 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                 actions.append(.action(ContextMenuActionItem(text: isVideo ? chatPresentationInterfaceState.strings.Gallery_SaveVideo : chatPresentationInterfaceState.strings.Gallery_SaveImage, icon: { theme in
                     return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Save"), color: theme.actionSheet.primaryTextColor)
                 }, action: { _, f in
-                    let _ = (saveToCameraRoll(context: context, userLocation: .peer(message.id.peerId), mediaReference: mediaReference)
-                             |> deliverOnMainQueue).startStandalone(completed: {
+                    startSaveWithProgress(context: context, signal: saveToCameraRoll(context: context, userLocation: .peer(message.id.peerId), mediaReference: mediaReference), present: { c in
+                        controllerInteraction.presentControllerInCurrent(c, nil)
+                    }, saved: {
                         Queue.mainQueue().after(0.2) {
                             let presentationData = context.sharedContext.currentPresentationData.with { $0 }
                             controllerInteraction.presentControllerInCurrent(UndoOverlayController(presentationData: presentationData, content: .mediaSaved(text: isVideo ? presentationData.strings.Gallery_VideoSaved : presentationData.strings.Gallery_ImageSaved), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return true }), nil)

@@ -265,6 +265,7 @@ public struct PresentationResourcesSettings {
         context.restoreGState()
     })
     
+    public static let giftMarket = renderSettingsIcon(name: "Item List/Icons/Gift", backgroundColors: [colorPurple])
     public static let premiumGift = generateImage(CGSize(width: 30.0, height: 30.0), contextGenerator: { size, context in
         let bounds = CGRect(origin: CGPoint(), size: size)
         context.clear(bounds)

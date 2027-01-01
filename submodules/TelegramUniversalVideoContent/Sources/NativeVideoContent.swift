@@ -12,6 +12,7 @@ import PhotoResources
 import UIKitRuntimeUtils
 import RangeSet
 import VideoToolbox
+import RoundVideoShape
 
 private extension CGRect {
     var center: CGPoint {
@@ -286,7 +287,7 @@ public extension ChunkMediaPlayerV2.MediaDataReaderParams {
     }
 }
 
-private final class NativeVideoContentNode: ASDisplayNode, UniversalVideoContentNode {
+private final class NativeVideoContentNode: ASDisplayNode, UniversalVideoContentNode, UniversalVideoShapedContentNode {
     private let postbox: Postbox
     private let userLocation: MediaResourceUserLocation
     private let fileReference: FileMediaReference
@@ -310,6 +311,17 @@ private final class NativeVideoContentNode: ASDisplayNode, UniversalVideoContent
     private let imageNode: TransformImageNode
     private let playerNode: MediaPlayerNode
     private var thumbnailNode: MediaPlayerNode?
+    
+    // A video message with a shape of its own or a second camera: the picture nodes are then inside the stage.
+    private let roundVideoStage: RoundVideoStageNode?
+    private var roundVideoTimeline: RoundVideoTimeline?
+    private var roundVideoTimelineDisposable: Disposable?
+    private var roundVideoClock: RoundVideoClock?
+    
+    var drawsOwnShape: Bool {
+        return self.roundVideoStage != nil
+    }
+    
     private let playbackCompletedListeners = Bag<() -> Void>()
     
     private let placeholderColor: UIColor
@@ -402,7 +414,11 @@ private final class NativeVideoContentNode: ASDisplayNode, UniversalVideoContent
         
         let selectedFile = fileReference.media
         
-        self.playerNode = MediaPlayerNode(backgroundThread: false, captureProtected: captureProtected)
+        let roundVideoTimelineValue = RoundVideoTimeline(file: fileReference.media, timescale: nil)
+        self.roundVideoTimeline = roundVideoTimelineValue
+        let playerNode = MediaPlayerNode(backgroundThread: false, captureProtected: captureProtected, mirrorsVideo: roundVideoTimelineValue?.hasSecondaryTrack ?? false)
+        self.playerNode = playerNode
+        self.roundVideoStage = roundVideoTimelineValue != nil ? RoundVideoStageNode(mirrorVideoLayer: playerNode.mirrorVideoLayer) : nil
         
         self.dimensions = fileReference.media.dimensions?.cgSize
         if let dimensions = self.dimensions {
@@ -419,7 +435,12 @@ private final class NativeVideoContentNode: ASDisplayNode, UniversalVideoContent
             }
             didProcessFramesToDisplay = true
             self.playerNode.isHidden = false
+            self.playerNode.mirrorVideoLayer?.isHidden = false
             self.hasSentFramesToDisplay?()
+        }
+        
+        if let roundVideoStage = self.roundVideoStage {
+            self.addSubnode(roundVideoStage)
         }
         
         if let dimensions = hintDimensions {
@@ -447,10 +468,10 @@ private final class NativeVideoContentNode: ASDisplayNode, UniversalVideoContent
                 return getData
             })
             
-            self.addSubnode(self.imageNode)
+            self.pictureContainerNode.addSubnode(self.imageNode)
         }
         
-        self.addSubnode(self.playerNode)
+        self.pictureContainerNode.addSubnode(self.playerNode)
         
         self.fetchStatusDisposable.set((postbox.mediaBox.resourceStatus(selectedFile.resource)
         |> deliverOnMainQueue).start(next: { [weak self] status in
@@ -476,7 +497,8 @@ private final class NativeVideoContentNode: ASDisplayNode, UniversalVideoContent
         }
         
         if self.displayImage {
-            self.imageNode.imageUpdated = { [weak self] _ in
+            self.imageNode.imageUpdated = { [weak self] image in
+                self?.roundVideoStage?.updateImage(image?.cgImage)
                 self?._ready.set(.single(Void()))
             }
         } else {
@@ -550,6 +572,7 @@ private final class NativeVideoContentNode: ASDisplayNode, UniversalVideoContent
             )
             self.initializePlayer(player: .chunked(mediaPlayer))
         }
+        self.setupRoundVideo(context: context)
     }
     
     deinit {
@@ -558,6 +581,52 @@ private final class NativeVideoContentNode: ASDisplayNode, UniversalVideoContent
         self.thumbnailPlayer?.pause()
         self.fetchDisposable.dispose()
         self.fetchStatusDisposable.dispose()
+        self.roundVideoTimelineDisposable?.dispose()
+    }
+    
+    private var pictureContainerNode: ASDisplayNode {
+        return self.roundVideoStage?.contentNode ?? self
+    }
+    
+    private func setupRoundVideo(context: AccountContext) {
+        guard self.roundVideoStage != nil else {
+            return
+        }
+        let clock = RoundVideoClock(status: self.status, update: { [weak self] time in
+            self?.updateRoundVideo(time: time)
+        })
+        clock.lastEventTime = self.roundVideoTimeline?.lastEventTime ?? 0.0
+        clock.isActive = self.isInHierarchy
+        self.roundVideoClock = clock
+        
+        self.roundVideoTimelineDisposable = (roundVideoDisplayTimeline(context: context, file: self.fileReference.media)
+        |> deliverOnMainQueue).startStrict(next: { [weak self] timeline in
+            guard let self, let timeline else {
+                return
+            }
+            self.roundVideoTimeline = timeline
+            self.roundVideoClock?.lastEventTime = timeline.lastEventTime
+            self.updateRoundVideo(time: self.roundVideoClock?.time ?? 0.0)
+        })
+    }
+    
+    private func updateRoundVideo(time: Double) {
+        guard let roundVideoStage = self.roundVideoStage, let timeline = self.roundVideoTimeline else {
+            return
+        }
+        roundVideoStage.update(state: timeline.state(at: time), frameSize: timeline.frameSize, side: roundVideoStage.bounds.width)
+    }
+    
+    override func didEnterHierarchy() {
+        super.didEnterHierarchy()
+        
+        self.roundVideoClock?.isActive = true
+    }
+    
+    override func didExitHierarchy() {
+        super.didExitHierarchy()
+        
+        self.roundVideoClock?.isActive = false
     }
     
     private func initializePlayer(player: PlayerImpl) {
@@ -659,7 +728,7 @@ private final class NativeVideoContentNode: ASDisplayNode, UniversalVideoContent
             return MediaPlayerStatus(generationTimestamp: status.generationTimestamp, duration: status.duration, dimensions: CGSize(), timestamp: status.timestamp, baseRate: status.baseRate, seekId: status.seekId, status: status.status, soundEnabled: status.soundEnabled)
         })
         
-        self.addSubnode(thumbnailNode)
+        self.pictureContainerNode.addSubnode(thumbnailNode)
         
         thumbnailNode.frame = self.playerNode.frame
         
@@ -694,6 +763,23 @@ private final class NativeVideoContentNode: ASDisplayNode, UniversalVideoContent
     
     func updateLayout(size: CGSize, actualSize: CGSize, transition: ContainedViewLayoutTransition) {
         self.validLayout = (size, actualSize)
+        
+        // The nodes with the picture fill the message, or in a stage the whole frame of the video.
+        var size = size
+        if let roundVideoStage = self.roundVideoStage {
+            let fromFrame = CGRect(origin: CGPoint(x: roundVideoStage.position.x - roundVideoStage.bounds.width * 0.5, y: roundVideoStage.position.y - roundVideoStage.bounds.height * 0.5), size: roundVideoStage.bounds.size)
+            let toFrame = CGRect(origin: CGPoint(), size: size)
+            roundVideoStage.position = toFrame.center
+            roundVideoStage.bounds = toFrame
+            self.updateRoundVideo(time: self.roundVideoClock?.time ?? 0.0)
+            if case let .animated(duration, curve) = transition, fromFrame != toFrame, !fromFrame.width.isZero, !toFrame.width.isZero {
+                transition.animatePosition(node: roundVideoStage, from: fromFrame.center)
+                let transform = CATransform3DMakeScale(fromFrame.width / toFrame.width, fromFrame.height / toFrame.height, 1.0)
+                roundVideoStage.layer.animate(from: NSValue(caTransform3D: transform), to: NSValue(caTransform3D: CATransform3DIdentity), keyPath: "transform", timingFunction: curve.timingFunction, duration: duration)
+            }
+            size = roundVideoStage.contentSize
+        }
+        let transition: ContainedViewLayoutTransition = self.roundVideoStage != nil ? .immediate : transition
         
         if let dimensions = self.dimensions {
             let imageSize = CGSize(width: floor(dimensions.width / 2.0), height: floor(dimensions.height / 2.0))

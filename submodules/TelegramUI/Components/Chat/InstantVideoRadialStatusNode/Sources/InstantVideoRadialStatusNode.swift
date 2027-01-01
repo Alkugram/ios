@@ -6,6 +6,7 @@ import SwiftSignalKit
 import UniversalMediaPlayer
 import LegacyComponents
 import UIKitRuntimeUtils
+import RoundVideoShape
 
 private struct ContentParticle {
     var position: CGPoint
@@ -25,6 +26,65 @@ private struct ContentParticle {
     }
 }
 
+/// The edge of a video message with a shape of its own, and the line its progress runs along. A fraction of the
+/// playback is the angle of a ray from the centre, clockwise from the top, as on a circle, so a touch maps back alike.
+private final class InstantVideoOutline {
+    let shape: RoundVideoShapeWeights
+    let side: CGFloat
+    let inset: CGFloat
+    let edgePath: CGPath
+    let trackPath: CGPath
+    private let trackPoints: [CGPoint]
+    
+    init(shape: RoundVideoShapeWeights, side: CGFloat, inset: CGFloat) {
+        self.shape = shape
+        self.side = side
+        self.inset = inset
+        let radii = RoundVideoShapes.radii(weights: shape)
+        let center = CGPoint(x: side * 0.5, y: side * 0.5)
+        self.edgePath = RoundVideoShapes.path(radii: radii, center: center, side: side)
+        self.trackPoints = RoundVideoShapes.insetPoints(radii: radii, center: center, side: side, inset: inset)
+        self.trackPath = RoundVideoShapes.path(points: self.trackPoints)
+    }
+    
+    func point(at fraction: CGFloat) -> CGPoint {
+        let count = self.trackPoints.count
+        let position = max(0.0, min(1.0, fraction)) * CGFloat(count)
+        let index = Int(position)
+        let remainder = position - CGFloat(index)
+        let from = self.trackPoints[(count * 3 / 4 + index) % count]
+        let to = self.trackPoints[(count * 3 / 4 + index + 1) % count]
+        return CGPoint(x: from.x + (to.x - from.x) * remainder, y: from.y + (to.y - from.y) * remainder)
+    }
+    
+    func path(from: CGFloat, to: CGFloat) -> CGPath {
+        let path = CGMutablePath()
+        path.move(to: self.point(at: from))
+        let count = self.trackPoints.count
+        let first = Int(floor(max(0.0, from) * CGFloat(count))) + 1
+        let last = Int(ceil(min(1.0, to) * CGFloat(count))) - 1
+        if first <= last {
+            for i in first ... last {
+                path.addLine(to: self.trackPoints[(count * 3 / 4 + i) % count])
+            }
+        }
+        path.addLine(to: self.point(at: to))
+        return path
+    }
+}
+
+private func instantVideoTrackGeometry(width: CGFloat, hasSeek: Bool, dimProgress: CGFloat) -> (lineWidth: CGFloat, pathDiameter: CGFloat) {
+    var lineWidth: CGFloat = 4.0
+    if hasSeek {
+        lineWidth += 1.0 * dimProgress
+    }
+    var pathDiameter = width - lineWidth - 8.0
+    if hasSeek {
+        pathDiameter -= (18.0 * 2.0) * dimProgress
+    }
+    return (lineWidth, pathDiameter)
+}
+
 private final class InstantVideoRadialStatusNodeParameters: NSObject {
     let color: UIColor
     let progress: CGFloat
@@ -34,8 +94,9 @@ private final class InstantVideoRadialStatusNodeParameters: NSObject {
     let hasSeek: Bool
     let sparks: Bool
     let particles: [ContentParticle]
+    let outline: InstantVideoOutline?
     
-    init(color: UIColor, progress: CGFloat, dimProgress: CGFloat, playProgress: CGFloat, blinkProgress: CGFloat, hasSeek: Bool, sparks: Bool, particles: [ContentParticle]) {
+    init(color: UIColor, progress: CGFloat, dimProgress: CGFloat, playProgress: CGFloat, blinkProgress: CGFloat, hasSeek: Bool, sparks: Bool, particles: [ContentParticle], outline: InstantVideoOutline?) {
         self.color = color
         self.progress = progress
         self.dimProgress = dimProgress
@@ -44,6 +105,7 @@ private final class InstantVideoRadialStatusNodeParameters: NSObject {
         self.hasSeek = hasSeek
         self.sparks = sparks
         self.particles = particles
+        self.outline = outline
     }
 }
 
@@ -138,6 +200,15 @@ public final class InstantVideoRadialStatusNode: ASDisplayNode, ASGestureRecogni
     public var panGestureRecognizer: UIPanGestureRecognizer?
     
     public var seekTo: ((Double, Bool) -> Void)?
+    
+    /// The silhouette of the message at a playback time, nil for a circle.
+    public var shape: ((Double) -> RoundVideoShapeWeights)? {
+        didSet {
+            self.outline = nil
+            self.setNeedsDisplay()
+        }
+    }
+    private var outline: InstantVideoOutline?
     
     public init(color: UIColor, hasSeek: Bool, sparks: Bool = false) {
         self.color = color
@@ -349,7 +420,20 @@ public final class InstantVideoRadialStatusNode: ASDisplayNode, ASGestureRecogni
     }
     
     override public func drawParameters(forAsyncLayer layer: _ASDisplayLayer) -> NSObjectProtocol? {
-        return InstantVideoRadialStatusNodeParameters(color: self.color, progress: self.effectiveProgress, dimProgress: self.effectiveDimProgress, playProgress: self.effectivePlayProgress, blinkProgress: self.effectiveBlinkProgress, hasSeek: self.hasSeek, sparks: self.sparks, particles: self.particles)
+        return InstantVideoRadialStatusNodeParameters(color: self.color, progress: self.effectiveProgress, dimProgress: self.effectiveDimProgress, playProgress: self.effectivePlayProgress, blinkProgress: self.effectiveBlinkProgress, hasSeek: self.hasSeek, sparks: self.sparks, particles: self.particles, outline: self.currentOutline(side: layer.bounds.width))
+    }
+    
+    private func currentOutline(side: CGFloat) -> InstantVideoOutline? {
+        guard let shape = self.shape?(Double(self.effectiveProgress) * (self.duration ?? 0.0)), shape.singleShape != .circle else {
+            return nil
+        }
+        let inset = (side - instantVideoTrackGeometry(width: side, hasSeek: self.hasSeek, dimProgress: self.effectiveDimProgress).pathDiameter) * 0.5
+        if let outline = self.outline, outline.shape == shape, outline.side == side, outline.inset == inset {
+            return outline
+        }
+        let outline = InstantVideoOutline(shape: shape, side: side, inset: inset)
+        self.outline = outline
+        return outline
     }
     
     @objc public override class func draw(_ bounds: CGRect, withParameters parameters: Any?, isCancelled: () -> Bool, isRasterizing: Bool) {
@@ -364,7 +448,11 @@ public final class InstantVideoRadialStatusNode: ASDisplayNode, ASGestureRecogni
         if let parameters = parameters as? InstantVideoRadialStatusNodeParameters {
             context.setStrokeColor(parameters.color.cgColor)
             
-            context.addEllipse(in: bounds)
+            if let outline = parameters.outline {
+                context.addPath(outline.edgePath)
+            } else {
+                context.addEllipse(in: bounds)
+            }
             context.clip()
             
             if !parameters.dimProgress.isZero {
@@ -398,14 +486,14 @@ public final class InstantVideoRadialStatusNode: ASDisplayNode, ASGestureRecogni
             
             progress = min(1.0, progress)
             
-            var lineWidth: CGFloat = 4.0
-            if parameters.hasSeek {
-                lineWidth += 1.0 * parameters.dimProgress
-            }
-            
-            var pathDiameter = bounds.size.width - lineWidth - 8.0
-            if parameters.hasSeek {
-                pathDiameter -= (18.0 * 2.0) * parameters.dimProgress
+            let (lineWidth, pathDiameter) = instantVideoTrackGeometry(width: bounds.size.width, hasSeek: parameters.hasSeek, dimProgress: parameters.dimProgress)
+            let strokeTrack: () -> Void = {
+                if let outline = parameters.outline {
+                    context.addPath(outline.trackPath)
+                    context.strokePath()
+                } else {
+                    context.strokeEllipse(in: CGRect(x: (bounds.size.width - pathDiameter) / 2.0 , y: (bounds.size.height - pathDiameter) / 2.0, width: pathDiameter, height: pathDiameter))
+                }
             }
                 
             if !parameters.dimProgress.isZero {
@@ -413,7 +501,7 @@ public final class InstantVideoRadialStatusNode: ASDisplayNode, ASGestureRecogni
                 
                 if parameters.blinkProgress > 0.0 {
                     context.setStrokeColor(parameters.color.withAlphaComponent(0.2 * parameters.blinkProgress).cgColor)
-                    context.strokeEllipse(in: CGRect(x: (bounds.size.width - pathDiameter) / 2.0 , y: (bounds.size.height - pathDiameter) / 2.0, width: pathDiameter, height: pathDiameter))
+                    strokeTrack()
                 }
                 
                 if parameters.hasSeek {
@@ -422,7 +510,7 @@ public final class InstantVideoRadialStatusNode: ASDisplayNode, ASGestureRecogni
                         progress = parameters.dimProgress + parameters.blinkProgress
                     }
                     context.setStrokeColor(parameters.color.withAlphaComponent(0.2 * progress).cgColor)
-                    context.strokeEllipse(in: CGRect(x: (bounds.size.width - pathDiameter) / 2.0 , y: (bounds.size.height - pathDiameter) / 2.0, width: pathDiameter, height: pathDiameter))
+                    strokeTrack()
                 }
                     
                 if !parameters.playProgress.isZero {
@@ -447,7 +535,13 @@ public final class InstantVideoRadialStatusNode: ASDisplayNode, ASGestureRecogni
             }
                 
             context.setStrokeColor(parameters.color.cgColor)
-            let path = UIBezierPath(arcCenter: CGPoint(x: bounds.size.width / 2.0, y: bounds.size.height / 2.0), radius: pathDiameter / 2.0, startAngle: startAngle, endAngle: endAngle, clockwise:true)
+            let path: UIBezierPath
+            if let outline = parameters.outline {
+                path = UIBezierPath(cgPath: parameters.sparks ? outline.path(from: progress, to: 1.0) : outline.path(from: 0.0, to: progress))
+                path.lineJoinStyle = .round
+            } else {
+                path = UIBezierPath(arcCenter: CGPoint(x: bounds.size.width / 2.0, y: bounds.size.height / 2.0), radius: pathDiameter / 2.0, startAngle: startAngle, endAngle: endAngle, clockwise:true)
+            }
             path.lineWidth = lineWidth
             path.lineCapStyle = .round
             path.stroke()
@@ -455,14 +549,14 @@ public final class InstantVideoRadialStatusNode: ASDisplayNode, ASGestureRecogni
             if parameters.hasSeek {
                 let handleSide = 16.0 * min(1.0, (parameters.dimProgress * 2.0))
                 let handleSize = CGSize(width: handleSide, height: handleSide)
-                let handlePosition = CGPoint(x: 0.5 * pathDiameter * cos(endAngle), y: 0.5 * pathDiameter * sin(endAngle)).offsetBy(dx: bounds.size.width / 2.0, dy: bounds.size.height / 2.0)
+                let handlePosition = parameters.outline?.point(at: progress) ?? CGPoint(x: 0.5 * pathDiameter * cos(endAngle), y: 0.5 * pathDiameter * sin(endAngle)).offsetBy(dx: bounds.size.width / 2.0, dy: bounds.size.height / 2.0)
                 let handleFrame = CGRect(origin: CGPoint(x: floorToScreenPixels(handlePosition.x - handleSize.width / 2.0), y: floorToScreenPixels(handlePosition.y - handleSize.height / 2.0)), size: handleSize)
                 context.setFillColor(UIColor.white.cgColor)
                 context.fillEllipse(in: handleFrame)
             }
             
             let v = CGPoint(x: sin(startAngle), y: -cos(startAngle))
-            let c = CGPoint(x: -v.y * pathDiameter * 0.5 + bounds.midX, y: v.x * pathDiameter * 0.5 + bounds.midY)
+            let c = parameters.outline?.point(at: progress) ?? CGPoint(x: -v.y * pathDiameter * 0.5 + bounds.midX, y: v.x * pathDiameter * 0.5 + bounds.midY)
             
             context.setFillColor(parameters.color.cgColor)
             for particle in parameters.particles {

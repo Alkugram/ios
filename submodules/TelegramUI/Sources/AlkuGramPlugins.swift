@@ -32,6 +32,8 @@ import LoomCore
 /// `AlkuGram.ui.openLoom(source, {title, state, onEvent(name, args, screen), onClose})` → `{set(name, value), close()}`:
 /// screens written in Loom (AlkuGramLoom.swift); `emit("setting", key, value)` in a document saves the setting,
 /// `AlkuGram.onIncoming(fn(message))`, `AlkuGram.keepAlive(enabled, {always, limitMinutes})`,
+/// `AlkuGram.onOutgoingPhoto(fn(photo, chat) -> false | {caption, image, edit} | Promise, {timeout})`,
+/// `AlkuGram.onIncomingPhoto(fn(message))`, `AlkuGram.getPhoto(message, {maxSide, quality})` (AlkuGramPluginPhotos.swift),
 /// `AlkuGram.addMessageAction(title, fn(message))`, `sendMessage(chatId, text, replyToId?)`,
 /// `sendRequest({_: "messages.sendMessage", peer, message, random_id}, fn(result, error))`,
 /// `react(chatId, messageId, emoji)`, `setKeepReply(chatId, on)` (or `chat.keepReply = true` inside onOutgoing: the
@@ -55,6 +57,9 @@ private final class LoadedPlugin {
     /// Outgoing handlers with how long (seconds) the composer waits when one returns a Promise.
     var outgoing: [(handler: JSValue, timeout: Double)] = []
     var incoming: [JSValue] = []
+    /// Photo handlers with how long (seconds) the photo waits when one returns a Promise.
+    var outgoingPhoto: [(handler: JSValue, timeout: Double)] = []
+    var incomingPhoto: [JSValue] = []
     var actions: [(title: String, handler: JSValue)] = []
     var nextTimerId = 0
     var activeTimers = Set<Int>()
@@ -414,6 +419,20 @@ final class AlkuGramPluginManager {
         let onIncoming: @convention(block) (JSValue) -> Void = { [weak plugin] fn in
             plugin?.incoming.append(fn)
         }
+        let onOutgoingPhoto: @convention(block) (JSValue, JSValue) -> Void = { [weak plugin] fn, options in
+            var timeout = 30.0
+            if options.isObject, let value = options.objectForKeyedSubscript("timeout"), value.isNumber {
+                timeout = min(120.0, max(1.0, value.toDouble() / 1000.0))
+            }
+            plugin?.outgoingPhoto.append((fn, timeout))
+        }
+        let onIncomingPhoto: @convention(block) (JSValue) -> Void = { [weak plugin] fn in
+            plugin?.incomingPhoto.append(fn)
+        }
+        let nativeGetPhoto: @convention(block) (JSValue, JSValue, JSValue) -> Void = { [weak self] message, options, callback in
+            self?.getPhoto(message: message, options: options, callback: callback)
+        }
+        context.setObject(nativeGetPhoto, forKeyedSubscript: "__alkuGetPhoto" as NSString)
         let addMessageAction: @convention(block) (String, JSValue) -> Void = { [weak plugin] title, fn in
             plugin?.actions.append((title, fn))
         }
@@ -632,6 +651,8 @@ final class AlkuGramPluginManager {
         api.setObject(ui, forKeyedSubscript: "ui" as NSString)
         api.setObject(onOutgoing, forKeyedSubscript: "onOutgoing" as NSString)
         api.setObject(onIncoming, forKeyedSubscript: "onIncoming" as NSString)
+        api.setObject(onOutgoingPhoto, forKeyedSubscript: "onOutgoingPhoto" as NSString)
+        api.setObject(onIncomingPhoto, forKeyedSubscript: "onIncomingPhoto" as NSString)
         api.setObject(addMessageAction, forKeyedSubscript: "addMessageAction" as NSString)
         api.setObject(sendMessage, forKeyedSubscript: "sendMessage" as NSString)
         api.setObject(sendRequest, forKeyedSubscript: "sendRequest" as NSString)
@@ -692,6 +713,12 @@ final class AlkuGramPluginManager {
             object.setObject(NSNumber(value: author.id.toInt64()), forKeyedSubscript: "fromId" as NSString)
             object.setObject(EnginePeer(author).debugDisplayTitle, forKeyedSubscript: "fromName" as NSString)
         }
+        if let image = alkuGramReadablePhoto(in: EngineMessage(message)), let dimensions = largestImageRepresentation(image.representations)?.dimensions {
+            let photo = JSValue(newObjectIn: context)!
+            photo.setObject(NSNumber(value: dimensions.width), forKeyedSubscript: "width" as NSString)
+            photo.setObject(NSNumber(value: dimensions.height), forKeyedSubscript: "height" as NSString)
+            object.setObject(photo, forKeyedSubscript: "photo" as NSString)
+        }
         return object
     }
 
@@ -751,18 +778,7 @@ final class AlkuGramPluginManager {
         while index < handlers.count {
             let (plugin, handler, timeout) = handlers[index]
             index += 1
-            let chat = JSValue(newObjectIn: plugin.context)!
-            chat.setObject(NSNumber(value: chatId), forKeyedSubscript: "id" as NSString)
-            chat.setObject(chatTitle, forKeyedSubscript: "title" as NSString)
-            let chatType: String
-            switch PeerId(chatId).namespace {
-            case Namespaces.Peer.CloudUser: chatType = "private"
-            case Namespaces.Peer.CloudGroup: chatType = "group"
-            case Namespaces.Peer.CloudChannel: chatType = "channel"
-            case Namespaces.Peer.SecretChat: chatType = "secret"
-            default: chatType = "other"
-            }
-            chat.setObject(chatType, forKeyedSubscript: "type" as NSString)
+            let chat = self.chatObject(chatId: chatId, chatTitle: chatTitle, in: plugin.context)
             if let replyToId {
                 chat.setObject(NSNumber(value: replyToId), forKeyedSubscript: "replyToId" as NSString)
             }
@@ -811,6 +827,225 @@ final class AlkuGramPluginManager {
             }
         }
         return .done(current)
+    }
+
+    private func chatObject(chatId: Int64, chatTitle: String, in context: JSContext) -> JSValue {
+        let chat = JSValue(newObjectIn: context)!
+        chat.setObject(NSNumber(value: chatId), forKeyedSubscript: "id" as NSString)
+        chat.setObject(chatTitle, forKeyedSubscript: "title" as NSString)
+        let chatType: String
+        switch PeerId(chatId).namespace {
+        case Namespaces.Peer.CloudUser: chatType = "private"
+        case Namespaces.Peer.CloudGroup: chatType = "group"
+        case Namespaces.Peer.CloudChannel: chatType = "channel"
+        case Namespaces.Peer.SecretChat: chatType = "secret"
+        default: chatType = "other"
+        }
+        chat.setObject(chatType, forKeyedSubscript: "type" as NSString)
+        return chat
+    }
+
+    // MARK: - Photo hooks
+
+    var hasPhotoHooks: Bool {
+        return self.jsQueue.sync { self.loaded.values.contains(where: { !$0.outgoingPhoto.isEmpty }) } || AlkuGramPythonPlugins.shared.hasPhotoHooks
+    }
+
+    func showPhotoProgress() {
+        self.showToast(alkuL("Плагин обрабатывает фото…", "A plugin is processing the photo…", "插件正在处理照片…", "يعالج مكوّن إضافي الصورة…"))
+    }
+
+    /// Runs a photo through the JavaScript plugins (sorted by id), then the Python ones; each gets what the previous
+    /// one made of it. Stops at the first that cancels or fails. Completes on the main queue.
+    func processOutgoingPhoto(_ photo: AlkuGramHookPhoto, chatId: Int64, chatTitle: String, completion: @escaping (AlkuGramPhotoHookOutcome) -> Void) {
+        self.jsQueue.async {
+            let handlers = self.loaded.values.sorted(by: { $0.info.id < $1.info.id }).flatMap { plugin in
+                plugin.outgoingPhoto.map { (plugin, $0.handler, $0.timeout) }
+            }
+            self.runOutgoingPhoto(handlers: handlers[...], photo: photo, chatId: chatId, chatTitle: chatTitle, completion: { outcome in
+                guard case let .send(photo) = outcome else {
+                    DispatchQueue.main.async {
+                        completion(outcome)
+                    }
+                    return
+                }
+                // Not on the JS queue: a Python plugin may call back into this manager.
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let outcome = AlkuGramPythonPlugins.shared.processOutgoingPhoto(photo, peerValue: chatId)
+                    DispatchQueue.main.async {
+                        completion(outcome)
+                    }
+                }
+            })
+        }
+    }
+
+    /// On the JS queue.
+    private func runOutgoingPhoto(handlers: ArraySlice<(LoadedPlugin, JSValue, Double)>, photo: AlkuGramHookPhoto, chatId: Int64, chatTitle: String, completion: @escaping (AlkuGramPhotoHookOutcome) -> Void) {
+        guard let (plugin, handler, timeout) = handlers.first else {
+            completion(.send(photo))
+            return
+        }
+        let finish: (JSValue?) -> Void = { value in
+            let outcome = value.map { self.photoOutcome($0, photo: photo, plugin: plugin) } ?? .send(photo)
+            guard case let .send(updated) = outcome else {
+                completion(outcome)
+                return
+            }
+            self.runOutgoingPhoto(handlers: handlers.dropFirst(), photo: updated, chatId: chatId, chatTitle: chatTitle, completion: completion)
+        }
+        let id = plugin.info.id
+        let previousError = self.errors.removeValue(forKey: id)
+        let result = handler.call(withArguments: [self.photoObject(photo, in: plugin.context), self.chatObject(chatId: chatId, chatTitle: chatTitle, in: plugin.context)])
+        if let error = self.errors[id] {
+            completion(.failure("\(plugin.info.name): \(error)"))
+            return
+        }
+        self.errors[id] = previousError
+        guard let result, result.isObject, let then = result.objectForKeyedSubscript("then"), then.isObject else {
+            finish(result)
+            return
+        }
+        self.awaitPhoto(promise: result, plugin: plugin, timeout: timeout, completion: { value, error in
+            if let error {
+                completion(.failure("\(plugin.info.name): \(error)"))
+            } else {
+                finish(value)
+            }
+        })
+    }
+
+    /// On the JS queue. Settles once: with the Promise's value, its rejection, or the timeout.
+    private func awaitPhoto(promise: JSValue, plugin: LoadedPlugin, timeout: Double, completion: @escaping (JSValue?, String?) -> Void) {
+        var settled = false
+        let finish: (JSValue?, String?) -> Void = { value, error in
+            if settled {
+                return
+            }
+            settled = true
+            completion(value, error)
+        }
+        let onValue: @convention(block) (JSValue) -> Void = { value in
+            finish(value, nil)
+        }
+        let onError: @convention(block) (JSValue) -> Void = { error in
+            let text = error.isUndefined ? "" : (error.objectForKeyedSubscript("message")?.toString() ?? error.toString() ?? "")
+            finish(nil, text.isEmpty ? alkuL("ошибка", "error", "错误", "خطأ") : text)
+        }
+        promise.invokeMethod("then", withArguments: [JSValue(object: onValue, in: plugin.context) as Any, JSValue(object: onError, in: plugin.context) as Any])
+        self.jsQueue.asyncAfter(deadline: .now() + timeout) {
+            finish(nil, alkuL("нет ответа за \(Int(timeout)) с", "no answer in \(Int(timeout)) s", "\(Int(timeout)) 秒内未回复", "لا رد خلال \(Int(timeout)) ث"))
+        }
+    }
+
+    private func photoObject(_ photo: AlkuGramHookPhoto, in context: JSContext) -> JSValue {
+        let object = JSValue(newObjectIn: context)!
+        object.setObject(NSNumber(value: Double(photo.image.size.width)), forKeyedSubscript: "width" as NSString)
+        object.setObject(NSNumber(value: Double(photo.image.size.height)), forKeyedSubscript: "height" as NSString)
+        object.setObject(photo.caption, forKeyedSubscript: "caption" as NSString)
+        object.setObject(NSNumber(value: photo.index), forKeyedSubscript: "index" as NSString)
+        object.setObject(NSNumber(value: photo.count), forKeyedSubscript: "count" as NSString)
+        let image = photo.image
+        let toBase64: @convention(block) (JSValue) -> String = { options in
+            let (maxSide, quality) = AlkuGramPluginManager.photoOptions(options)
+            return AlkuGramPhotoEdits.jpeg(image, maxSide: maxSide, quality: quality)?.base64EncodedString() ?? ""
+        }
+        object.setObject(toBase64, forKeyedSubscript: "toBase64" as NSString)
+        return object
+    }
+
+    private static func photoOptions(_ options: JSValue) -> (maxSide: CGFloat?, quality: CGFloat) {
+        guard options.isObject else {
+            return (nil, 0.87)
+        }
+        var maxSide: CGFloat?
+        if let value = options.objectForKeyedSubscript("maxSide"), value.isNumber, value.toDouble().isFinite {
+            maxSide = CGFloat(value.toDouble())
+        }
+        var quality: CGFloat = 0.87
+        if let value = options.objectForKeyedSubscript("quality"), value.isNumber, value.toDouble().isFinite {
+            quality = CGFloat(value.toDouble())
+        }
+        return (maxSide, quality)
+    }
+
+    /// What a handler answered: `false` cancels, `{caption, image, edit}` changes the photo, anything else keeps it.
+    private func photoOutcome(_ value: JSValue, photo: AlkuGramHookPhoto, plugin: LoadedPlugin) -> AlkuGramPhotoHookOutcome {
+        if value.isBoolean && !value.toBool() {
+            return .cancel
+        }
+        guard value.isObject else {
+            return .send(photo)
+        }
+        var photo = photo
+        if let caption = value.objectForKeyedSubscript("caption"), caption.isString {
+            photo.caption = caption.toString()
+        }
+        if let base64 = value.objectForKeyedSubscript("image"), !base64.isUndefined, !base64.isNull {
+            guard base64.isString, let image = AlkuGramPhotoEdits.image(base64: base64.toString()) else {
+                return .failure("\(plugin.info.name): \(alkuL("вместо фото пришло что-то другое", "the new image is not a picture", "返回的不是图片", "ما أُعيد ليس صورة"))")
+            }
+            photo.image = image
+            photo.isImageChanged = true
+        }
+        if let edit = value.objectForKeyedSubscript("edit"), edit.isObject {
+            return AlkuGramPluginManager.applyPhotoEdits(edit.isArray ? edit.toArray() : [edit.toDictionary() ?? [:]], to: photo, pluginName: plugin.info.name)
+        }
+        return .send(photo)
+    }
+
+    static func applyPhotoEdits(_ edits: [Any]?, to photo: AlkuGramHookPhoto, pluginName: String) -> AlkuGramPhotoHookOutcome {
+        let items = (edits ?? []).map { $0 as? [String: Any] ?? [:] }
+        if items.isEmpty {
+            return .send(photo)
+        }
+        var photo = photo
+        do {
+            photo.image = try AlkuGramPhotoEdits.apply(items, to: photo.image)
+        } catch let error as AlkuGramPhotoEdits.EditError {
+            return .failure("\(pluginName): \(error.text)")
+        } catch {
+            return .failure("\(pluginName): \(error.localizedDescription)")
+        }
+        photo.isImageChanged = true
+        return .send(photo)
+    }
+
+    /// On the JS queue. The callback gets `(error, base64)`.
+    private func getPhoto(message: JSValue, options: JSValue, callback: JSValue) {
+        guard let chatId = message.objectForKeyedSubscript("chatId"), chatId.isNumber, let messageId = message.objectForKeyedSubscript("id"), messageId.isNumber else {
+            callback.call(withArguments: ["getPhoto: pass the message object"])
+            return
+        }
+        let id = MessageId(peerId: PeerId(chatId.toNumber().int64Value), namespace: Namespaces.Message.Cloud, id: messageId.toInt32())
+        let (maxSide, quality) = AlkuGramPluginManager.photoOptions(options)
+        let finish: (String?, String?) -> Void = { [weak self] error, base64 in
+            self?.jsQueue.async {
+                callback.call(withArguments: [error ?? NSNull(), base64 ?? NSNull()])
+            }
+        }
+        DispatchQueue.main.async {
+            guard let context = self.accountContext else {
+                finish("getPhoto: no account", nil)
+                return
+            }
+            let _ = (context.engine.data.get(TelegramEngine.EngineData.Item.Messages.Message(id: id))
+            |> deliverOnMainQueue).start(next: { message in
+                guard let message, let image = alkuGramReadablePhoto(in: message) else {
+                    finish("getPhoto: the message has no photo that can be read", nil)
+                    return
+                }
+                let reference = AnyMediaReference.message(message: MessageReference(message._asMessage()), media: image)
+                let _ = (alkuGramLoadPhoto(context: context, reference: reference, image: image, seconds: 60.0)
+                |> deliverOn(alkuGramPhotoQueue)).start(next: { loaded in
+                    if let base64 = loaded.flatMap({ AlkuGramPhotoEdits.jpeg($0, maxSide: maxSide, quality: quality) })?.base64EncodedString() {
+                        finish(nil, base64)
+                    } else {
+                        finish("getPhoto: the photo can't be loaded", nil)
+                    }
+                })
+            })
+        }
     }
 
     private enum PromiseOutcome {
@@ -1138,7 +1373,7 @@ final class AlkuGramPluginManager {
     // MARK: - fetch
 
     /// On the JS queue. `request` is `{url, method, headers, body, timeout}`; the callback gets
-    /// `(error, status, headers, body, url)`.
+    /// `(error, status, headers, body, url, base64)`; `base64` only when the body isn't text (a picture).
     private func performFetch(request: JSValue, callback: JSValue) {
         let urlString = request.objectForKeyedSubscript("url")?.toString() ?? ""
         guard let url = URL(string: urlString), let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
@@ -1179,18 +1414,25 @@ final class AlkuGramPluginManager {
                     callback.call(withArguments: ["Response too large"])
                     return
                 }
-                let body = String(data: bytes, encoding: .utf8) ?? String(decoding: bytes, as: UTF8.self)
-                callback.call(withArguments: [NSNull(), http?.statusCode ?? 0, headers, body, http?.url?.absoluteString ?? urlString])
+                let text = String(data: bytes, encoding: .utf8)
+                let body = text ?? String(decoding: bytes, as: UTF8.self)
+                let base64: Any = text == nil ? bytes.base64EncodedString() : NSNull()
+                callback.call(withArguments: [NSNull(), http?.statusCode ?? 0, headers, body, http?.url?.absoluteString ?? urlString, base64])
             }
         }).resume()
     }
 
     private func dispatchIncoming(_ message: Message) {
         self.jsQueue.async {
-            for plugin in self.loaded.values where !plugin.incoming.isEmpty {
+            for plugin in self.loaded.values where !plugin.incoming.isEmpty || !plugin.incomingPhoto.isEmpty {
                 let object = self.messageObject(message, in: plugin.context)
                 for handler in plugin.incoming {
                     handler.call(withArguments: [object])
+                }
+                if let photo = object.objectForKeyedSubscript("photo"), photo.isObject {
+                    for handler in plugin.incomingPhoto {
+                        handler.call(withArguments: [object])
+                    }
                 }
             }
         }
@@ -1284,12 +1526,13 @@ private let alkuGramPluginPrelude = """
       }
     }
     return new Promise(function (resolve, reject) {
-      nativeFetch({ url: url, method: init.method || "GET", headers: headers, body: body, timeout: init.timeout }, function (error, status, responseHeaders, text, finalUrl) {
+      nativeFetch({ url: url, method: init.method || "GET", headers: headers, body: body, timeout: init.timeout }, function (error, status, responseHeaders, text, finalUrl, base64) {
         if (error) { reject(new TypeError(String(error))); return; }
         resolve({
           status: status, ok: status >= 200 && status < 300, url: finalUrl,
           headers: makeHeaders(responseHeaders || {}),
           text: function () { return Promise.resolve(text); },
+          base64: function () { return base64 ? Promise.resolve(base64) : Promise.reject(new TypeError("The response is text")); },
           json: function () { return new Promise(function (ok, fail) { try { ok(JSON.parse(text)); } catch (e) { fail(e); } }); }
         });
       });
@@ -1298,6 +1541,12 @@ private let alkuGramPluginPrelude = """
   AlkuGram.fetch = globalThis.fetch;
   AlkuGram.getInputText = function () {
     return new Promise(function (resolve) { nativeGetInput(function (text, chatId) { resolve(text); }); });
+  };
+  var nativeGetPhoto = __alkuGetPhoto;
+  AlkuGram.getPhoto = function (message, options) {
+    return new Promise(function (resolve, reject) {
+      nativeGetPhoto(message, options || {}, function (error, data) { if (error) { reject(new Error(String(error))); } else { resolve(data); } });
+    });
   };
   var nativeDialog = __alkuDialog;
   function dialog(kind, title, text, initial) {

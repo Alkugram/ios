@@ -20,6 +20,7 @@ import TranslateUI
 import UndoUI
 import ContextUI
 import SaveToCameraRoll
+import SaveProgressScreen
 import Pasteboard
 import ChatRichTextEditorComposer
 import AdUI
@@ -714,29 +715,32 @@ final class ChatImageGalleryItemNode: ZoomableContentGalleryItemNode {
         }
     
         let context = self.context
-        return peer
-        |> map { [weak self] peer -> [ContextMenuItem] in
+        return combineLatest(peer, context.engine.data.get(TelegramEngine.EngineData.Item.Configuration.Limits()))
+        |> map { [weak self] peer, limitsConfiguration -> [ContextMenuItem] in
             guard let self else {
                 return []
             }
             var items: [ContextMenuItem] = []
             if let message = self.message {
-                items.append(.action(ContextMenuActionItem(text: self.presentationData.strings.SharedMedia_ViewInChat, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/GoToMessage"), color: theme.contextMenu.primaryColor)}, action: { [weak self] _, f in
-                    if let self, let peer, let navigationController = self.baseNavigationController() {
-                        self.beginCustomDismiss(.simpleAnimation)
+                // An earlier photo of an edited message (AlkuGram) is shown without a message of its own.
+                if message.id.namespace != Namespaces.Message.Local || !message.peers.isEmpty {
+                    items.append(.action(ContextMenuActionItem(text: self.presentationData.strings.SharedMedia_ViewInChat, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/GoToMessage"), color: theme.contextMenu.primaryColor)}, action: { [weak self] _, f in
+                        if let self, let peer, let navigationController = self.baseNavigationController() {
+                            self.beginCustomDismiss(.simpleAnimation)
                         
-                        var innerSubject: EngineMessageReplyInnerSubject?
-                        if let mediaSubject = self.mediaSubject, case let .pollOption(opaqueIdentifier) = mediaSubject {
-                            innerSubject = .pollOption(opaqueIdentifier)
-                        }
-                        context.sharedContext.navigateToChatController(NavigateToChatControllerParams(navigationController: navigationController, context: context, chatLocation: .peer(peer), subject: .message(id: .id(message.id), highlight: ChatControllerSubject.MessageHighlight(quote: nil, subject: innerSubject), timecode: nil, setupReply: false)))
+                            var innerSubject: EngineMessageReplyInnerSubject?
+                            if let mediaSubject = self.mediaSubject, case let .pollOption(opaqueIdentifier) = mediaSubject {
+                                innerSubject = .pollOption(opaqueIdentifier)
+                            }
+                            context.sharedContext.navigateToChatController(NavigateToChatControllerParams(navigationController: navigationController, context: context, chatLocation: .peer(peer), subject: .message(id: .id(message.id), highlight: ChatControllerSubject.MessageHighlight(quote: nil, subject: innerSubject), timecode: nil, setupReply: false)))
                         
-                        Queue.mainQueue().after(0.3) {
-                            self.completeCustomDismiss(false)
+                            Queue.mainQueue().after(0.3) {
+                                self.completeCustomDismiss(false)
+                            }
                         }
-                    }
-                    f(.default)
-                })))
+                        f(.default)
+                    })))
+                }
                 
                 if !message.isCopyProtected() && !message.containsSecretMedia && !self.peerIsCopyProtected && message.paidContent == nil, let media = self.contextAndMedia?.1 {
                     items.append(.action(ContextMenuActionItem(text: self.presentationData.strings.Gallery_CreateSticker, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Sticker"), color: theme.actionSheet.primaryTextColor) }, action: { [weak self] _, f in
@@ -770,8 +774,9 @@ final class ChatImageGalleryItemNode: ZoomableContentGalleryItemNode {
                     items.append(.action(ContextMenuActionItem(text: self.presentationData.strings.Gallery_SaveImage, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Download"), color: theme.actionSheet.primaryTextColor) }, action: { [weak self] _, f in
                         f(.default)
                                                 
-                        let _ = (SaveToCameraRoll.saveToCameraRoll(context: context, userLocation: .peer(message.id.peerId), mediaReference: media)
-                        |> deliverOnMainQueue).start(completed: { [weak self] in
+                        startSaveWithProgress(context: context, signal: SaveToCameraRoll.saveToCameraRoll(context: context, userLocation: .peer(message.id.peerId), mediaReference: media), present: { [weak self] c in
+                            self?.galleryController()?.present(c, in: .current)
+                        }, saved: { [weak self] in
                             guard let strongSelf = self else {
                                 return
                             }
@@ -801,6 +806,21 @@ final class ChatImageGalleryItemNode: ZoomableContentGalleryItemNode {
                     }
                     f(.default)
                 })))
+            }
+            
+            if let item = galleryEditCaptionItem(context: context, limitsConfiguration: limitsConfiguration, peer: peer, message: self.message, presentationData: self.presentationData, open: { [weak self] params in
+                guard let self else {
+                    return
+                }
+                self.beginCustomDismiss(.simpleAnimation)
+                context.sharedContext.navigateToChatController(params)
+                Queue.mainQueue().after(0.3) { [weak self] in
+                    self?.completeCustomDismiss(false)
+                }
+            }, navigationController: { [weak self] in
+                return self?.baseNavigationController()
+            }) {
+                items.append(item)
             }
             
             if self.canDelete() {

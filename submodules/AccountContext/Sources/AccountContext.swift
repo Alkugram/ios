@@ -1751,6 +1751,8 @@ public protocol SharedAccountContext: AnyObject {
     func makeGiftOptionsController(context: AccountContext, peerId: EnginePeer.Id, premiumOptions: [CachedPremiumGiftOption], hasBirthday: Bool, completion: (() -> Void)?) -> ViewController
     func makeGiftCollectiblesController(context: AccountContext, peerId: EnginePeer.Id) -> ViewController
     func makeGiftStoreController(context: AccountContext, peerId: EnginePeer.Id, gift: StarGift.Gift) -> ViewController
+    /// The market of all collections; `link` is a `tg://gifts` URL whose filters it opens with.
+    func makeGiftMarketController(context: AccountContext, link: URL?) -> ViewController
     func makePremiumPrivacyControllerController(context: AccountContext, subject: PremiumPrivacySubject, peerId: EnginePeer.Id) -> ViewController
     func makePremiumBoostLevelsController(context: AccountContext, peerId: EnginePeer.Id, subject: BoostSubject, boostStatus: ChannelBoostStatus, myBoostStatus: MyBoostStatus, forceDark: Bool, openStats: (() -> Void)?) -> ViewController
     func makeStickerPackScreen(context: AccountContext, updatedPresentationData: (initial: PresentationData, signal: Signal<PresentationData, NoError>)?, mainStickerPack: StickerPackReference, stickerPacks: [StickerPackReference], loadedStickerPacks: [LoadedStickerPack], actionTitle: String?, isEditing: Bool, expandIfNeeded: Bool, parentNavigationController: NavigationController?, sendSticker: ((FileMediaReference, UIView?, CGRect?) -> Bool)?, actionPerformed: (([StickerPackScreenActionResult]) -> Void)?) -> ViewController
@@ -2212,6 +2214,17 @@ public enum StarGiftResaleFilterMode: Equatable {
         default:
             self = .default
         }
+    }
+}
+
+/// The gift market across collections: whether the server offers it, and how many collections one search may name.
+public struct GiftMarketConfiguration {
+    public let isEnabled: Bool
+    public let collectionsLimit: Int
+    
+    public init(appConfiguration: AppConfiguration) {
+        self.isEnabled = appConfiguration.data?["stargifts_merged_resale_enabled"] as? Bool ?? false
+        self.collectionsLimit = max(1, Int((appConfiguration.data?["stargifts_merged_resale_collections_limit"] as? Double) ?? 5.0))
     }
 }
 

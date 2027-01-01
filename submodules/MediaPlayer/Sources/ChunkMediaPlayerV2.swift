@@ -192,6 +192,8 @@ public final class ChunkMediaPlayerV2: ChunkMediaPlayer {
     
     private let renderSynchronizer: AVSampleBufferRenderSynchronizer
     private var videoRenderer: AVSampleBufferDisplayLayer
+    /// Shows the same frames as `videoRenderer` (`MediaPlayerNode.mirrorVideoLayer`).
+    private let mirrorVideoRenderer: AVSampleBufferDisplayLayer?
     private var audioRenderer: AVSampleBufferAudioRenderer?
     
     private var didNotifySentVideoFrames: Bool = false
@@ -309,6 +311,7 @@ public final class ChunkMediaPlayerV2: ChunkMediaPlayer {
             assertionFailure()
         }
         self.videoRenderer = playerNode.videoLayer ?? AVSampleBufferDisplayLayer()
+        self.mirrorVideoRenderer = playerNode.mirrorVideoLayer
         
         switch source {
         case let .externalParts(partsState):
@@ -336,6 +339,9 @@ public final class ChunkMediaPlayerV2: ChunkMediaPlayer {
         } else {
             self.renderSynchronizer.addRenderer(self.videoRenderer)
         }
+        if let mirrorVideoRenderer = self.mirrorVideoRenderer {
+            self.renderSynchronizer.addRenderer(ChunkMediaPlayerV2.bufferTarget(mirrorVideoRenderer))
+        }
     }
     
     deinit {
@@ -351,8 +357,10 @@ public final class ChunkMediaPlayerV2: ChunkMediaPlayer {
         
         // Conservatively release AVSampleBufferDisplayLayer reference on main thread to prevent deadlock
         let videoRenderer = self.videoRenderer
+        let mirrorVideoRenderer = self.mirrorVideoRenderer
         Queue.mainQueue().after(1.0, {
             let _ = videoRenderer.masksToBounds
+            let _ = mirrorVideoRenderer?.masksToBounds
         })
         
         if let audioRenderer = self.audioRenderer {
@@ -1091,6 +1099,9 @@ public final class ChunkMediaPlayerV2: ChunkMediaPlayer {
                     } else {
                         self.videoRenderer.flush()
                     }
+                    if let mirrorVideoRenderer = self.mirrorVideoRenderer {
+                        ChunkMediaPlayerV2.bufferTarget(mirrorVideoRenderer).flush()
+                    }
                     if let audioRenderer = self.audioRenderer {
                         audioRenderer.flush()
                     }
@@ -1176,10 +1187,11 @@ public final class ChunkMediaPlayerV2: ChunkMediaPlayer {
             let didNotifySentVideoFrames = self.didNotifySentVideoFrames
             let seekId = self.seekId
             let onVideoSampleBuffer = self.onVideoSampleBuffer
+            let mirrorVideoTarget = self.mirrorVideoRenderer.flatMap(ChunkMediaPlayerV2.bufferTarget)
             videoTarget.stopRequestingMediaData()
             videoTarget.requestMediaDataWhenReady(on: self.dataQueue.queue, using: { [weak self] in
                 if let loadedPartsMediaData = loadedPartsMediaData.unsafeGet() {
-                    let bufferFillResult = ChunkMediaPlayerV2.fillRendererBuffer(bufferTarget: videoTarget, loadedPartsMediaData: loadedPartsMediaData, isVideo: true, onEnqueue: onVideoSampleBuffer)
+                    let bufferFillResult = ChunkMediaPlayerV2.fillRendererBuffer(bufferTarget: videoTarget, mirrorTarget: mirrorVideoTarget, loadedPartsMediaData: loadedPartsMediaData, isVideo: true, onEnqueue: onVideoSampleBuffer)
                     if let rotationAngle = bufferFillResult.videoRotationAngle {
                         videoTarget.stopRequestingMediaData()
                         Queue.mainQueue().async { [weak self] in
@@ -1266,7 +1278,15 @@ public final class ChunkMediaPlayerV2: ChunkMediaPlayer {
         self.resetMediaDataStarvation()
     }
 
-    private static func fillRendererBuffer(bufferTarget: AVQueuedSampleBufferRendering, loadedPartsMediaData: LoadedPartsMediaData, isVideo: Bool, onEnqueue: ((CMSampleBuffer) -> Void)? = nil) -> (bufferIsReadyForMoreData: Bool, didEnqueue: Bool, videoRotationAngle: Double?) {
+    private static func bufferTarget(_ layer: AVSampleBufferDisplayLayer) -> AVQueuedSampleBufferRendering {
+        if #available(iOS 17.0, *) {
+            return layer.sampleBufferRenderer
+        } else {
+            return layer
+        }
+    }
+    
+    private static func fillRendererBuffer(bufferTarget: AVQueuedSampleBufferRendering, mirrorTarget: AVQueuedSampleBufferRendering? = nil, loadedPartsMediaData: LoadedPartsMediaData, isVideo: Bool, onEnqueue: ((CMSampleBuffer) -> Void)? = nil) -> (bufferIsReadyForMoreData: Bool, didEnqueue: Bool, videoRotationAngle: Double?) {
         var bufferIsReadyForMoreData = true
         var didEnqueue = false
         outer: while true {
@@ -1333,6 +1353,7 @@ public final class ChunkMediaPlayerV2: ChunkMediaPlayer {
                         onEnqueue(sampleBuffer)
                     }
                     bufferTarget.enqueue(sampleBuffer)
+                    mirrorTarget?.enqueue(sampleBuffer)
                     didEnqueue = true
                     hasData = true
                     continue outer
@@ -1391,6 +1412,7 @@ public final class ChunkMediaPlayerV2: ChunkMediaPlayer {
                         print("Enqueue audio \(CMSampleBufferGetPresentationTimeStamp(sampleBuffer).value) next: \(CMSampleBufferGetPresentationTimeStamp(sampleBuffer).value + 1024)")
                     }*/
                     bufferTarget.enqueue(sampleBuffer)
+                    mirrorTarget?.enqueue(sampleBuffer)
                     didEnqueue = true
                     hasData = true
                     continue outer

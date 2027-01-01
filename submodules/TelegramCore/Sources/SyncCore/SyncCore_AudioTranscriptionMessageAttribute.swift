@@ -6,22 +6,41 @@ public class AudioTranscriptionMessageAttribute: MessageAttribute, Equatable {
         case tooLong = 1
     }
     
+    /// Where the text is said: the UTF-16 offset of a word or a phrase, and its time from the start of the recording. It
+    /// covers the text up to the next one.
+    public struct Timestamp: Equatable {
+        public let offset: Int32
+        public let milliseconds: Int32
+
+        public init(offset: Int32, milliseconds: Int32) {
+            self.offset = offset
+            self.milliseconds = milliseconds
+        }
+    }
+
     public let id: Int64
     public let text: String
     public let isPending: Bool
     public let didRate: Bool
     public let error: TranscriptionError?
+    /// The server's times of the text (layer 239); empty when it sent none.
+    public let timestamps: [Timestamp]
+    /// The text came with the message (`message.transcribed`): it is the sender's, there is nothing to rate, and an edit
+    /// of the message replaces or removes it.
+    public let isFromSender: Bool
 
     public var associatedPeerIds: [PeerId] {
         return []
     }
     
-    public init(id: Int64, text: String, isPending: Bool, didRate: Bool, error: TranscriptionError?) {
+    public init(id: Int64, text: String, isPending: Bool, didRate: Bool, error: TranscriptionError?, timestamps: [Timestamp] = [], isFromSender: Bool = false) {
         self.id = id
         self.text = text
         self.isPending = isPending
         self.didRate = didRate
         self.error = error
+        self.timestamps = timestamps
+        self.isFromSender = isFromSender
     }
     
     required public init(decoder: PostboxDecoder) {
@@ -34,6 +53,12 @@ public class AudioTranscriptionMessageAttribute: MessageAttribute, Equatable {
         } else {
             self.error = nil
         }
+        // Pairs: offset, time.
+        let timestampValues = decoder.decodeInt32ArrayForKey("ts")
+        self.timestamps = stride(from: 0, to: timestampValues.count - 1, by: 2).map { index in
+            return Timestamp(offset: timestampValues[index], milliseconds: timestampValues[index + 1])
+        }
+        self.isFromSender = decoder.decodeBoolForKey("fs", orElse: false)
     }
     
     public func encode(_ encoder: PostboxEncoder) {
@@ -45,6 +70,12 @@ public class AudioTranscriptionMessageAttribute: MessageAttribute, Equatable {
             encoder.encodeInt32(error.rawValue, forKey: "error")
         } else {
             encoder.encodeNil(forKey: "error")
+        }
+        if !self.timestamps.isEmpty {
+            encoder.encodeInt32Array(self.timestamps.flatMap { [$0.offset, $0.milliseconds] }, forKey: "ts")
+        }
+        if self.isFromSender {
+            encoder.encodeBool(true, forKey: "fs")
         }
     }
     
@@ -64,14 +95,20 @@ public class AudioTranscriptionMessageAttribute: MessageAttribute, Equatable {
         if lhs.error != rhs.error {
             return false
         }
+        if lhs.timestamps != rhs.timestamps {
+            return false
+        }
+        if lhs.isFromSender != rhs.isFromSender {
+            return false
+        }
         return true
     }
     
     func merge(withPrevious other: AudioTranscriptionMessageAttribute) -> AudioTranscriptionMessageAttribute {
-        return AudioTranscriptionMessageAttribute(id: self.id, text: self.text, isPending: self.isPending, didRate: self.didRate || other.didRate, error: self.error)
+        return AudioTranscriptionMessageAttribute(id: self.id, text: self.text, isPending: self.isPending, didRate: self.didRate || other.didRate, error: self.error, timestamps: self.timestamps, isFromSender: self.isFromSender)
     }
     
     func withDidRate() -> AudioTranscriptionMessageAttribute {
-        return AudioTranscriptionMessageAttribute(id: self.id, text: self.text, isPending: self.isPending, didRate: true, error: self.error)
+        return AudioTranscriptionMessageAttribute(id: self.id, text: self.text, isPending: self.isPending, didRate: true, error: self.error, timestamps: self.timestamps, isFromSender: self.isFromSender)
     }
 }

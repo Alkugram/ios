@@ -349,8 +349,10 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         // the settings come back from their file copy, which is kept current from here on.
         AlkuGramDefaultsBackup.restoreIfNeeded()
         AlkuGramDefaultsBackup.start()
+        #if !ALKUGRAM_APPSTORE
         // AlkuGram: catch crashes from the very start of launch.
         AlkuGramCrashReporter.shared.install()
+        #endif
         CrashReportCollector.shared.start()
         // Before any account asks for the speech model list: the library's version and this build.
         ChatInputDictationModels.registerClient()
@@ -851,7 +853,6 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         }
         
         GlobalExperimentalSettings.isAppStoreBuild = buildConfig.isAppStoreBuild
-        AlkuGramSettingsStore.isAppStoreBuild = buildConfig.isAppStoreBuild
         GlobalExperimentalSettings.enableFeed = false
         
         var hasActiveCalls: Signal<Bool, NoError> = .single(false)
@@ -1384,9 +1385,10 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             #if !ALKUGRAM_APPSTORE
             AlkuGramRegistrationCollector.shared.setup()
             #endif
+            // The App Store build sends no usage statistics or crash reports of its own.
+            #if !ALKUGRAM_APPSTORE
             AlkuGramStatsPinger.shared.setup(accountCount: sharedContext.activeAccountContexts |> map { $0.1.count }, inForeground: applicationBindings.applicationInForeground)
             AlkuGramCrashReporter.shared.uploadPendingReport()
-            #if !ALKUGRAM_APPSTORE
             // Ghost mode: never online, and no "typing…" that would give the account away either.
             // "Offline When Minimized": in the background the account is kept offline the same way, unless "Always
             // Online" is on. Typing stays allowed (alkuGramSuppressInputActivity below reads ghost mode only).

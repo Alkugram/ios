@@ -35,7 +35,7 @@ private func providerTitleComponent(theme: PresentationTheme, presentationData: 
         ))),
         AnyComponentWithIdentity(id: AnyHashable(1), component: AnyComponent(MultilineTextComponent(
             text: .plain(NSAttributedString(
-                string: provider.vendor,
+                string: provider.modelsSearchable ? presentationData.strings.Agent_HundredsOfModels : provider.vendor,
                 font: Font.regular(floor(presentationData.listsFontSize.baseDisplaySize * 15.0 / 17.0)),
                 textColor: theme.list.itemSecondaryTextColor
             )),
@@ -673,6 +673,8 @@ private final class SheetContent: CombinedComponent {
                     self.isInvalid = true
                 case .providerUnavailable:
                     presentError(strings.Agent_Key_ProviderUnavailable(provider.title).string)
+                case .notAvailable:
+                    presentError(strings.Agent_NotAvailable)
                 default:
                     presentError(strings.Login_UnknownError)
                 }

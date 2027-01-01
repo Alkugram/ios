@@ -170,6 +170,10 @@ public final class NewsFeedPostComponent: Component {
     /// The query a search's result answers (the search list only): its matches are highlighted, as the chat list's
     /// search results highlight theirs.
     public let searchQuery: String?
+    /// AlkuGram: the post's translation, which `messages` already carry as their text: what the row says about it, and
+    /// the switch between the translation and the original.
+    public let translation: NewsPostTranslationLabel?
+    public let toggleTranslation: (() -> Void)?
     public let action: () -> Void
 
     /// A sponsored post (the design of 2026-11-27): "Ad ⋮" where a post shows its badge and time, or its views, time
@@ -178,7 +182,7 @@ public final class NewsFeedPostComponent: Component {
         return self.messages.first?.adAttribute != nil
     }
 
-    public init(context: AccountContext, theme: PresentationTheme, strings: PresentationStrings, dateTimeFormat: PresentationDateTimeFormat, nameDisplayOrder: PresentationPersonNameOrder, peer: EnginePeer, messages: [EngineMessage], timestamp: Int32, loading: NewsFeedRowLoading, fresh: NewsFreshSegment? = nil, reduceMotion: Bool = false, fading: Bool = false, appearTime: Double? = nil, swipe: NewsPostSwipe? = nil, displayMode: NewsFeedDisplayMode = .compact, expanded: NewsFeedPostExpandedContent? = nil, spoilerReveals: NewsSpoilerReveals? = nil, contextMenu: ((View, ContextGesture) -> Void)? = nil, separatorFromEdge: Bool = false, adBadgeAction: ((UIView) -> Void)? = nil, isPreview: Bool = false, searchQuery: String? = nil, action: @escaping () -> Void) {
+    public init(context: AccountContext, theme: PresentationTheme, strings: PresentationStrings, dateTimeFormat: PresentationDateTimeFormat, nameDisplayOrder: PresentationPersonNameOrder, peer: EnginePeer, messages: [EngineMessage], timestamp: Int32, loading: NewsFeedRowLoading, fresh: NewsFreshSegment? = nil, reduceMotion: Bool = false, fading: Bool = false, appearTime: Double? = nil, swipe: NewsPostSwipe? = nil, displayMode: NewsFeedDisplayMode = .compact, expanded: NewsFeedPostExpandedContent? = nil, spoilerReveals: NewsSpoilerReveals? = nil, contextMenu: ((View, ContextGesture) -> Void)? = nil, separatorFromEdge: Bool = false, adBadgeAction: ((UIView) -> Void)? = nil, isPreview: Bool = false, searchQuery: String? = nil, translation: NewsPostTranslationLabel? = nil, toggleTranslation: (() -> Void)? = nil, action: @escaping () -> Void) {
         self.context = context
         self.theme = theme
         self.strings = strings
@@ -201,6 +205,8 @@ public final class NewsFeedPostComponent: Component {
         self.adBadgeAction = adBadgeAction
         self.isPreview = isPreview
         self.searchQuery = searchQuery
+        self.translation = translation
+        self.toggleTranslation = toggleTranslation
         self.action = action
     }
 
@@ -270,6 +276,12 @@ public final class NewsFeedPostComponent: Component {
             return false
         }
         if lhs.searchQuery != rhs.searchQuery {
+            return false
+        }
+        if lhs.translation != rhs.translation {
+            return false
+        }
+        if (lhs.toggleTranslation == nil) != (rhs.toggleTranslation == nil) {
             return false
         }
         return true
@@ -1155,11 +1167,17 @@ public final class NewsFeedPostComponent: Component {
             if isAd {
                 timeSize = self.updateAdBadge(component: component)
             } else {
+                let timeString = NSMutableAttributedString(string: timeText, font: Font.regular(13.0), textColor: theme.list.itemSecondaryTextColor)
+                if let translation = component.translation, let shortText = translation.shortText {
+                    // AlkuGram: the language a translated post was written in, after its time.
+                    timeString.append(NSAttributedString(string: " · ", font: Font.regular(13.0), textColor: theme.list.itemSecondaryTextColor))
+                    timeString.append(NSAttributedString(string: shortText, font: Font.regular(13.0), textColor: translation.state == .translated ? theme.list.itemAccentColor : theme.list.itemSecondaryTextColor))
+                }
                 timeSize = self.time.update(
                     transition: .immediate,
-                    component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: timeText, font: Font.regular(13.0), textColor: theme.list.itemSecondaryTextColor)))),
+                    component: AnyComponent(MultilineTextComponent(text: .plain(timeString))),
                     environment: {},
-                    containerSize: CGSize(width: 100.0, height: 100.0)
+                    containerSize: CGSize(width: component.translation?.shortText == nil ? 100.0 : min(180.0, textWidth * 0.6), height: 100.0)
                 )
             }
 

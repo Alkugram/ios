@@ -33,6 +33,8 @@ import ChatSendMessageActionUI
 import ChatControllerInteraction
 import LottieComponent
 import GlassBackgroundComponent
+import RoundVideoShape
+import RoundVideoRecording
 
 private func storeUneditedVideoMessage(
     path: String,
@@ -144,7 +146,10 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
     let chatPaneMinX: CGFloat?
     let isPreviewing: Bool
     let isMuted: Bool
+    let hasShape: Bool
     let totalDuration: Double
+    let effects: RoundVideoEffectsState
+    let updateEffects: ((inout RoundVideoEffectsState) -> Void) -> Void
     let getController: () -> VideoMessageCameraScreen?
     let present: (ViewController) -> Void
     let push: (ViewController) -> Void
@@ -163,7 +168,10 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
         chatPaneMinX: CGFloat?,
         isPreviewing: Bool,
         isMuted: Bool,
+        hasShape: Bool,
         totalDuration: Double,
+        effects: RoundVideoEffectsState,
+        updateEffects: @escaping ((inout RoundVideoEffectsState) -> Void) -> Void,
         getController: @escaping () -> VideoMessageCameraScreen?,
         present: @escaping (ViewController) -> Void,
         push: @escaping (ViewController) -> Void,
@@ -181,7 +189,10 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
         self.chatPaneMinX = chatPaneMinX
         self.isPreviewing = isPreviewing
         self.isMuted = isMuted
+        self.hasShape = hasShape
         self.totalDuration = totalDuration
+        self.effects = effects
+        self.updateEffects = updateEffects
         self.getController = getController
         self.present = present
         self.push = push
@@ -219,7 +230,13 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
         if lhs.isMuted != rhs.isMuted {
             return false
         }
+        if lhs.hasShape != rhs.hasShape {
+            return false
+        }
         if lhs.totalDuration != rhs.totalDuration {
+            return false
+        }
+        if lhs.effects != rhs.effects {
             return false
         }
         return true
@@ -320,6 +337,11 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
             self.cancelRecording.connect({ [weak self] _ in
                 self?.cancelVideoRecording()
             })
+            
+            // AlkuGram: a tap on the other camera's window does what the flip button does.
+            getController()?.node.flipCamera = { [weak self] in
+                self?.togglePosition()
+            }
         }
         
         deinit {
@@ -540,7 +562,8 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                                 videoPath: mainResult.path,
                                 dimensions: PixelDimensions(mainResult.dimensions),
                                 duration: duration,
-                                thumbnail: mainResult.thumbnail
+                                thumbnail: mainResult.thumbnail,
+                                segment: controller.node.takeRecordedSegment(path: mainResult.path)
                             ))
                         )
                         controller.updateCameraState({ $0.updatedRecording(.none) }, transition: .spring(duration: 0.4))
@@ -639,6 +662,9 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
         let flipButton = Child(CameraButton.self)
         let flashButtonBackground = Child(GlassBackgroundComponent.self)
         let flashButton = Child(CameraButton.self)
+        let shapePicker = Child(RoundVideoShapePickerComponent.self)
+        let dualButtonBackground = Child(GlassBackgroundComponent.self)
+        let dualButton = Child(CameraButton.self)
         
         let viewOnceButton = Child(PlainButtonComponent.self)
         let recordMoreButton = Child(PlainButtonComponent.self)
@@ -758,7 +784,7 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                 }
                 
                 // On iPhone Duo's unfolded landscape, beside the chat list, the buttons keep to the chat's pane.
-                let leadingControlsWidth = sideInset + flipButton.size.width + (showFlash ? 11.0 + 40.0 : 0.0)
+                let leadingControlsWidth = sideInset + flipButton.size.width + (showFlash ? 11.0 + 40.0 : 0.0) + roundVideoEffectControlsWidth(component.effects)
                 let leadingInset = videoMessageCameraLeadingControlInset(deviceMetrics: environment.deviceMetrics, isRegularWidth: environment.metrics.isTablet, chatPaneMinX: component.chatPaneMinX, minY: availableSize.height - 8.0 - flipButton.size.height, maxY: availableSize.height - 8.0, containerWidth: availableSize.width, containerHeight: component.layoutHeight, safeInsets: component.safeInsets, reservedCorners: environment.reservedCorners, previewFrame: component.previewFrame, controlsWidth: leadingControlsWidth)
                 let flipFrame = videoMessageCameraLeadingControlFrames(containerHeight: availableSize.height, leadingInset: leadingInset, sideInset: sideInset, flipSize: flipButton.size, flashSize: flipButton.size).flip
                 
@@ -854,6 +880,84 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                         .appear(.default(scale: true, alpha: true))
                         .disappear(.default(scale: true, alpha: true))
                     )
+                }
+                
+                // AlkuGram: a shape for the round video and the second camera.
+                if component.effects.isAvailable {
+                    let spacing = roundVideoEffectButtonSpacing
+                    let effects = component.effects
+                    let updateEffects = component.updateEffects
+                    let effectsMinX = flipFrame.maxX + (showFlash ? spacing + 40.0 : 0.0) + spacing
+                    
+                    let shapePicker = shapePicker.update(
+                        component: RoundVideoShapePickerComponent(
+                            theme: environment.theme,
+                            shape: effects.shape,
+                            isOpen: effects.isShapePickerOpen,
+                            action: { shape in
+                                updateEffects { effects in
+                                    if let shape, shape != effects.shape {
+                                        effects.shape = shape
+                                    } else {
+                                        effects.isShapePickerOpen = !effects.isShapePickerOpen
+                                    }
+                                }
+                            }
+                        ),
+                        availableSize: availableSize,
+                        transition: context.transition
+                    )
+                    context.add(shapePicker
+                        .position(CGPoint(x: effectsMinX + shapePicker.size.width * 0.5, y: flipFrame.midY))
+                        .appear(.default(scale: true, alpha: true))
+                        .disappear(.default(scale: true, alpha: true))
+                    )
+                    
+                    if effects.hasSecondCamera && !effects.isShapePickerOpen {
+                        let dualButtonBackground = dualButtonBackground.update(
+                            component: GlassBackgroundComponent(
+                                size: CGSize(width: 40.0, height: 40.0),
+                                cornerRadius: 40.0 * 0.5,
+                                isDark: environment.theme.overallDarkAppearance,
+                                tintColor: .init(kind: .panel)
+                            ),
+                            availableSize: CGSize(width: 40.0, height: 40.0),
+                            transition: .immediate
+                        )
+                        let dualButton = dualButton.update(
+                            component: CameraButton(
+                                content: AnyComponentWithIdentity(
+                                    id: "dual",
+                                    component: AnyComponent(
+                                        RoundVideoDualIconComponent(
+                                            color: environment.theme.chat.inputPanel.panelControlColor,
+                                            accentColor: environment.theme.chat.inputPanel.panelControlAccentColor,
+                                            isOn: effects.isDual
+                                        )
+                                    )
+                                ),
+                                minSize: CGSize(width: 40.0, height: 40.0),
+                                isExclusive: false,
+                                action: {
+                                    updateEffects { $0.isDual = !$0.isDual }
+                                },
+                                accessibility: ComponentAccessibility(label: alkuL("Вторая камера", "Second camera"), traits: effects.isDual ? .selected : [])
+                            ),
+                            availableSize: availableSize,
+                            transition: context.transition
+                        )
+                        let dualCenter = CGPoint(x: effectsMinX + 40.0 + spacing + 20.0, y: flipFrame.midY)
+                        context.add(dualButtonBackground
+                            .position(dualCenter)
+                            .appear(.default(scale: true, alpha: true))
+                            .disappear(.default(scale: true, alpha: true))
+                        )
+                        context.add(dualButton
+                            .position(dualCenter)
+                            .appear(.default(scale: true, alpha: true))
+                            .disappear(.default(scale: true, alpha: true))
+                        )
+                    }
                 }
             }
             
@@ -978,8 +1082,10 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                     availableSize: CGSize(width: 24.0, height: 24.0),
                     transition: context.transition
                 )
+                // AlkuGram: the other shapes end above the circle's lowest point.
+                let shapeInset = component.hasShape ? floor(component.previewFrame.height * 0.07) : 0.0
                 context.add(muteIcon
-                    .position(CGPoint(x: component.previewFrame.midX, y: component.previewFrame.maxY - 24.0))
+                    .position(CGPoint(x: component.previewFrame.midX, y: component.previewFrame.maxY - 24.0 - shapeInset))
                     .appear(.default(scale: true, alpha: true))
                     .disappear(.default(scale: true, alpha: true))
                 )
@@ -997,6 +1103,8 @@ public class VideoMessageCameraScreen: ViewController {
             public let dimensions: PixelDimensions
             public let duration: Double
             public let thumbnail: UIImage
+            /// AlkuGram: with the changes of its look, when the screen offers any.
+            let segment: RoundVideoRecordingSegment?
         }
         
         case video(Video)
@@ -1024,8 +1132,19 @@ public class VideoMessageCameraScreen: ViewController {
         
         fileprivate var mainPreviewView: CameraSimplePreviewView
         fileprivate var additionalPreviewView: CameraSimplePreviewView
-        private var progressView: RecordingProgressView
         private let loadingView: LoadingEffectView
+        
+        /// AlkuGram: the cameras' pictures, shaped, with the ring. Beside it lies what covers it for a while, cut to the
+        /// same shape; the other camera's window reaches past the shape, so nothing cuts the two together.
+        private let stageView: RoundVideoLiveStageView
+        private let coverView = UIView()
+        private let coverMaskLayer = SimpleShapeLayer()
+        /// nil where a look of its own is not offered: the camera then records as ever.
+        fileprivate let displaySource: RoundVideoDisplaySource?
+        private var effects: RoundVideoEffectsState
+        private var shapePickerTimer: SwiftSignalKit.Timer?
+        private var resultPlayback: RoundVideoResultPlayback?
+        fileprivate var flipCamera: () -> Void = {}
         
         private var resultPreviewView: ResultPreviewView?
         
@@ -1106,7 +1225,9 @@ public class VideoMessageCameraScreen: ViewController {
             self.previewContainerView = UIView()
             
             self.previewContainerContentView = UIView()
-            self.previewContainerContentView.clipsToBounds = true
+            self.coverView.clipsToBounds = true
+            self.coverView.isUserInteractionEnabled = false
+            self.coverMaskLayer.fillColor = UIColor.black.cgColor
             self.previewContainerView.addSubview(self.previewContainerContentView)
                         
             let isDualCameraEnabled = cameraImpl.isDualCameraSupported(forRoundVideo: true)
@@ -1116,7 +1237,15 @@ public class VideoMessageCameraScreen: ViewController {
             self.mainPreviewView = cameraImpl.makeCameraSimplePreviewView(frame: .zero, main: true, roundVideo: true)
             self.additionalPreviewView = cameraImpl.makeCameraSimplePreviewView(frame: .zero, main: false, roundVideo: true)
             
-            self.progressView = RecordingProgressView(frame: .zero)
+            self.effects = RoundVideoEffectsState(
+                isAvailable: controller.effectsAvailable,
+                hasSecondCamera: isDualCameraEnabled,
+                shape: controller.effectsAvailable ? RoundVideoLastShape.value : .circle,
+                isDual: false,
+                isShapePickerOpen: false
+            )
+            self.stageView = RoundVideoLiveStageView(look: RoundVideoLiveLook(shape: self.effects.shape, isFrontMain: isFrontPosition, hasBothCameras: isDualCameraEnabled, corner: RoundVideoLiveLook.Corner(isLeft: false, isBottom: false)))
+            self.displaySource = controller.effectsAvailable ? RoundVideoDisplaySource() : nil
             
             self.loadingView = LoadingEffectView(effectAlpha: 0.1, borderAlpha: 0.25, duration: 1.0)
             
@@ -1152,13 +1281,25 @@ public class VideoMessageCameraScreen: ViewController {
             
             self.containerView.addSubview(self.previewContainerView)
 
-            self.previewContainerContentView.addSubview(self.mainPreviewView)
+            self.previewContainerContentView.addSubview(self.stageView)
+            self.stageView.mainContentView.addSubview(self.mainPreviewView)
             if isDualCameraEnabled {
-                self.previewContainerContentView.addSubview(self.additionalPreviewView)
+                self.stageView.additionalContentView.addSubview(self.additionalPreviewView)
             }
-            self.previewContainerContentView.addSubview(self.progressView)
-            self.previewContainerContentView.addSubview(self.previewBlurView)
-            self.previewContainerContentView.addSubview(self.loadingView)
+            self.previewContainerContentView.addSubview(self.coverView)
+            self.coverView.addSubview(self.previewBlurView)
+            self.coverView.addSubview(self.loadingView)
+            
+            self.stageView.lookUpdated = { [weak self] look in
+                self?.updateDisplaySource(look: look)
+            }
+            self.stageView.shapeUpdated = { [weak self] shape in
+                self?.updateCoverShape(shape)
+            }
+            self.stageView.windowTapped = { [weak self] in
+                self?.flipCamera()
+            }
+            self.updateDisplaySource(look: self.stageView.look)
             
             self.completion.connect { [weak self] result in
                 if let self {
@@ -1184,6 +1325,7 @@ public class VideoMessageCameraScreen: ViewController {
         
         deinit {
             self.cameraStateDisposable?.dispose()
+            self.shapePickerTimer?.invalidate()
             self.idleTimerExtensionDisposable.dispose()
             self.backgroundView.removeFromSuperview()
         }
@@ -1243,6 +1385,7 @@ public class VideoMessageCameraScreen: ViewController {
                 previewView: self.mainPreviewView,
                 secondaryPreviewView: self.additionalPreviewView
             )
+            (camera as? RoundVideoDisplayCamera)?.setRoundVideoDisplaySource(self.displaySource)
             
             self.cameraStateDisposable = combineLatest(
                 queue: Queue.mainQueue(),
@@ -1253,6 +1396,7 @@ public class VideoMessageCameraScreen: ViewController {
                     return
                 }
                 self.cameraState = self.cameraState.updatedPosition(position).updatedFlashMode(flashMode)
+                self.stageView.setFrontMain(position == .front)
                 
                 if !self.cameraState.isDualCameraEnabled {
                     self.animatePositionChange()
@@ -1338,7 +1482,7 @@ public class VideoMessageCameraScreen: ViewController {
         
         private func animatePositionChange() {
             if let snapshotView = self.mainPreviewView.snapshotView(afterScreenUpdates: false) {
-                self.previewContainerContentView.insertSubview(snapshotView, belowSubview: self.progressView)
+                self.stageView.mainContentView.addSubview(snapshotView)
                 self.previewSnapshotView = snapshotView
                 
                 let action = { [weak self] in
@@ -1373,7 +1517,7 @@ public class VideoMessageCameraScreen: ViewController {
         func resumeCameraCapture() {
             if !self.mainPreviewView.isEnabled {
                 if let snapshotView = self.resultPreviewView?.snapshotView(afterScreenUpdates: false) {
-                    self.previewContainerContentView.insertSubview(snapshotView, belowSubview: self.previewBlurView)
+                    self.coverView.insertSubview(snapshotView, belowSubview: self.previewBlurView)
                     self.previewSnapshotView = snapshotView
                 }
                 self.mainPreviewView.isEnabled = true
@@ -1391,6 +1535,7 @@ public class VideoMessageCameraScreen: ViewController {
                     }
                     UIView.animate(withDuration: 0.4, animations: {
                         self.previewBlurView.effect = nil
+                        self.loadingView.alpha = 0.0
                         self.previewSnapshotView?.alpha = 0.0
                     }, completion: { [weak self] _ in
                         self?.previewSnapshotView?.removeFromSuperview()
@@ -1406,6 +1551,81 @@ public class VideoMessageCameraScreen: ViewController {
                 self.cameraIsActive = true
                 self.requestUpdateLayout(transition: .immediate)
             }
+        }
+        
+        // MARK: AlkuGram: shapes and the second camera
+        
+        private func updateEffects(_ f: (inout RoundVideoEffectsState) -> Void) {
+            let previous = self.effects
+            f(&self.effects)
+            if self.effects == previous {
+                return
+            }
+            if self.effects.shape != previous.shape {
+                RoundVideoLastShape.value = self.effects.shape
+                self.stageView.setShape(self.effects.shape)
+            }
+            if self.effects.isDual != previous.isDual {
+                self.stageView.setDual(self.effects.isDual)
+            }
+            self.controller?.hapticFeedback.impact(.light)
+            
+            // The capsule closes by itself: soon after a choice, a little later without one.
+            self.shapePickerTimer?.invalidate()
+            self.shapePickerTimer = nil
+            if self.effects.isShapePickerOpen {
+                let timer = SwiftSignalKit.Timer(timeout: self.effects.shape != previous.shape ? 2.8 : 4.0, repeat: false, completion: { [weak self] in
+                    guard let self, self.effects.isShapePickerOpen else {
+                        return
+                    }
+                    self.effects.isShapePickerOpen = false
+                    self.requestUpdateLayout(transition: .spring(duration: 0.4))
+                }, queue: Queue.mainQueue())
+                self.shapePickerTimer = timer
+                timer.start()
+            }
+            self.requestUpdateLayout(transition: .spring(duration: 0.4))
+        }
+        
+        private func updateDisplaySource(look: RoundVideoLiveLook) {
+            self.displaySource?.input = RoundVideoDisplayInput(
+                shape: look.shape,
+                isDual: look.isDual,
+                corner: RoundVideoCorner(isLeft: look.corner.isLeft, isBottom: look.corner.isBottom),
+                drag: look.drag
+            )
+        }
+        
+        private func updateCoverShape(_ shape: RoundVideoShapeWeights) {
+            let side = self.coverView.bounds.width
+            if side <= 0.0 {
+                return
+            }
+            let path: CGPath
+            if shape.singleShape == .circle {
+                self.coverView.layer.mask = nil
+                self.coverView.layer.cornerRadius = side * 0.5
+                path = UIBezierPath(ovalIn: CGRect(origin: CGPoint(), size: CGSize(width: side, height: side))).cgPath
+            } else {
+                path = RoundVideoShapes.path(radii: RoundVideoShapes.radii(weights: shape), center: CGPoint(x: side * 0.5, y: side * 0.5), side: side)
+                self.coverMaskLayer.path = path
+                self.coverView.layer.mask = self.coverMaskLayer
+                self.coverView.layer.cornerRadius = 0.0
+            }
+            self.loadingView.borderMaskLayer.path = path
+        }
+        
+        fileprivate func takeRecordedSegment(path: String) -> RoundVideoRecordingSegment? {
+            guard let recording = self.displaySource?.takeRecording(path: path) else {
+                return nil
+            }
+            return RoundVideoRecordingSegment(path: path, duration: RoundVideoRecordingSegment.duration(path: path, packed: recording.packed), packed: recording.packed, changes: recording.changes)
+        }
+        
+        /// The recorded segments for the result preview, played as they will be seen.
+        private func resultComposition() -> AVComposition {
+            self.resultPlayback = RoundVideoRecordedDisplay(results: self.results)?.makePlayback()
+            return self.resultPlayback?.composition ?? composition(with: self.results)
         }
         
         fileprivate var results: [VideoMessageCameraScreen.CaptureResult] = []
@@ -1434,7 +1654,7 @@ public class VideoMessageCameraScreen: ViewController {
             self.transitioningToPreview = false
             
             if !controller.isSendingImmediately {
-                let composition = composition(with: self.results)
+                let composition = self.resultComposition()
                 controller.updatePreviewState({ _ in
                     return PreviewState(composition: composition, trimRange: nil, isMuted: true)
                 }, transition: .spring(duration: 0.4))
@@ -1456,7 +1676,7 @@ public class VideoMessageCameraScreen: ViewController {
             
             self.pauseCameraCapture()
             if !controller.isSendingImmediately {
-                let composition = composition(with: self.results)
+                let composition = self.resultComposition()
                 controller.updatePreviewState({ _ in
                     return PreviewState(composition: composition, trimRange: nil, isMuted: true)
                 }, transition: .spring(duration: 0.4))
@@ -1512,6 +1732,10 @@ public class VideoMessageCameraScreen: ViewController {
                 if videoMessageCameraPreviewClaimsTouch(point: self.view.convert(point, to: resultPreviewView), bounds: resultPreviewView.bounds, overInputPanel: passesToInputPanel) {
                     return resultPreviewView
                 }
+            }
+            
+            if self.resultPreviewView == nil, !passesToInputPanel, !self.isComponentControl(result), self.stageView.windowContains(self.view.convert(point, to: self.stageView)) {
+                return self.stageView
             }
             
             if passesToInputPanel, let layout = self.validLayout {
@@ -1749,15 +1973,17 @@ public class VideoMessageCameraScreen: ViewController {
                 transition.setFrame(view: self.previewContainerView, frame: previewFrame)
                 transition.setFrame(view: self.previewContainerContentView, frame: CGRect(origin: CGPoint(), size: previewFrame.size))
             }
-            transition.setCornerRadius(layer: self.previewContainerContentView.layer, cornerRadius: previewFrame.width / 2.0)
-                        
             let previewBounds = CGRect(origin: .zero, size: previewFrame.size)
+            self.stageView.frame = previewBounds
+            self.stageView.update(side: previewBounds.width)
+            self.coverView.frame = previewBounds
            
             let previewInnerSize: CGSize
             let additionalPreviewInnerSize: CGSize
             
             if self.cameraState.isDualCameraEnabled {
-                previewInnerSize = CGSize(width: previewFrame.size.width, height: previewFrame.size.width / 9.0 * 16.0)
+                // AlkuGram: both cameras give 4:3 pictures here. In a taller view the back one looked closer than it was recorded.
+                previewInnerSize = CGSize(width: previewFrame.size.width, height: previewFrame.size.width / 3.0 * 4.0)
                 additionalPreviewInnerSize = CGSize(width: previewFrame.size.width, height: previewFrame.size.width / 3.0 * 4.0)
             } else {
                 previewInnerSize = CGSize(width: previewFrame.size.width, height: previewFrame.size.width / 3.0 * 4.0)
@@ -1774,21 +2000,19 @@ public class VideoMessageCameraScreen: ViewController {
                 self.mainPreviewView.frame = self.cameraState.position == .front ? additionalPreviewInnerFrame : previewInnerFrame
             }
             
-            self.progressView.frame = previewBounds
             // AlkuGram: a long round video fills the ring once per part it will be sent as.
             let alkuGramSettings = AlkuGramSettingsStore.shared.current
             if alkuGramSettings.longRoundVideos {
                 let part = alkuGramRoundVideoChunkDuration(quality: alkuGramSettings.roundVideoQuality)
-                self.progressView.value = CGFloat(self.cameraState.duration.truncatingRemainder(dividingBy: part) / part)
+                self.stageView.progressView.value = CGFloat(self.cameraState.duration.truncatingRemainder(dividingBy: part) / part)
             } else {
-                self.progressView.value = CGFloat(self.cameraState.duration / alkuGramRoundVideoMaxDuration(quality: alkuGramSettings.roundVideoQuality))
+                self.stageView.progressView.value = CGFloat(self.cameraState.duration / alkuGramRoundVideoMaxDuration(quality: alkuGramSettings.roundVideoQuality))
             }
-            
-            transition.setAlpha(view: self.additionalPreviewView, alpha: self.cameraState.position == .front ? 1.0 : 0.0)
             
             self.previewBlurView.frame = previewBounds
             self.previewSnapshotView?.center = previewBounds.center
             self.loadingView.update(size: previewBounds.size, transition: .immediate)
+            self.updateCoverShape(self.stageView.shape)
             
             // Where the chat sits: beside the chat list on iPhone Duo's unfolded landscape (nil elsewhere, unused there).
             var chatPaneMinX: CGFloat?
@@ -1809,7 +2033,12 @@ public class VideoMessageCameraScreen: ViewController {
                         chatPaneMinX: chatPaneMinX,
                         isPreviewing: self.previewState != nil || self.transitioningToPreview,
                         isMuted: self.previewState?.isMuted ?? true,
+                        hasShape: self.previewState != nil ? self.resultPlayback?.timeline.hasOtherShapes == true : self.effects.shape != .circle,
                         totalDuration: self.previewState?.composition.duration.seconds ?? 0.0,
+                        effects: self.effects,
+                        updateEffects: { [weak self] f in
+                            self?.updateEffects(f)
+                        },
                         getController: { [weak self] in
                             return self?.controller
                         },
@@ -1850,7 +2079,17 @@ public class VideoMessageCameraScreen: ViewController {
                 if let current = self.resultPreviewView {
                     resultPreviewView = current
                 } else {
-                    resultPreviewView = ResultPreviewView(composition: previewState.composition)
+                    let playback = self.resultPlayback?.composition === previewState.composition ? self.resultPlayback : nil
+                    resultPreviewView = ResultPreviewView(composition: previewState.composition, playback: playback)
+                    resultPreviewView.onReady = { [weak self] in
+                        // Its shape changes, and the last picture of the recording would show past it.
+                        Queue.mainQueue().after(0.2) {
+                            if let self, self.resultPreviewView != nil {
+                                self.stageView.isHidden = true
+                                self.coverView.isHidden = true
+                            }
+                        }
+                    }
                     resultPreviewView.onLoop = { [weak self] in
                         if let self, let controller = self.controller {
                             controller.updatePreviewState({ state in
@@ -1872,6 +2111,8 @@ public class VideoMessageCameraScreen: ViewController {
             } else if let resultPreviewView = self.resultPreviewView {
                 self.resultPreviewView = nil
                 resultPreviewView.removeFromSuperview()
+                self.stageView.isHidden = false
+                self.coverView.isHidden = false
             }
             
             if isFirstTime {
@@ -1889,13 +2130,15 @@ public class VideoMessageCameraScreen: ViewController {
     private let inputPanelFrame: (CGRect, Bool)
     fileprivate var allowLiveUpload: Bool
     fileprivate var viewOnceAvailable: Bool
+    /// AlkuGram: shapes and the second camera.
+    fileprivate let effectsAvailable: Bool
     
     fileprivate let completion: (EnqueueMessage?, Bool?, Int32?, Int32?) -> Void
     
     private var audioSessionDisposable: Disposable?
     private var audioSessionType: ManagedAudioSessionType?
     
-    private let hapticFeedback = HapticFeedback()
+    fileprivate let hapticFeedback = HapticFeedback()
     
     private var validLayout: ContainerViewLayout?
     
@@ -2016,7 +2259,7 @@ public class VideoMessageCameraScreen: ViewController {
                             totalDuration += video.duration
                         }
                     }
-                    let composition = composition(with: results)
+                    let composition = RoundVideoRecordedDisplay(results: results).map { RoundVideoPlayback.composition(segments: $0.segments) } ?? composition(with: results)
                     return combineLatest(
                         queue: Queue.mainQueue(),
                         videoFrames(asset: composition, count: count, initialTimestamp: immediateResult?.framesUpdateTimestamp),
@@ -2042,6 +2285,7 @@ public class VideoMessageCameraScreen: ViewController {
         updatedPresentationData: (initial: PresentationData, signal: Signal<PresentationData, NoError>)?,
         allowLiveUpload: Bool,
         viewOnceAvailable: Bool,
+        effectsAvailable: Bool,
         inputPanelFrame: (CGRect, Bool),
         chatNode: ASDisplayNode?,
         completion: @escaping (EnqueueMessage?, Bool?, Int32?, Int32?) -> Void
@@ -2050,6 +2294,7 @@ public class VideoMessageCameraScreen: ViewController {
         self.updatedPresentationData = updatedPresentationData
         self.allowLiveUpload = allowLiveUpload
         self.viewOnceAvailable = viewOnceAvailable
+        self.effectsAvailable = effectsAvailable
         self.inputPanelFrame = inputPanelFrame
         self.chatNode = chatNode
         self.completion = completion
@@ -2158,6 +2403,8 @@ public class VideoMessageCameraScreen: ViewController {
             
             // AlkuGram: round videos are recorded at the size chosen in camera settings (Telegram: 400px).
             let dimensions = video.dimensions
+            // AlkuGram: with a shape of its own or both cameras.
+            let recordedDisplay = RoundVideoRecordedDisplay(results: results)
             
             let thumbnailImage: Signal<UIImage, NoError>
             if startTime > 0.0 {
@@ -2236,7 +2483,19 @@ public class VideoMessageCameraScreen: ViewController {
                 // AlkuGram: a long recording goes as several round videos of the length the camera settings allow.
                 let alkuGramSettings = AlkuGramSettingsStore.shared.current
                 if alkuGramSettings.longRoundVideos && finalDuration > alkuGramRoundVideoMaxDuration(quality: alkuGramSettings.roundVideoQuality) - 0.5 {
-                    self.alkuGramSendInParts(values: values, results: results, videoPaths: videoPaths, dimensions: dimensions, fallbackThumbnail: thumbnailImage, startTime: startTime, duration: finalDuration, partDuration: alkuGramRoundVideoChunkDuration(quality: alkuGramSettings.roundVideoQuality), silentPosting: silentPosting, scheduleTime: scheduleTime, repeatPeriod: repeatPeriod, messageEffect: messageEffect)
+                    self.alkuGramSendInParts(values: values, results: results, videoPaths: videoPaths, dimensions: dimensions, fallbackThumbnail: thumbnailImage, startTime: startTime, duration: finalDuration, partDuration: alkuGramRoundVideoChunkDuration(quality: alkuGramSettings.roundVideoQuality), silentPosting: silentPosting, scheduleTime: scheduleTime, repeatPeriod: repeatPeriod, messageEffect: messageEffect, recordedDisplay: recordedDisplay)
+                    return
+                }
+                
+                // AlkuGram: a file is made of the recording when it was cut or shows both cameras; else it goes as it is.
+                let assembly = recordedDisplay?.assembly(start: startTime, end: self.node.previewState?.trimRange?.upperBound ?? .greatestFiniteMagnitude, quality: alkuGramSettings.roundVideoQuality)
+                if let assembly, assembly.format.hasBothCameras || hasAdjustments {
+                    Queue.concurrentDefaultQueue().async {
+                        let frame = assembly.format.hasBothCameras ? RoundVideoAssemblyExport.firstFrame(assembly: assembly) : nil
+                        Queue.mainQueue().async {
+                            self.completion(self.alkuGramPartMessage(values: values, videoPaths: videoPaths, dimensions: dimensions, thumbnail: frame.flatMap { UIImage(cgImage: $0) } ?? thumbnailImage, duration: assembly.duration, messageEffect: messageEffect, assembly: assembly), silentPosting, scheduleTime, repeatPeriod)
+                        }
+                    }
                     return
                 }
                 
@@ -2299,7 +2558,7 @@ public class VideoMessageCameraScreen: ViewController {
                     context.engine.resources.storeCachedRepresentation(resource: EngineMediaResource(resource), representation: CachedVideoFirstFrameRepresentation(), data: data)
                 }
 
-                let media = TelegramMediaFile(fileId: EngineMedia.Id(namespace: Namespaces.Media.LocalFile, id: Int64.random(in: Int64.min ... Int64.max)), partialReference: nil, resource: resource, previewRepresentations: previewRepresentations, videoThumbnails: [], immediateThumbnailData: nil, mimeType: "video/mp4", size: nil, attributes: [.FileName(fileName: "video.mp4"), .Video(duration: finalDuration, size: outputDimensions, flags: [.instantRoundVideo], preloadSize: nil, coverTime: nil, videoCodec: nil)], alternativeRepresentations: [])
+                let media = TelegramMediaFile(fileId: EngineMedia.Id(namespace: Namespaces.Media.LocalFile, id: Int64.random(in: Int64.min ... Int64.max)), partialReference: nil, resource: resource, previewRepresentations: previewRepresentations, videoThumbnails: [], immediateThumbnailData: nil, mimeType: "video/mp4", size: nil, attributes: [.FileName(fileName: "video.mp4"), .Video(duration: finalDuration, size: outputDimensions, flags: [.instantRoundVideo], preloadSize: nil, coverTime: nil, videoCodec: nil)], alternativeRepresentations: [], videoMessageDisplay: assembly?.keptFileDisplayEvents.map { VideoMessageDisplayMetadata(roundVideoEvents: $0) })
                 
                 var attributes: [EngineMessage.Attribute] = []
                 if self.cameraState.isViewOnceEnabled {
@@ -2331,7 +2590,7 @@ public class VideoMessageCameraScreen: ViewController {
 
     /// AlkuGram: cuts the recording into round videos of `partDuration` (a last piece under a second joins the one
     /// before it), each exported from the recorded segments with its own trim range, and sends them in order.
-    private func alkuGramSendInParts(values: MediaEditorValues, results: [VideoMessageCameraScreen.CaptureResult], videoPaths: [String], dimensions: PixelDimensions, fallbackThumbnail: UIImage, startTime: Double, duration: Double, partDuration: Double, silentPosting: Bool?, scheduleTime: Int32?, repeatPeriod: Int32?, messageEffect: ChatSendMessageEffect?) {
+    private func alkuGramSendInParts(values: MediaEditorValues, results: [VideoMessageCameraScreen.CaptureResult], videoPaths: [String], dimensions: PixelDimensions, fallbackThumbnail: UIImage, startTime: Double, duration: Double, partDuration: Double, silentPosting: Bool?, scheduleTime: Int32?, repeatPeriod: Int32?, messageEffect: ChatSendMessageEffect?, recordedDisplay: RoundVideoRecordedDisplay?) {
         let end = startTime + duration
         var ranges: [Range<Double>] = []
         var position = startTime
@@ -2347,7 +2606,9 @@ public class VideoMessageCameraScreen: ViewController {
         }
         Logger.shared.log("VideoMessageCamera", "long round video \(Int(duration))s sent as \(ranges.count) parts of up to \(Int(partDuration))s")
 
-        let asset = composition(with: results)
+        let asset = recordedDisplay.map { RoundVideoPlayback.composition(segments: $0.segments) } ?? composition(with: results)
+        let quality = AlkuGramSettingsStore.shared.current.roundVideoQuality
+        let assemblies = ranges.map { recordedDisplay?.assembly(start: $0.lowerBound, end: $0.upperBound, quality: quality) }
         let imageGenerator = AVAssetImageGenerator(asset: asset)
         imageGenerator.maximumSize = dimensions.cgSize
         imageGenerator.appliesPreferredTrackTransform = true
@@ -2364,18 +2625,24 @@ public class VideoMessageCameraScreen: ViewController {
             }
             remaining -= 1
             let isLast = remaining == 0
-            let collected = thumbnails
+            var collected = thumbnails
             lock.unlock()
             guard isLast else {
                 return
             }
+            for (index, assembly) in assemblies.enumerated() {
+                if let assembly, assembly.format.hasBothCameras, let frame = RoundVideoAssemblyExport.firstFrame(assembly: assembly) {
+                    collected[index] = UIImage(cgImage: frame)
+                }
+            }
+            let partThumbnails = collected
             Queue.mainQueue().async {
                 guard let self else {
                     return
                 }
                 var messages: [EnqueueMessage] = []
                 for (index, range) in ranges.enumerated() {
-                    messages.append(self.alkuGramPartMessage(values: values.withUpdatedVideoTrimRange(range), videoPaths: videoPaths, dimensions: dimensions, thumbnail: collected[index] ?? fallbackThumbnail, duration: range.upperBound - range.lowerBound, messageEffect: index == 0 ? messageEffect : nil))
+                    messages.append(self.alkuGramPartMessage(values: values.withUpdatedVideoTrimRange(range), videoPaths: videoPaths, dimensions: dimensions, thumbnail: partThumbnails[index] ?? fallbackThumbnail, duration: range.upperBound - range.lowerBound, messageEffect: index == 0 ? messageEffect : nil, assembly: assemblies[index]))
                 }
                 guard let first = messages.first else {
                     self.completion(nil, nil, nil, nil)
@@ -2390,23 +2657,25 @@ public class VideoMessageCameraScreen: ViewController {
         })
     }
 
-    private func alkuGramPartMessage(values: MediaEditorValues, videoPaths: [String], dimensions: PixelDimensions, thumbnail: UIImage, duration: Double, messageEffect: ChatSendMessageEffect?) -> EnqueueMessage {
+    private func alkuGramPartMessage(values: MediaEditorValues, videoPaths: [String], dimensions: PixelDimensions, thumbnail: UIImage, duration: Double, messageEffect: ChatSendMessageEffect?, assembly: RoundVideoAssembly? = nil) -> EnqueueMessage {
         var resourceAdjustments: VideoMediaResourceAdjustments?
-        if let valuesData = try? JSONEncoder().encode(values) {
+        if let valuesData = assembly?.encoded ?? (try? JSONEncoder().encode(values)) {
             let data = EngineMemoryBuffer(data: valuesData)
             let digest = EngineMemoryBuffer(data: data.md5Digest())
             resourceAdjustments = VideoMediaResourceAdjustments(data: data, digest: digest, isStory: false)
         }
+        // AlkuGram: also where the frames with both cameras are.
+        let videoPaths = videoPaths + (assembly?.segments.compactMap { $0.packed?.path } ?? [])
         let resource = LocalFileVideoMediaResource(randomId: Int64.random(in: Int64.min ... Int64.max), paths: videoPaths, adjustments: resourceAdjustments)
         let exportConfiguration = recommendedVideoExportConfiguration(values: values, duration: duration, frameRate: 30.0)
-        let outputDimensions = PixelDimensions(
+        let outputDimensions = assembly.map { PixelDimensions($0.format.size) } ?? PixelDimensions(
             width: Int32(exportConfiguration.videoSettings[AVVideoWidthKey] as? Int ?? Int(dimensions.width)),
             height: Int32(exportConfiguration.videoSettings[AVVideoHeightKey] as? Int ?? Int(dimensions.height))
         )
 
         var previewRepresentations: [TelegramMediaImageRepresentation] = []
         let thumbnailResource = LocalFileMediaResource(fileId: Int64.random(in: Int64.min ... Int64.max))
-        let thumbnailSize = dimensions.cgSize.aspectFitted(CGSize(width: 320.0, height: 320.0))
+        let thumbnailSize = (assembly?.format.size ?? dimensions.cgSize).aspectFitted(CGSize(width: 320.0, height: 320.0))
         if let thumbnailData = scaleImageToPixelSize(image: thumbnail, size: thumbnailSize)?.jpegData(compressionQuality: 0.4) {
             self.context.engine.resources.storeResourceData(id: EngineMediaResource.Id(thumbnailResource.id), data: thumbnailData)
             previewRepresentations.append(TelegramMediaImageRepresentation(dimensions: PixelDimensions(thumbnailSize), resource: thumbnailResource, progressiveSizes: [], immediateThumbnailData: nil, hasVideo: false, isPersonal: false))
@@ -2419,7 +2688,7 @@ public class VideoMessageCameraScreen: ViewController {
             self.context.engine.resources.storeCachedRepresentation(resource: EngineMediaResource(resource), representation: CachedVideoFirstFrameRepresentation(), data: data)
         }
 
-        let media = TelegramMediaFile(fileId: EngineMedia.Id(namespace: Namespaces.Media.LocalFile, id: Int64.random(in: Int64.min ... Int64.max)), partialReference: nil, resource: resource, previewRepresentations: previewRepresentations, videoThumbnails: [], immediateThumbnailData: nil, mimeType: "video/mp4", size: nil, attributes: [.FileName(fileName: "video.mp4"), .Video(duration: duration, size: outputDimensions, flags: [.instantRoundVideo], preloadSize: nil, coverTime: nil, videoCodec: nil)], alternativeRepresentations: [])
+        let media = TelegramMediaFile(fileId: EngineMedia.Id(namespace: Namespaces.Media.LocalFile, id: Int64.random(in: Int64.min ... Int64.max)), partialReference: nil, resource: resource, previewRepresentations: previewRepresentations, videoThumbnails: [], immediateThumbnailData: nil, mimeType: "video/mp4", size: nil, attributes: [.FileName(fileName: "video.mp4"), .Video(duration: duration, size: outputDimensions, flags: [.instantRoundVideo], preloadSize: nil, coverTime: nil, videoCodec: nil)], alternativeRepresentations: [], videoMessageDisplay: assembly?.displayEvents.map { VideoMessageDisplayMetadata(roundVideoEvents: $0) })
 
         var attributes: [EngineMessage.Attribute] = []
         if self.cameraState.isViewOnceEnabled {

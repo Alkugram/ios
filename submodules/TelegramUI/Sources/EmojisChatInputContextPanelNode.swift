@@ -419,6 +419,7 @@ final class EmojisChatInputContextPanelNode: ChatInputContextPanelNode {
                     copyEmoji(file)
                     f(.default)
                 })))
+                menuItems.append(alkuGramSaveStickerMenuItem(context: context, file: file))
             }
             
             if menuItems.isEmpty {

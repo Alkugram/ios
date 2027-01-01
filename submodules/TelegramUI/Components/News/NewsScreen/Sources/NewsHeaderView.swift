@@ -114,6 +114,8 @@ final class NewsHeaderView: UIView, NavigationBarComponentTransitionSource {
     var activateSearch: (() -> Void)?
     /// The switch was tapped: the screen switches the feed to the other mode.
     var toggleDisplayMode: (() -> Void)?
+    /// AlkuGram: News Settings, the button on the left.
+    var openSettings: (() -> Void)?
     /// The tab bar item's menu (Reload Feed, Mark All as Read), which VoiceOver cannot long-press: the switch offers
     /// both as VoiceOver actions.
     var reloadFeed: (() -> Void)?
@@ -344,7 +346,14 @@ final class NewsHeaderView: UIView, NavigationBarComponentTransitionSource {
                     title: "",
                     titleComponent: nil,
                     chatListTitle: nil,
-                    leftButton: nil,
+                    leftButton: NavigationBarComponent.Button(
+                        id: "settings",
+                        content: .icon(imageName: "Chat/Context Menu/Customize"),
+                        action: { [weak self] _ in
+                            self?.openSettings?()
+                        },
+                        accessibilityLabel: params.strings.News_Settings_Title
+                    ),
                     rightButtons: [
                         NavigationBarComponent.Button(
                             id: "displayMode",

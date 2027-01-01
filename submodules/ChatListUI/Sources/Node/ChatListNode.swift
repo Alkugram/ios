@@ -1859,7 +1859,7 @@ public final class ChatListNode: ListViewImpl {
                     
                     let isPremium = peer?.isPremium ?? false
                     let location: TogglePeerChatPinnedLocation
-                    if let chatListFilter = chatListFilter {
+                    if let chatListFilter = chatListFilter, !alkuGramIsLocalFolderId(chatListFilter.id) {
                         location = .filter(chatListFilter.id)
                     } else {
                         location = .group(groupId._asGroup())
@@ -2444,7 +2444,7 @@ public final class ChatListNode: ListViewImpl {
         
         let chatListFilters: Signal<[ChatListFilter]?, NoError>
         if case .chatList = mode {
-            chatListFilters = combineLatest(queue: .mainQueue(),
+            chatListFilters = alkuGramFiltersWithLabels(context: context, filters: combineLatest(queue: .mainQueue(),
                 context.engine.peers.updatedChatListFilters(),
                 context.engine.data.subscribe(
                     TelegramEngine.EngineData.Item.ChatList.FiltersDisplayTags()
@@ -2457,7 +2457,7 @@ public final class ChatListNode: ListViewImpl {
                 return filters.filter { filter in
                     return filter.id != chatListFilter?.id
                 }
-            }
+            }, current: chatListFilter?.id)
             |> distinctUntilChanged
         } else {
             chatListFilters = .single(nil)
@@ -3297,7 +3297,7 @@ public final class ChatListNode: ListViewImpl {
                 
                 if case let .index(index) = fromEntry.sortIndex, case let .chatList(chatListIndex) = index, let _ = chatListIndex.pinningIndex {
                     let location: TogglePeerChatPinnedLocation
-                    if let chatListFilter = chatListFilter {
+                    if let chatListFilter = chatListFilter, !alkuGramIsLocalFolderId(chatListFilter.id) {
                         location = .filter(chatListFilter.id)
                     } else {
                         location = .group(groupId._asGroup())
@@ -3627,7 +3627,13 @@ public final class ChatListNode: ListViewImpl {
     
     private func resetFilter() {
         if let chatListFilter = self.chatListFilter, chatListFilter.id != Int32.max {
-            self.updatedFilterDisposable.set((self.context.engine.peers.updatedChatListFilters()
+            let currentFilters: Signal<[ChatListFilter], NoError>
+            if alkuGramIsLocalFolderId(chatListFilter.id) {
+                currentFilters = AlkuGramOrganizer.shared(accountPeerId: self.context.account.peerId).state |> map(alkuGramTabFolders)
+            } else {
+                currentFilters = self.context.engine.peers.updatedChatListFilters()
+            }
+            self.updatedFilterDisposable.set((currentFilters
             |> map { filters -> ChatListFilter? in
                 for filter in filters {
                     if filter.id == chatListFilter.id {
@@ -4622,9 +4628,6 @@ func hideChatListContacts(context: AccountContext) {
 }
 
 func chatListItemTags(location: ChatListControllerLocation, accountPeerId: EnginePeer.Id, isPremium: Bool, peer: EnginePeer?, isUnread: Bool, isMuted: Bool, isContact: Bool, hasUnseenMentions: Bool, chatListFilters: [ChatListFilter]?) -> [ChatListItemContent.Tag] {
-    if !isPremium {
-        return []
-    }
     if case .chatList = location {
     } else {
         return []
@@ -4638,7 +4641,8 @@ func chatListItemTags(location: ChatListControllerLocation, accountPeerId: Engin
     
     var result: [ChatListItemContent.Tag] = []
     for case let .filter(id, title, _, data) in chatListFilters {
-        if data.color != nil {
+        // Folder tags are a Premium feature; AlkuGram's labels (local folders) are not.
+        if data.color != nil && (isPremium || alkuGramIsLocalFolderId(id)) {
             let predicate = chatListFilterPredicate(filter: data, accountPeerId: accountPeerId)
             if predicate.pinnedPeerIds.contains(peer.id) || predicate.includes(peer: peer._asPeer(), groupId: .root, isRemovedFromTotalUnreadCount: isMuted, isUnread: isUnread, isContact: isContact, messageCounterResult: hasUnseenMentions) {
                 result.append(ChatListItemContent.Tag(

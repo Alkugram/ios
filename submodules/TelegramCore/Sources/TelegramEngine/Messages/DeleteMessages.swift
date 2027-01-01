@@ -31,7 +31,17 @@ func partitionRetainedDeletedMessageIds(_ ids: [MessageId], transaction: Transac
     var delete: [MessageId] = []
     let tracksBots = alkuGramTracksBotMessages()
     for id in ids {
-        if !tracksBots, let message = transaction.getMessage(id), alkuGramIsBotMessage(message) {
+        guard let message = transaction.getMessage(id) else {
+            // Nothing to keep, but a fetch in flight may be bringing it: deleting it records that it is gone, and takes it
+            // out of the chat's counters.
+            delete.append(id)
+            continue
+        }
+        if message.media.contains(where: { ($0 as? TelegramMediaAction)?.action == .historyCleared }) {
+            // The empty mark of a cleared chat: nothing to read, and keeping it would keep a chat deleted on another
+            // device in the list as a blank row.
+            delete.append(id)
+        } else if !tracksBots, alkuGramIsBotMessage(message) {
             delete.append(id)
         } else if id.namespace == Namespaces.Message.Cloud || id.namespace == Namespaces.Message.SecretIncoming {
             retain.append(id)
@@ -50,18 +60,25 @@ func partitionRetainedDeletedMessageIds(_ ids: [MessageId], transaction: Transac
 @discardableResult
 public func _internal_deleteOrRetainRemotelyDeletedMessages(transaction: Transaction, mediaBox: MediaBox, ids: [MessageId], manualAddMessageThreadStatsDifference: ((MessageThreadKey, Int, Int) -> Void)? = nil) -> [MessageId] {
     let (retainIds, deleteIds) = partitionRetainedDeletedMessageIds(ids, transaction: transaction)
+    #if !ALKUGRAM_APPSTORE
     _internal_retainMessagesAsDeleted(transaction: transaction, ids: retainIds)
+    #else
+    let _ = retainIds
+    #endif
     if !deleteIds.isEmpty {
         _internal_deleteMessages(transaction: transaction, mediaBox: mediaBox, ids: deleteIds, manualAddMessageThreadStatsDifference: manualAddMessageThreadStatsDifference)
     }
     return deleteIds
 }
 
+#if !ALKUGRAM_APPSTORE
 func _internal_retainMessagesAsDeleted(transaction: Transaction, ids: [MessageId]) {
     // A deleted message is kept to be shown, but it stops counting as an unread mention, reaction or poll vote,
     // exactly as a real deletion would: the server has already dropped it from its counters. Since 13.5 a message's
     // counters follow its attributes (`messageCounterKinds`), which leave out a message with
     // `RetainedDeletedMessageAttribute`, so storing the attribute takes it out of them.
+    // A fetch asked before the deletion must not store the message again without its mark.
+    transaction.recordMessagesDeleted(ids: ids)
     for id in ids {
         guard let message = transaction.getMessage(id) else {
             continue
@@ -88,6 +105,7 @@ func _internal_retainMessagesAsDeleted(transaction: Transaction, ids: [MessageId
         })
     }
 }
+#endif
 
 func _internal_ephemeralReplacementMessageIds(transaction: Transaction, anchorIds: [MessageId]) -> [MessageId] {
     var result = Set<MessageId>()

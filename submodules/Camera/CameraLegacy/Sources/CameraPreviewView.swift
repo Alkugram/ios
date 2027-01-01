@@ -101,8 +101,14 @@ final class LegacyCameraSimplePreviewView: UIView, CameraSimplePreviewView {
     private var sceneGeometryObservation: NSKeyValueObservation?
     private let placeholderView = UIImageView()
     private var placeholderGeneration = 0
+#if targetEnvironment(simulator)
+    private let isRoundVideo: Bool
+#endif
     
     init(frame: CGRect, main: Bool, roundVideo: Bool = false) {
+#if targetEnvironment(simulator)
+        self.isRoundVideo = roundVideo
+#endif
         super.init(frame: frame)
         
         if roundVideo {
@@ -226,7 +232,11 @@ final class LegacyCameraSimplePreviewView: UIView, CameraSimplePreviewView {
             guard let self else {
                 return EmptyDisposable
             }
+#if targetEnvironment(simulator)
+            subscriber.putNext(self.isRoundVideo)
+#else
             subscriber.putNext(self.videoPreviewLayer.isPreviewing)
+#endif
             let observer = self.videoPreviewLayer.observe(\.isPreviewing, options: [.new], changeHandler: { view, _ in
                 subscriber.putNext(view.isPreviewing)
             })

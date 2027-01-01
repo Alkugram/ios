@@ -40,6 +40,8 @@ public let chatMessageBubblelessHeaderTimeSpacing: CGFloat = 6.0
 public let chatMessageBubblelessHeaderRankSpacing: CGFloat = 5.0
 public let chatMessageBubblelessHeaderRankTrailingSpacing: CGFloat = 10.0
 public let chatMessageBubblelessHeaderViewsSpacing: CGFloat = 8.0
+/// AlkuGram: how much of the line the time and exact view counts may take before the counts are shortened (12.3K).
+public let chatMessageBubblelessHeaderViewsMaxFraction: CGFloat = 0.7
 public let chatMessageBubblelessHeaderViewsIconSpacing: CGFloat = 2.0
 
 /// The text column of an incoming message without a bubble: past the avatar column when the chat shows avatars, at the

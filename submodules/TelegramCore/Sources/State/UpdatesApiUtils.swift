@@ -443,6 +443,8 @@ extension Api.Update {
             case let .updateDeleteChannelMessages(updateDeleteChannelMessagesData):
                 let channelId = updateDeleteChannelMessagesData.channelId
                 return [PeerId(namespace: Namespaces.Peer.CloudChannel, id: PeerId.Id._internalFromInt64Value(channelId))]
+            case let .updateDeleteMessagesUpTo(data):
+                return [data.peer.peerId]
             case let .updatePinnedChannelMessages(updatePinnedChannelMessagesData):
                 let channelId = updatePinnedChannelMessagesData.channelId
                 return [PeerId(namespace: Namespaces.Peer.CloudChannel, id: PeerId.Id._internalFromInt64Value(channelId))]

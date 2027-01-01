@@ -760,6 +760,8 @@ public final class TelegramMediaFile: Media, Equatable, Codable {
     public let size: Int64?
     public let attributes: [TelegramMediaFileAttribute]
     public let alternativeRepresentations: [TelegramMediaFile]
+    /// The look of a video message that is not a plain circle.
+    public let videoMessageDisplay: VideoMessageDisplayMetadata?
     public let peerIds: [PeerId] = []
     
     public var id: MediaId? {
@@ -790,7 +792,8 @@ public final class TelegramMediaFile: Media, Equatable, Codable {
         mimeType: String,
         size: Int64?,
         attributes: [TelegramMediaFileAttribute],
-        alternativeRepresentations: [TelegramMediaFile]
+        alternativeRepresentations: [TelegramMediaFile],
+        videoMessageDisplay: VideoMessageDisplayMetadata? = nil
     ) {
         self.fileId = fileId
         self.partialReference = partialReference
@@ -803,6 +806,7 @@ public final class TelegramMediaFile: Media, Equatable, Codable {
         self.size = size
         self.attributes = attributes
         self.alternativeRepresentations = alternativeRepresentations
+        self.videoMessageDisplay = videoMessageDisplay
     }
     
     public init(decoder: PostboxDecoder) {
@@ -829,6 +833,7 @@ public final class TelegramMediaFile: Media, Equatable, Codable {
         } else {
             self.alternativeRepresentations = []
         }
+        self.videoMessageDisplay = decoder.decodeDataForKey("vmd").flatMap(VideoMessageDisplayMetadata.init(storedData:))
     }
     
     public func encode(_ encoder: PostboxEncoder) {
@@ -863,6 +868,11 @@ public final class TelegramMediaFile: Media, Equatable, Codable {
         encoder.encodeObjectArrayWithEncoder(self.alternativeRepresentations, forKey: "arep", encoder: { v, e in
             e.encodeRootObject(v)
         })
+        if let videoMessageDisplay = self.videoMessageDisplay {
+            encoder.encodeData(videoMessageDisplay.storedData, forKey: "vmd")
+        } else {
+            encoder.encodeNil(forKey: "vmd")
+        }
     }
     
     public required init(from decoder: Decoder) throws {
@@ -883,6 +893,7 @@ public final class TelegramMediaFile: Media, Equatable, Codable {
         self.size = object.size
         self.attributes = object.attributes
         self.alternativeRepresentations = object.alternativeRepresentations
+        self.videoMessageDisplay = object.videoMessageDisplay
     }
     
     public func encode(to encoder: Encoder) throws {
@@ -913,6 +924,7 @@ public final class TelegramMediaFile: Media, Equatable, Codable {
         self.alternativeRepresentations = try (0 ..< flatBuffersObject.alternativeRepresentationsCount).map { i in
             return try TelegramMediaFile(flatBuffersObject: flatBuffersObject.alternativeRepresentations(at: i)!)
         }
+        self.videoMessageDisplay = flatBuffersObject.videoMessageDisplay.isEmpty ? nil : VideoMessageDisplayMetadata(storedData: Data(flatBuffersObject.videoMessageDisplay))
     }
     
     func encodeToFlatBuffers(builder: inout FlatBufferBuilder) -> Offset {
@@ -946,6 +958,8 @@ public final class TelegramMediaFile: Media, Equatable, Codable {
         }
         let alternativeRepresentationsOffset = builder.createVector(ofOffsets: alternativeRepresentationsOffsets, len: alternativeRepresentationsOffsets.count)
         
+        let videoMessageDisplayOffset = self.videoMessageDisplay.flatMap { builder.createVector(bytes: $0.storedData) }
+        
         let start = TelegramCore_TelegramMediaFile.startTelegramMediaFile(&builder)
         
         TelegramCore_TelegramMediaFile.add(fileId: TelegramCore_MediaId(namespace: self.fileId.namespace, id: self.fileId.id), &builder)
@@ -965,6 +979,9 @@ public final class TelegramMediaFile: Media, Equatable, Codable {
         TelegramCore_TelegramMediaFile.add(size: self.size ?? Int64.min, &builder)
         TelegramCore_TelegramMediaFile.addVectorOf(attributes: attributesOffset, &builder)
         TelegramCore_TelegramMediaFile.addVectorOf(alternativeRepresentations: alternativeRepresentationsOffset, &builder)
+        if let videoMessageDisplayOffset {
+            TelegramCore_TelegramMediaFile.addVectorOf(videoMessageDisplay: videoMessageDisplayOffset, &builder)
+        }
         
         return TelegramCore_TelegramMediaFile.endTelegramMediaFile(&builder, start: start)
     }
@@ -1275,6 +1292,10 @@ public final class TelegramMediaFile: Media, Equatable, Codable {
             return false
         }
         
+        if self.videoMessageDisplay != other.videoMessageDisplay {
+            return false
+        }
+        
         return true
     }
     
@@ -1325,35 +1346,39 @@ public final class TelegramMediaFile: Media, Equatable, Codable {
             return false
         }
         
+        if self.videoMessageDisplay != other.videoMessageDisplay {
+            return false
+        }
+        
         return true
     }
     
     public func withUpdatedPartialReference(_ partialReference: PartialMediaReference?) -> TelegramMediaFile {
-        return TelegramMediaFile(fileId: self.fileId, partialReference: partialReference, resource: self.resource, previewRepresentations: self.previewRepresentations, videoThumbnails: self.videoThumbnails, videoCover: self.videoCover, immediateThumbnailData: self.immediateThumbnailData, mimeType: self.mimeType, size: self.size, attributes: self.attributes, alternativeRepresentations: self.alternativeRepresentations)
+        return TelegramMediaFile(fileId: self.fileId, partialReference: partialReference, resource: self.resource, previewRepresentations: self.previewRepresentations, videoThumbnails: self.videoThumbnails, videoCover: self.videoCover, immediateThumbnailData: self.immediateThumbnailData, mimeType: self.mimeType, size: self.size, attributes: self.attributes, alternativeRepresentations: self.alternativeRepresentations, videoMessageDisplay: self.videoMessageDisplay)
     }
 
     public func withUpdatedResource(_ resource: TelegramMediaResource) -> TelegramMediaFile {
-        return TelegramMediaFile(fileId: self.fileId, partialReference: self.partialReference, resource: resource, previewRepresentations: self.previewRepresentations, videoThumbnails: self.videoThumbnails, videoCover: self.videoCover, immediateThumbnailData: self.immediateThumbnailData, mimeType: self.mimeType, size: self.size, attributes: self.attributes, alternativeRepresentations: self.alternativeRepresentations)
+        return TelegramMediaFile(fileId: self.fileId, partialReference: self.partialReference, resource: resource, previewRepresentations: self.previewRepresentations, videoThumbnails: self.videoThumbnails, videoCover: self.videoCover, immediateThumbnailData: self.immediateThumbnailData, mimeType: self.mimeType, size: self.size, attributes: self.attributes, alternativeRepresentations: self.alternativeRepresentations, videoMessageDisplay: self.videoMessageDisplay)
     }
     
     public func withUpdatedSize(_ size: Int64?) -> TelegramMediaFile {
-        return TelegramMediaFile(fileId: self.fileId, partialReference: self.partialReference, resource: self.resource, previewRepresentations: self.previewRepresentations, videoThumbnails: self.videoThumbnails, videoCover: self.videoCover, immediateThumbnailData: self.immediateThumbnailData, mimeType: self.mimeType, size: size, attributes: self.attributes, alternativeRepresentations: self.alternativeRepresentations)
+        return TelegramMediaFile(fileId: self.fileId, partialReference: self.partialReference, resource: self.resource, previewRepresentations: self.previewRepresentations, videoThumbnails: self.videoThumbnails, videoCover: self.videoCover, immediateThumbnailData: self.immediateThumbnailData, mimeType: self.mimeType, size: size, attributes: self.attributes, alternativeRepresentations: self.alternativeRepresentations, videoMessageDisplay: self.videoMessageDisplay)
     }
     
     public func withUpdatedPreviewRepresentations(_ previewRepresentations: [TelegramMediaImageRepresentation]) -> TelegramMediaFile {
-        return TelegramMediaFile(fileId: self.fileId, partialReference: self.partialReference, resource: self.resource, previewRepresentations: previewRepresentations, videoThumbnails: self.videoThumbnails, videoCover: self.videoCover, immediateThumbnailData: self.immediateThumbnailData, mimeType: self.mimeType, size: self.size, attributes: self.attributes, alternativeRepresentations: self.alternativeRepresentations)
+        return TelegramMediaFile(fileId: self.fileId, partialReference: self.partialReference, resource: self.resource, previewRepresentations: previewRepresentations, videoThumbnails: self.videoThumbnails, videoCover: self.videoCover, immediateThumbnailData: self.immediateThumbnailData, mimeType: self.mimeType, size: self.size, attributes: self.attributes, alternativeRepresentations: self.alternativeRepresentations, videoMessageDisplay: self.videoMessageDisplay)
     }
     
     public func withUpdatedAttributes(_ attributes: [TelegramMediaFileAttribute]) -> TelegramMediaFile {
-        return TelegramMediaFile(fileId: self.fileId, partialReference: self.partialReference, resource: self.resource, previewRepresentations: self.previewRepresentations, videoThumbnails: self.videoThumbnails, videoCover: self.videoCover, immediateThumbnailData: self.immediateThumbnailData, mimeType: self.mimeType, size: self.size, attributes: attributes, alternativeRepresentations: self.alternativeRepresentations)
+        return TelegramMediaFile(fileId: self.fileId, partialReference: self.partialReference, resource: self.resource, previewRepresentations: self.previewRepresentations, videoThumbnails: self.videoThumbnails, videoCover: self.videoCover, immediateThumbnailData: self.immediateThumbnailData, mimeType: self.mimeType, size: self.size, attributes: attributes, alternativeRepresentations: self.alternativeRepresentations, videoMessageDisplay: self.videoMessageDisplay)
     }
     
     public func withUpdatedVideoCover(_ videoCover: TelegramMediaImage?) -> TelegramMediaFile {
-        return TelegramMediaFile(fileId: self.fileId, partialReference: self.partialReference, resource: self.resource, previewRepresentations: self.previewRepresentations, videoThumbnails: self.videoThumbnails, videoCover: videoCover, immediateThumbnailData: self.immediateThumbnailData, mimeType: self.mimeType, size: self.size, attributes: self.attributes, alternativeRepresentations: self.alternativeRepresentations)
+        return TelegramMediaFile(fileId: self.fileId, partialReference: self.partialReference, resource: self.resource, previewRepresentations: self.previewRepresentations, videoThumbnails: self.videoThumbnails, videoCover: videoCover, immediateThumbnailData: self.immediateThumbnailData, mimeType: self.mimeType, size: self.size, attributes: self.attributes, alternativeRepresentations: self.alternativeRepresentations, videoMessageDisplay: self.videoMessageDisplay)
     }
     
     public func withUpdatedImmediateThumnailData(_ immediateThumbnailData: Data?) -> TelegramMediaFile {
-        return TelegramMediaFile(fileId: self.fileId, partialReference: self.partialReference, resource: self.resource, previewRepresentations: self.previewRepresentations, videoThumbnails: self.videoThumbnails, videoCover: self.videoCover, immediateThumbnailData: immediateThumbnailData, mimeType: self.mimeType, size: self.size, attributes: self.attributes, alternativeRepresentations: self.alternativeRepresentations)
+        return TelegramMediaFile(fileId: self.fileId, partialReference: self.partialReference, resource: self.resource, previewRepresentations: self.previewRepresentations, videoThumbnails: self.videoThumbnails, videoCover: self.videoCover, immediateThumbnailData: immediateThumbnailData, mimeType: self.mimeType, size: self.size, attributes: self.attributes, alternativeRepresentations: self.alternativeRepresentations, videoMessageDisplay: self.videoMessageDisplay)
     }
 }
 

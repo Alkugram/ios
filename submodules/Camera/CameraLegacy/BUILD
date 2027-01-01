@@ -23,6 +23,7 @@ swift_library(
         "//submodules/AppBundle",
         "//submodules/GZip",
         "//submodules/TelegramUIPreferences",
+        "//submodules/TelegramUI/Components/Chat/RoundVideoRecording",
     ],
     visibility = [
         "//visibility:public",

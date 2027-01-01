@@ -115,6 +115,15 @@ public final class NewsScreen: ViewController {
         self.newsNode.openPostMenu = { [weak self] row, gesture, menu in
             self?.openPostMenu(row: row, gesture: gesture, menu: menu)
         }
+        self.newsNode.requestOpenSettings = { [weak self] in
+            self?.openSettings()
+        }
+        self.newsNode.settingsSaved = { [weak self] in
+            self?.presentSettingsSaved()
+        }
+        self.newsNode.showInfo = { [weak self] text in
+            self?.presentToast(.info(title: nil, text: text, timeout: nil, customUndoText: nil))
+        }
         self.newsNode.openAdMenu = { [weak self] source, menu in
             self?.openAdMenu(source: source, menu: menu)
         }
@@ -247,6 +256,38 @@ public final class NewsScreen: ViewController {
                 menu.share()
             })
         })))
+        if let translation = menu.translation {
+            // AlkuGram: a translated post's original, and its language left as it is.
+            items.append(.separator)
+            items.append(.action(ContextMenuActionItem(text: translation.showsOriginal ? strings.News_Translate_ShowTranslation : strings.Conversation_Translation_ShowOriginal, icon: { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Translate"), color: theme.contextMenu.primaryColor)
+            }, action: { _, f in
+                f(.default)
+                Queue.mainQueue().after(0.25, {
+                    translation.toggle()
+                })
+            })))
+            if let language = translation.language {
+                let name = newsLanguageName(language, strings: strings)
+                items.append(.action(ContextMenuActionItem(text: strings.Conversation_Translation_DoNotTranslate(name).string, icon: { theme in
+                    return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Restrict"), color: theme.contextMenu.primaryColor)
+                }, action: { [weak self] _, f in
+                    f(.default)
+                    Queue.mainQueue().after(0.25, {
+                        translation.skipLanguage()
+                        guard let self else {
+                            return
+                        }
+                        self.present(UndoOverlayController(presentationData: self.presentationData, content: .info(title: nil, text: strings.Conversation_Translation_AddedToDoNotTranslateText(name).string, timeout: nil, customUndoText: strings.Conversation_Translation_Settings), elevatedLayout: false, action: { [weak self] action in
+                            if case .undo = action {
+                                self?.openSettings()
+                            }
+                            return true
+                        }), in: .window(.root))
+                    })
+                })))
+            }
+        }
         // AlkuGram: stop showing this channel's posts in News.
         items.append(.separator)
         items.append(.action(ContextMenuActionItem(text: alkuL("Убрать канал из новостей", "Remove Channel from News", "从资讯中移除频道", "إزالة القناة من الأخبار"), textColor: .destructive, icon: { theme in
@@ -259,10 +300,13 @@ public final class NewsScreen: ViewController {
                 guard let self else {
                     return
                 }
+                // The server leaves it out of For you on the account's other devices too; Added is filtered here.
+                self.newsNode.setChannelHidden(channelId, isHidden: true)
                 let presentationData = self.presentationData
-                self.present(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: alkuL("Канал убран из новостей", "Channel removed from News", "已从资讯中移除频道", "أُزيلت القناة من الأخبار"), timeout: nil, customUndoText: presentationData.strings.Undo_Undo), elevatedLayout: false, action: { action in
+                self.present(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: alkuL("Канал убран из новостей", "Channel removed from News", "已从资讯中移除频道", "أُزيلت القناة من الأخبار"), timeout: nil, customUndoText: presentationData.strings.Undo_Undo), elevatedLayout: false, action: { [weak self] action in
                     if case .undo = action {
                         alkuGramSetNewsChannelExcluded(channelId, excluded: false)
+                        self?.newsNode.setChannelHidden(channelId, isHidden: false)
                     }
                     return true
                 }), in: .current)
@@ -470,6 +514,23 @@ public final class NewsScreen: ViewController {
         }), in: .window(.root))
     }
 
+    /// AlkuGram: News Settings.
+    private func openSettings() {
+        self.push(newsSettingsController(context: self.context, saved: { [weak self] sourcesChanged in
+            guard let self else {
+                return
+            }
+            if sourcesChanged {
+                self.newsNode.addedSourcesChanged()
+            }
+            self.presentSettingsSaved()
+        }))
+    }
+
+    private func presentSettingsSaved() {
+        self.presentToast(.info(title: self.presentationData.strings.News_Settings_Saved, text: self.presentationData.strings.News_Settings_SavedText, timeout: nil, customUndoText: nil))
+    }
+
     /// The "…" menu's items: Reload, Mark all as read, and the Compact / Expanded choice.
     private func moreMenuItems() -> [ContextMenuItem] {
         let strings = self.presentationData.strings
@@ -489,6 +550,12 @@ public final class NewsScreen: ViewController {
             }, action: { [weak self] _, f in
                 f(.default)
                 self?.newsNode.markAllAsRead()
+            })),
+            .action(ContextMenuActionItem(text: strings.News_Settings_Title, icon: { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Customize"), color: theme.contextMenu.primaryColor)
+            }, action: { [weak self] _, f in
+                f(.default)
+                self?.openSettings()
             })),
             .separator
         ]

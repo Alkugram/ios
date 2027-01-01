@@ -43,8 +43,16 @@ public final class TelegramCollectibleItemInfo: Equatable {
     public let cryptoCurrency: String
     public let cryptoCurrencyAmount: Int64
     public let url: String
+    /// Whom the collectible belongs to on the blockchain: an address, or a domain name.
+    public let ownerAddress: String?
+    /// The profile, bot, group or channel a username is linked to now, when the link is active.
+    public let assignedTo: EnginePeer?
+    /// A username that points to this account's wallet in TON DNS.
+    public let isAssignedToMyWallet: Bool
+    /// The one-time payment that lets a username be linked to bots is made.
+    public let isAllowedForBots: Bool
     
-    public init(subject: Subject, purchaseDate: Int32, currency: String, currencyAmount: Int64, cryptoCurrency: String, cryptoCurrencyAmount: Int64, url: String) {
+    public init(subject: Subject, purchaseDate: Int32, currency: String, currencyAmount: Int64, cryptoCurrency: String, cryptoCurrencyAmount: Int64, url: String, ownerAddress: String? = nil, assignedTo: EnginePeer? = nil, isAssignedToMyWallet: Bool = false, isAllowedForBots: Bool = false) {
         self.subject = subject
         self.purchaseDate = purchaseDate
         self.currency = currency
@@ -52,6 +60,10 @@ public final class TelegramCollectibleItemInfo: Equatable {
         self.cryptoCurrency = cryptoCurrency
         self.cryptoCurrencyAmount = cryptoCurrencyAmount
         self.url = url
+        self.ownerAddress = ownerAddress
+        self.assignedTo = assignedTo
+        self.isAssignedToMyWallet = isAssignedToMyWallet
+        self.isAllowedForBots = isAllowedForBots
     }
     
     public static func ==(lhs: TelegramCollectibleItemInfo, rhs: TelegramCollectibleItemInfo) -> Bool {
@@ -77,6 +89,9 @@ public final class TelegramCollectibleItemInfo: Equatable {
             return false
         }
         if lhs.url != rhs.url {
+            return false
+        }
+        if lhs.ownerAddress != rhs.ownerAddress || lhs.assignedTo != rhs.assignedTo || lhs.isAssignedToMyWallet != rhs.isAssignedToMyWallet || lhs.isAllowedForBots != rhs.isAllowedForBots {
             return false
         }
         return true
@@ -1824,17 +1839,19 @@ public extension TelegramEngine {
         }
         
         public func getCollectibleUsernameInfo(username: String) -> Signal<TelegramCollectibleItemInfo?, NoError> {
+            let postbox = self.account.postbox
+            let accountPeerId = self.account.peerId
             return self.account.network.request(Api.functions.fragment.getCollectibleInfo(collectible: .inputCollectibleUsername(.init(username: username))))
             |> map(Optional.init)
             |> `catch` { _ -> Signal<Api.fragment.CollectibleInfo?, NoError> in
                 return .single(nil)
             }
-            |> map { result -> TelegramCollectibleItemInfo? in
-                guard let result else {
-                    return nil
+            |> mapToSignal { result -> Signal<TelegramCollectibleItemInfo?, NoError> in
+                guard case let .collectibleInfo(collectibleInfoData) = result else {
+                    return .single(nil)
                 }
-                switch result {
-                case let .collectibleInfo(collectibleInfoData):
+                return postbox.transaction { transaction -> TelegramCollectibleItemInfo? in
+                    updatePeers(transaction: transaction, accountPeerId: accountPeerId, peers: AccumulatedPeers(transaction: transaction, chats: collectibleInfoData.chats, users: collectibleInfoData.users))
                     let (purchaseDate, currency, amount, cryptoCurrency, cryptoAmount, url) = (collectibleInfoData.purchaseDate, collectibleInfoData.currency, collectibleInfoData.amount, collectibleInfoData.cryptoCurrency, collectibleInfoData.cryptoAmount, collectibleInfoData.url)
                     return TelegramCollectibleItemInfo(
                         subject: .username(username),
@@ -1843,10 +1860,25 @@ public extension TelegramEngine {
                         currencyAmount: amount,
                         cryptoCurrency: cryptoCurrency,
                         cryptoCurrencyAmount: cryptoAmount,
-                        url: url
+                        url: url,
+                        ownerAddress: collectibleInfoData.ownerAddress,
+                        assignedTo: collectibleInfoData.assignedTo.flatMap { transaction.getPeer($0.peerId) }.flatMap(EnginePeer.init),
+                        isAssignedToMyWallet: (collectibleInfoData.flags & (1 << 4)) != 0,
+                        isAllowedForBots: (collectibleInfoData.flags & (1 << 0)) != 0
                     )
                 }
             }
+        }
+        
+        /// Links a collectible username this account owns to a profile, a bot, a channel or a group. Without `peerId`, to
+        /// the wallet: that, and the first link to a bot, takes a transaction the answer describes.
+        public func assignCollectibleUsername(username: String, peerId: EnginePeer.Id?) -> Signal<CollectibleUsernameAssignment, CollectibleUsernameAssignmentError> {
+            return _internal_assignCollectibleUsername(account: self.account, username: username, peerId: peerId)
+        }
+        
+        /// Where the account's collectible usernames can be linked: its public channels and groups, then its bots.
+        public func collectibleUsernameTargets() -> Signal<CollectibleUsernameTargets, NoError> {
+            return _internal_collectibleUsernameTargets(account: self.account)
         }
         
         public func getCollectiblePhoneNumberInfo(phoneNumber: String) -> Signal<TelegramCollectibleItemInfo?, NoError> {

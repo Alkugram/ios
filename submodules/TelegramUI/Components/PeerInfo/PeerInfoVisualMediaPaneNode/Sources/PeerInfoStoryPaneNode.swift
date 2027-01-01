@@ -1620,6 +1620,8 @@ public final class PeerInfoStoryPaneNode: ASDisplayNode, PeerInfoPaneNode, ASScr
     private var items: SparseItemGrid.Items?
     private var pinnedIds: Set<Int32> = Set()
     private var reorderedIds: [EngineStoryId]?
+    /// AlkuGram: the albums' order when their reordering began.
+    private var storyFolderIdsBeforeReordering: [Int64]?
     private var itemCount: Int?
     private var didUpdateItemsOnce: Bool = false
     private var itemTabId: AnyHashable?
@@ -5355,9 +5357,20 @@ public final class PeerInfoStoryPaneNode: ASDisplayNode, PeerInfoPaneNode, ASScr
         }
     }
     
+    public var hasUnsavedOrder: Bool {
+        guard self.isReordering else {
+            return false
+        }
+        if let storyFolderIdsBeforeReordering = self.storyFolderIdsBeforeReordering, storyFolderIdsBeforeReordering != self.currentStoryFolders.map(\.id) {
+            return true
+        }
+        return self.reorderedIds != nil
+    }
+    
     public func updateIsReordering(isReordering: Bool, animated: Bool) {
         if self.isReordering != isReordering {
             self.isReordering = isReordering
+            self.storyFolderIdsBeforeReordering = isReordering ? self.currentStoryFolders.map(\.id) : nil
             
             self.contextGestureContainerNode.isGestureEnabled = self.isProfileEmbedded && self.itemInteraction.selectedIds == nil && !self.isReordering
             

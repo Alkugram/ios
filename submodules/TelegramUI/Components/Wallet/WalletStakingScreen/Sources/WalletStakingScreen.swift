@@ -5,6 +5,7 @@ import AccountContext
 import SwiftSignalKit
 import TelegramCore
 import WalletContext
+import WalletCardComponent
 import TelegramPresentationData
 import TelegramStringFormatting
 import ComponentFlow
@@ -276,11 +277,32 @@ private final class WalletStakingSheetContent: CombinedComponent {
                 for range in rateString.ranges {
                     rateText.addAttribute(.font, value: Font.semibold(15.0), range: range.range)
                 }
+                func profitItem(id: String, title: String, amount: Int64, isSigned: Bool) -> TableComponent.Item {
+                    var items: [AnyComponentWithIdentity<Empty>] = [
+                        AnyComponentWithIdentity(id: "icon", component: gramIcon),
+                        AnyComponentWithIdentity(id: "amount", component: valueText(walletStakingProfitText(amount, isSigned: isSigned, dateTimeFormat: dateTimeFormat), font: Font.semibold(15.0), color: isSigned && amount > 0 ? theme.list.itemDisclosureActions.constructive.fillColor : nil))
+                    ]
+                    if let rate = state.fiat.selectedRate, rate.unitsPerGram.isFinite, rate.unitsPerGram > 0.0 {
+                        items.append(AnyComponentWithIdentity(id: "fiat", component: valueText("≈ \(formatTonFiatValue(amount, rate: rate.unitsPerGram, currencySymbol: state.fiat.selectedCurrency.symbol, dateTimeFormat: dateTimeFormat))", color: secondaryTextColor)))
+                    }
+                    return TableComponent.Item(id: id, title: title, component: AnyComponent(HStack(items, spacing: 3.0)))
+                }
+                var tableItems: [TableComponent.Item] = [
+                    TableComponent.Item(id: "staked", title: strings.Wallet_Staking_Staked, component: AnyComponent(HStack(stakedItems, spacing: 3.0)))
+                ]
+                if let earnedTotal = state.info?.earnedTotal {
+                    tableItems.append(profitItem(id: "earned", title: strings.Wallet_Staking_Earned, amount: earnedTotal, isSigned: true))
+                }
+                tableItems.append(TableComponent.Item(id: "rate", title: strings.Wallet_Staking_Rate, component: AnyComponent(MultilineTextComponent(text: .plain(rateText), maximumNumberOfLines: 1))))
+                // The forecasts for the position as it is now, at the rate of now.
+                if let dailyProfit = state.info?.dailyProfit, dailyProfit > 0 {
+                    tableItems.append(profitItem(id: "perDay", title: strings.Wallet_Staking_PerDay, amount: dailyProfit, isSigned: false))
+                }
+                if let monthlyProfit = state.info?.monthlyProfit, monthlyProfit > 0 {
+                    tableItems.append(profitItem(id: "perMonth", title: strings.Wallet_Staking_PerMonth, amount: monthlyProfit, isSigned: false))
+                }
                 let table = table.update(
-                    component: TableComponent(theme: theme, items: [
-                        TableComponent.Item(id: "staked", title: strings.Wallet_Staking_Staked, component: AnyComponent(HStack(stakedItems, spacing: 3.0))),
-                        TableComponent.Item(id: "rate", title: strings.Wallet_Staking_Rate, component: AnyComponent(MultilineTextComponent(text: .plain(rateText), maximumNumberOfLines: 1)))
-                    ]),
+                    component: TableComponent(theme: theme, items: tableItems),
                     availableSize: CGSize(width: tableWidth, height: .greatestFiniteMagnitude),
                     transition: .immediate
                 )

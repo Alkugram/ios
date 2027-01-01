@@ -47,6 +47,15 @@ struct NewsPostMenu {
     let cardRead: NewsPostCardRead?
     /// AlkuGram: the post's channel, for "Remove from News".
     let channelId: EnginePeer.Id
+    /// AlkuGram: a translated post's switch to its original and back, and its language, which can be left untranslated.
+    let translation: Translation?
+
+    struct Translation {
+        let showsOriginal: Bool
+        let toggle: () -> Void
+        let language: String?
+        let skipLanguage: () -> Void
+    }
 }
 
 /// A post's card read by its row's list (`NewsReadMetrics.setPreview`): the card's geometry while the menu is open
@@ -98,6 +107,17 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
     private let added: NewsAddedFeedBinding
     /// AlkuGram: the channels News leaves out.
     private let alkuGramFilter: AlkuGramNewsFilter
+    /// AlkuGram: translates For you's posts (News Settings).
+    private let translator: NewsForYouTranslator
+    /// AlkuGram: the account's News settings as the server last gave them: the first value only tells where it stands.
+    private var serverSettings: EngineFeedSettings?
+    private var serverSettingsDisposable: Disposable?
+    /// The user picked a tab here: the saved one no longer matters.
+    private var didPickSegment = false
+    /// A choice was saved from here ("Translate" among the posts): the screen says so.
+    var settingsSaved: (() -> Void)?
+    var showInfo: ((String) -> Void)?
+    var requestOpenSettings: (() -> Void)?
     private var addedRows = NewsAddedFeedBinding.Rows(items: [], positions: [:], firstUnreadItemIndex: nil)
     /// The pull-to-refresh drop (spec): its model, ticked while anything moves.
     private let refreshController = NewsRefreshController()
@@ -211,6 +231,7 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
         self.forYou = NewsForYouFeedBinding(context: context)
         self.added = NewsAddedFeedBinding(context: context)
         self.alkuGramFilter = AlkuGramNewsFilter(context: context)
+        self.translator = NewsForYouTranslator(context: context)
         self.forYou.alkuGramFilter = self.alkuGramFilter
         self.added.alkuGramFilter = self.alkuGramFilter
         self.feedEvents = NewsFeedEvents(engine: context.engine)
@@ -235,6 +256,15 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
         }
         self.headerView.toggleDisplayMode = { [weak self] in
             self?.toggleDisplayMode()
+        }
+        self.headerView.openSettings = { [weak self] in
+            self?.requestOpenSettings?()
+        }
+        self.translator.updated = { [weak self] in
+            self?.updateForYouList(transition: NewsFeedListView.feedbackRowsTransition, anchorMode: .automatic)
+        }
+        self.translator.offerAnswered = { [weak self] in
+            self?.settingsSaved?()
         }
         // VoiceOver's actions on the switch: the tab bar item's menu, with no menu to close first.
         self.headerView.reloadFeed = { [weak self] in
@@ -267,6 +297,7 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
             self.trackForYouNewPosts()
             self.updateForYouPill(transition: .immediate)
             self.reportAdViews()
+            self.translateVisiblePosts()
         }
         self.forYouList.onProgrammaticScroll = { [weak self] in
             guard let self else {
@@ -373,6 +404,7 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
                 return
             }
             self.feedEvents.report(self.feedAction(.hideChannel, messageId: messageId, analytics: self.analytics(of: self.forYouList)))
+            self.setChannelHidden(messageId.peerId, isHidden: true)
         }
 
         self.foregroundDisposable = (context.sharedContext.applicationBindings.applicationInForeground
@@ -413,6 +445,12 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
                 self.applyDisplayMode(displayMode, animated: animated)
             }
         })
+        self.serverSettingsDisposable = (context.engine.feed.settings()
+        |> deliverOnMainQueue).start(next: { [weak self] settings in
+            if let settings {
+                self?.applyServerSettings(settings)
+            }
+        })
         self.accountPeerDisposable = (context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
         |> deliverOnMainQueue).start(next: { [weak self] peer in
             guard let self, self.accountPeer != peer else {
@@ -425,7 +463,75 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
         })
     }
 
+    // MARK: AlkuGram: the account's News settings
+
+    /// For you's server hides the channel on every device of the account; its limit is told, any other failure is not:
+    /// the channel's posts are out of this screen either way.
+    func setChannelHidden(_ peerId: EnginePeer.Id, isHidden: Bool) {
+        let _ = (self.context.engine.feed.setChannelHidden(peerId: peerId, isHidden: isHidden)
+        |> deliverOnMainQueue).start(error: { [weak self] error in
+            guard let self, isHidden, case .limitExceeded = error else {
+                return
+            }
+            self.showInfo?(self.presentationData.strings.News_Settings_HiddenLimit)
+        })
+    }
+
+    /// The saved tab, before News is first shown, and the Compact / Expanded choice made on another device. The first
+    /// settings only say where the server stands: this device's own choice of the layout is not changed by them.
+    private func applyServerSettings(_ settings: EngineFeedSettings) {
+        let previous = self.serverSettings
+        self.serverSettings = settings
+        if !self.didPickSegment && !self.didReleaseRequests {
+            self.restoreSegment(settings.opensAdded ? 1 : 0)
+        }
+        if let previous, previous.isExpanded != settings.isExpanded {
+            let displayMode: NewsFeedDisplayMode = settings.isExpanded ? .expanded : .compact
+            if displayMode != self.displayMode {
+                self.setDisplayMode(displayMode, sendsToServer: false)
+            }
+        }
+    }
+
+    private func restoreSegment(_ index: Int) {
+        guard index != self.selectedSegment else {
+            return
+        }
+        self.selectedSegment = index
+        if let (layout, navigationBarHeight) = self.validLayout {
+            self.containerLayoutUpdated(layout, navigationBarHeight: navigationBarHeight, transition: .immediate)
+        } else {
+            self.forYouList.isHidden = index != 0
+            self.forYouOverlayView.isHidden = self.forYouList.isHidden
+            self.addedList.isHidden = index != 1
+            self.addedOverlayView.isHidden = self.addedList.isHidden
+        }
+    }
+
+    /// Added takes other channels now: its window opens anew.
+    func addedSourcesChanged() {
+        self.releaseRequestsIfNeeded()
+        self.addedUserScrolledSinceReposition = false
+        self.added.reloadFeed()
+    }
+
+    /// The posts on screen, and the two under it, so a slow scroll meets them translated.
+    private func translateVisiblePosts() {
+        guard self.isScreenVisible, self.selectedSegment == 0, !self.isSearchActive else {
+            return
+        }
+        let items = self.forYouList.items
+        var indices = Set(self.forYouList.visibleRowFrames().map(\.index))
+        guard let last = indices.max() else {
+            return
+        }
+        indices.insert(last + 1)
+        indices.insert(last + 2)
+        self.translator.noteVisible(rows: indices.sorted().filter { $0 >= 0 && $0 < items.count }.map { items[$0].identity })
+    }
+
     deinit {
+        self.serverSettingsDisposable?.dispose()
         self.foregroundDisposable?.dispose()
         self.settingsDisposable?.dispose()
         self.accountPeerDisposable?.dispose()
@@ -437,8 +543,12 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
     /// avatars ride one motion.
     private static let displayModeTransition: CoreListTransition = .spring(duration: NewsMorphMotion.duration)
 
-    func setDisplayMode(_ displayMode: NewsFeedDisplayMode) {
+    func setDisplayMode(_ displayMode: NewsFeedDisplayMode, sendsToServer: Bool = true) {
         self.applyDisplayMode(displayMode, animated: true)
+        // AlkuGram: the choice follows the account to its other devices.
+        if sendsToServer, self.serverSettings?.isExpanded != (displayMode == .expanded) {
+            let _ = self.context.engine.feed.setIsExpanded(displayMode == .expanded).start()
+        }
         self.displayModeReports.saveStarted()
         let _ = (updateNewsFeedSettingsInteractively(accountManager: self.context.sharedContext.accountManager, { settings in
             return settings.withUpdatedDisplayMode(displayMode)
@@ -899,6 +1009,7 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
         self.didReleaseRequests = true
         self.forYou.releaseRequests()
         self.added.releaseRequests()
+        let _ = self.context.engine.feed.refreshSettings().start()
         // Events a previous run left in the reporter's outbox go out now, not with the next action.
         self.context.engine.feed.resumeEventReporting()
     }
@@ -912,6 +1023,7 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
         self.forYou.refreshOnOpen()
         self.updateReadMetricsState()
         self.feedEvents.uncover()
+        self.translateVisiblePosts()
     }
 
     func didDisappear() {
@@ -1008,7 +1120,12 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
             // The recording plays the page being left: it ends where that page is, and the layout below animates the
             // header from there.
             self.endHeaderRecording()
+            // AlkuGram: News opens on this tab from now on, on every device of the account.
+            if self.serverSettings?.opensAdded != (index == 1) {
+                let _ = self.context.engine.feed.setOpensAdded(index == 1).start()
+            }
         }
+        self.didPickSegment = true
         self.selectedSegment = index
         if let (layout, navigationBarHeight) = self.validLayout {
             self.containerLayoutUpdated(layout, navigationBarHeight: navigationBarHeight, transition: transition)
@@ -1225,7 +1342,7 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
                     return
                 }
                 self.feedEvents.report(self.feedAction(.openPost, messageId: first.id, analytics: analytics))
-            }, cardRead: cardRead, channelId: peer.id))
+            }, cardRead: cardRead, channelId: peer.id, translation: segment == 0 ? self.postMenuTranslation(row: post) : nil))
         }
         // The feeds' sponsored posts: a tap opens the ad's link, a long press or its badge its menu.
         var adActions: NewsFeedAdActions?
@@ -1252,7 +1369,33 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
             self?.openPostFromList(peer: peer, messageId: messageId, analytics: analytics)
         }, postSwipe: postSwipe, feedback: feedback, postContextMenu: postContextMenu, displayMode: self.displayMode, expandedContent: { [weak self] message, identity in
             return self?.expandedContent(message: message, identity: identity, analytics: analytics)
-        }, spoilerReveals: self.spoilerReveals, adActions: adActions)
+        }, spoilerReveals: self.spoilerReveals, adActions: adActions, translation: segment == 0 ? { [weak self] messages, row in
+            guard let self else {
+                return NewsPostTranslation(messages: messages, label: nil, language: nil, toggle: nil)
+            }
+            return self.translator.translation(messages: messages, row: row, strings: self.presentationData.strings)
+        } : nil)
+    }
+
+    private func postMenuTranslation(row: AnyHashable) -> NewsPostMenu.Translation? {
+        guard let translation = self.translator.shownTranslation(row: row), let toggle = translation.toggle else {
+            return nil
+        }
+        return NewsPostMenu.Translation(showsOriginal: translation.label?.state == .original, toggle: toggle, language: translation.language, skipLanguage: { [weak self] in
+            if let language = translation.language {
+                self?.translator.skip(language: language)
+            }
+        })
+    }
+
+    private func translateOffer() -> NewsTranslateOffer? {
+        guard self.translator.isOffered else {
+            return nil
+        }
+        let strings = self.presentationData.strings
+        return NewsTranslateOffer(title: strings.News_Translate_Prompt(newsLanguageName(newsDefaultTranslationTarget(strings: strings), strings: strings)).string, acceptTitle: strings.News_Translate_Yes, declineTitle: strings.News_Translate_NotNow, answer: { [weak self] translates in
+            self?.translator.answerOffer(translates: translates)
+        })
     }
 
     /// A post as a long press's card shows it (`NewsPostPreviewController`): the expanded layout, whole, drawn at once.
@@ -1613,13 +1756,15 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
             return
         }
         let environment = self.itemEnvironment(list: self.forYouList)
-        let forYouRows = self.forYou.items(environment: environment)
+        self.translator.beginRows()
+        let forYouRows = self.forYou.items(environment: environment, translateOffer: self.translateOffer())
         self.forYouList.setShowsSkeleton(forYouRows.isLoading, theme: environment.presentationData.theme, rowLayout: environment.skeletonRowLayout)
         self.forYouHasPosts = forYouRows.hasPosts
         self.forYouList.update(size: layout.size, insets: self.listInsets, items: forYouRows.items, scrollTo: nil, anchorMode: anchorMode, animatesInsertions: animatesInsertions, transition: transition)
         self.recheckForYouEdgeIfGrown(count: forYouRows.items.count)
         self.trackForYouNewPosts()
         self.updateForYouPill(transition: .immediate)
+        self.translateVisiblePosts()
         // A pass that places an ad on screen fires no scroll callback: the ad is seen (and keeps its post) now, before
         // a batch landing above could move it off the screen.
         self.reportAdViews()

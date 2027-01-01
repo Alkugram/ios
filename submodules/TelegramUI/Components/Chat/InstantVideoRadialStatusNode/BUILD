@@ -16,6 +16,7 @@ swift_library(
         "//submodules/MediaPlayer:UniversalMediaPlayer",
         "//submodules/LegacyComponents",
         "//submodules/UIKitRuntimeUtils",
+        "//submodules/TelegramUI/Components/Chat/RoundVideoShape",
     ],
     visibility = [
         "//visibility:public",

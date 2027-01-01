@@ -7,6 +7,18 @@ import CoreListComponentHost
 import NewsFeedSupport
 import NewsFeedComponents
 
+/// AlkuGram: "Translate posts in other languages into …?", among the first posts of For you.
+struct NewsTranslateOffer {
+    static let identity = AnyHashable("translate-offer")
+    /// The question stands after this many posts.
+    static let postsAbove = 3
+
+    let title: String
+    let acceptTitle: String
+    let declineTitle: String
+    let answer: (Bool) -> Void
+}
+
 /// The For you feed's state, resolved messages and interest selection, and the rows they make.
 final class NewsForYouFeedBinding {
     private let context: AccountContext
@@ -346,7 +358,7 @@ final class NewsForYouFeedBinding {
 
     /// The rows, or none while the first load is under way (`isLoading`): the list's skeleton stands in then. Nothing
     /// at all, not even the skeleton, until the cached feed is read, so cached posts appear without an animation.
-    func items(environment: NewsFeedItemEnvironment) -> (items: [CoreListComponentItem], isLoading: Bool, hasPosts: Bool) {
+    func items(environment: NewsFeedItemEnvironment, translateOffer: NewsTranslateOffer? = nil) -> (items: [CoreListComponentItem], isLoading: Bool, hasPosts: Bool) {
         let presentationData = environment.presentationData
         let theme = presentationData.theme
         guard let state = self.state, state.didLoadSnapshot else {
@@ -400,6 +412,7 @@ final class NewsForYouFeedBinding {
             #endif
             return nil
         })
+        var postsAbove = 0
         for (index, row) in rows.enumerated() {
             switch row {
             case let .post(entry):
@@ -414,6 +427,16 @@ final class NewsForYouFeedBinding {
                     hasPosts = true
                     if let ad, let adItem = newsAdItem(ad: ad, environment: environment, separatorFromEdge: aboveInterests), usedIdentities.insert(adItem.identity).inserted {
                         result.append(adItem)
+                    }
+                    postsAbove += 1
+                    if postsAbove == NewsTranslateOffer.postsAbove, let translateOffer {
+                        result.append(CoreListComponentItem(identity: NewsTranslateOffer.identity, component: AnyComponent(NewsTranslateOfferComponent(
+                            theme: theme,
+                            title: translateOffer.title,
+                            acceptTitle: translateOffer.acceptTitle,
+                            declineTitle: translateOffer.declineTitle,
+                            answer: translateOffer.answer
+                        ))))
                     }
                 }
             case .interests:

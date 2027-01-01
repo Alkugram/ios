@@ -26,8 +26,10 @@ public enum PeerInfoPaneKey: Int32 {
     case storyArchive
     /// AlkuGram: groups and channels you administer that the user is in.
     case alkuGramAdminChats
+    #if !ALKUGRAM_APPSTORE
     /// AlkuGram: the user's stories that expired or were deleted, as this device saw them.
     case alkuGramExpiredStories
+    #endif
     
     public init(tab: TelegramProfileTab) {
         switch tab {
@@ -126,9 +128,14 @@ public protocol PeerInfoPaneNode: ASDisplayNode {
     /// The tab's scrolling on CoreList's engine, if it has one (the profile page links to it: a pinned tab dragged
     /// down past its top moves the page, render-server motion plan 2). Nil: the tab keeps every drag.
     var scrollEngine: PhysicsScrollEngine? { get }
+    /// AlkuGram: the tab is being reordered and its order changed: leaving now would lose it.
+    var hasUnsavedOrder: Bool { get }
 }
 
 public extension PeerInfoPaneNode {
+    var hasUnsavedOrder: Bool {
+        return false
+    }
     var navigationContentNode: PeerInfoPanelNodeNavigationContentNode? {
         return nil
     }

@@ -42,13 +42,10 @@ func mergedServerMessageUpdate(previous previousMessage: Message, updated messag
     }
 
     #if !ALKUGRAM_APPSTORE
-    // AlkuGram: keep every previous text so the chat can show what was edited.
-    let previousHistory = (previousMessage.attributes.first(where: { $0 is EditHistoryMessageAttribute }) as? EditHistoryMessageAttribute)?.previousTexts ?? []
+    // AlkuGram: keep every previous text and photo so the chat can show what was edited.
     updatedAttributes.removeAll(where: { $0 is EditHistoryMessageAttribute })
-    if previousMessage.text != message.text && !previousMessage.text.isEmpty && (alkuGramTracksBotMessages() || !alkuGramIsBotMessage(previousMessage)) {
-        updatedAttributes.append(EditHistoryMessageAttribute(previousTexts: Array((previousHistory + [previousMessage.text]).suffix(EditHistoryMessageAttribute.maxStoredVersions))))
-    } else if !previousHistory.isEmpty {
-        updatedAttributes.append(EditHistoryMessageAttribute(previousTexts: Array(previousHistory.suffix(EditHistoryMessageAttribute.maxStoredVersions))))
+    if let editHistory = EditHistoryMessageAttribute.updated(previousText: previousMessage.text, updatedText: message.text, previousMedia: previousMessage.media, updatedMedia: updatedMedia, previousAttributes: previousMessage.attributes, records: alkuGramTracksBotMessages() || !alkuGramIsBotMessage(previousMessage)) {
+        updatedAttributes.append(editHistory)
     }
     #endif
 

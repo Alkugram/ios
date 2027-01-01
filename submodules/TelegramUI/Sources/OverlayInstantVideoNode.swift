@@ -9,6 +9,8 @@ import UniversalMediaPlayer
 import TelegramUIPreferences
 import TelegramAudio
 import AccountContext
+import TelegramUniversalVideoContent
+import RoundVideoShape
 
 final class OverlayInstantVideoNode: OverlayMediaItemNode {
     private let content: UniversalVideoContent
@@ -16,6 +18,8 @@ final class OverlayInstantVideoNode: OverlayMediaItemNode {
     private let decoration: OverlayInstantVideoDecoration
     
     private let close: () -> Void
+    
+    private var shapeDisposable: Disposable?
     
     private var validLayoutSize: CGSize?
     
@@ -71,6 +75,21 @@ final class OverlayInstantVideoNode: OverlayMediaItemNode {
         }
         
         self.videoNode.canAttachContent = true
+        
+        if let content = content as? NativeVideoContent, content.fileReference.media.roundVideoDisplay != nil {
+            self.shapeDisposable = (roundVideoDisplayTimeline(context: context, file: content.fileReference.media)
+            |> deliverOnMainQueue).startStrict(next: { [weak self] timeline in
+                self?.decoration.shape = timeline.flatMap { timeline in
+                    return { time in
+                        return timeline.state(at: time).shape
+                    }
+                }
+            })
+        }
+    }
+    
+    deinit {
+        self.shapeDisposable?.dispose()
     }
     
     override func didLoad() {

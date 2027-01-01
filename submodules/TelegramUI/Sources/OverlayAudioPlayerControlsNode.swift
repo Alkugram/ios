@@ -804,7 +804,7 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
         let (themedTitleString, themedDescriptionString, hasArtist, caption) = stringsForDisplayData(self.displayData, presentationData: self.presentationData)
         var titleString = themedTitleString
         var descriptionString = themedDescriptionString
-        if let textColor = self.alkuGramPluginStyle?.textColor {
+        if let textColor = self.alkuGramPlayerStyle?.textColor {
             titleString = titleString.map { alkuGramRecolored($0, textColor) }
             descriptionString = descriptionString.map { alkuGramRecolored($0, textColor.withAlphaComponent(0.65)) }
         }
@@ -1366,50 +1366,50 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
     private var alkuGramFullScreen = false
 
     /// AlkuGram: a plugin's look for the player (`AlkuGramPlayerStyleStore`); nil is the theme's own.
-    private var alkuGramPluginStyle: AlkuGramPlayerStyle?
+    private var alkuGramPlayerStyle: AlkuGramPlayerStyle?
 
     private var alkuGramPrimaryColor: UIColor {
-        return self.alkuGramPluginStyle?.textColor ?? self.presentationData.theme.list.itemPrimaryTextColor
+        return self.alkuGramPlayerStyle?.textColor ?? self.presentationData.theme.list.itemPrimaryTextColor
     }
 
     private var alkuGramSecondaryColor: UIColor {
-        return self.alkuGramPluginStyle?.textColor?.withAlphaComponent(0.6) ?? self.presentationData.theme.list.itemSecondaryTextColor
+        return self.alkuGramPlayerStyle?.textColor?.withAlphaComponent(0.6) ?? self.presentationData.theme.list.itemSecondaryTextColor
     }
 
     private var alkuGramAccentColor: UIColor {
-        return self.alkuGramPluginStyle?.accent ?? self.presentationData.theme.list.itemAccentColor
+        return self.alkuGramPlayerStyle?.accent ?? self.presentationData.theme.list.itemAccentColor
     }
 
     private var alkuGramProgressColor: UIColor {
-        return self.alkuGramPluginStyle?.accent ?? self.alkuGramPrimaryColor
+        return self.alkuGramPlayerStyle?.accent ?? self.alkuGramPrimaryColor
     }
 
     private var alkuGramScrubberBackgroundColor: UIColor {
-        if let textColor = self.alkuGramPluginStyle?.textColor {
+        if let textColor = self.alkuGramPlayerStyle?.textColor {
             return textColor.withAlphaComponent(0.2)
         }
         return self.presentationData.theme.list.controlSecondaryColor.withMultipliedAlpha(0.5)
     }
 
     private var alkuGramPlayIconColor: UIColor {
-        if let style = self.alkuGramPluginStyle, style.buttonStyle == .filled, let accent = style.accent {
+        if let style = self.alkuGramPlayerStyle, style.buttonStyle == .filled, let accent = style.accent {
             return accent.lightness > 0.7 ? .black : .white
         }
         return self.alkuGramPrimaryColor
     }
 
-    func alkuGramApplyPluginStyle(_ style: AlkuGramPlayerStyle?) {
-        guard self.alkuGramPluginStyle != style else {
+    func alkuGramApplyPlayerStyle(_ style: AlkuGramPlayerStyle?) {
+        guard self.alkuGramPlayerStyle != style else {
             return
         }
-        self.alkuGramPluginStyle = style
+        self.alkuGramPlayerStyle = style
         self.alkuGramRecolor()
         self.previousCaption = nil
         self.updateLabels(transition: .immediate)
     }
 
     private func alkuGramRecolor() {
-        let style = self.alkuGramPluginStyle
+        let style = self.alkuGramPlayerStyle
         let defaultCircle = self.presentationData.theme.list.controlSecondaryColor.withAlphaComponent(0.35)
         let accent = style?.accent
         let circle: UIColor

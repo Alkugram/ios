@@ -1,4 +1,5 @@
 import Foundation
+import MtProtoKit
 import Postbox
 import SwiftSignalKit
 import TelegramApi
@@ -58,8 +59,16 @@ enum AlkuGramApi {
                         }
                         return AlkuGramBoxed(value)
                     })
-                    |> map { boxed -> (Any?, [String: Any]?) in
-                        return (boxed.value, nil)
+                    |> mapToSignal { (boxed: AlkuGramBoxed) -> Signal<(Any?, [String: Any]?), MTRpcError> in
+                        let answer: (Any?, [String: Any]?) = (boxed.value, nil)
+                        guard let applied = self.applyDeletedHistory(request: prepared, result: boxed.value, context: context) else {
+                            return .single(answer)
+                        }
+                        return applied
+                        |> map { _ -> (Any?, [String: Any]?) in
+                            return answer
+                        }
+                        |> castError(MTRpcError.self)
                     }
                     |> `catch` { error -> Signal<(Any?, [String: Any]?), NoError> in
                         return .single((nil, ["code": Int(error.errorCode), "text": error.errorDescription ?? ""]))
@@ -77,6 +86,31 @@ enum AlkuGramApi {
                 self.finish(key)
             }
         })
+    }
+
+    /// A finished `messages.deleteHistory` of a private chat, applied to this device. Nil for any other request, and
+    /// while the server still has a part to delete (`offset`): the plugin repeats the call then.
+    private static func applyDeletedHistory(request: Any, result: Any, context: AccountContext) -> Signal<Void, NoError>? {
+        #if ALKUGRAM_APPSTORE
+        return nil
+        #else
+        guard let request = AlkuGramTL.dictionary(request), request["_"] as? String == "messages.deleteHistory", let result = AlkuGramTL.dictionary(result) else {
+            return nil
+        }
+        func integer(_ value: Any?) -> Int64? {
+            return value.flatMap { AlkuGramTL.integer($0) }
+        }
+        guard let peer = request["peer"].flatMap({ AlkuGramTL.dictionary($0) }), peer["_"] as? String == "inputPeerUser", let userId = integer(peer["user_id"]) else {
+            return nil
+        }
+        guard integer(request["min_date"]) == nil, integer(request["max_date"]) == nil, integer(result["offset"]) == 0, let pts = integer(result["pts"]), let ptsCount = integer(result["pts_count"]) else {
+            return nil
+        }
+        let justClear = (request["just_clear"] as? NSNumber)?.boolValue ?? false
+        let maxId = Int32(clamping: integer(request["max_id"]) ?? 0)
+        let peerId = PeerId(namespace: Namespaces.Peer.CloudUser, id: PeerId.Id._internalFromInt64Value(userId))
+        return alkuGramApplyPluginDeletedHistory(account: context.account, peerId: peerId, maxId: maxId, justClear: justClear, pts: Int32(clamping: pts), ptsCount: Int32(clamping: ptsCount))
+        #endif
     }
 
     private enum PeerOutcome {

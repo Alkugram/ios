@@ -72,6 +72,7 @@ final class SpeechToTextSettingsScreenComponent: Component {
         private let languagesSection = ComponentView<Empty>()
         private let deleteSection = ComponentView<Empty>()
         private let voiceMessagesSection = ComponentView<Empty>()
+        private let paragraphsSection = ComponentView<Empty>()
 
         private var isUpdating: Bool = false
 
@@ -801,6 +802,23 @@ final class SpeechToTextSettingsScreenComponent: Component {
                         },
                         accessibility: ComponentAccessibility(traits: !onDevice ? .selected : [])
                     )))
+                ]
+            ))
+            contentHeight += sectionSpacing
+
+            place(self.paragraphsSection, component: ListSectionComponent(
+                theme: theme,
+                style: .glass,
+                header: nil,
+                footer: footer(NSAttributedString(string: strings.SpeechToText_ParagraphsInfo, font: footerFont, textColor: theme.list.freeTextColor)),
+                items: [
+                    toggleItem(title: strings.SpeechToText_Paragraphs, isOn: self.settings.paragraphs, action: { [weak self] value in
+                        self?.updateSettings { current in
+                            var updated = current
+                            updated.paragraphs = value
+                            return updated
+                        }
+                    })
                 ]
             ))
 

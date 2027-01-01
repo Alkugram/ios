@@ -4519,6 +4519,10 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         return controller
     }
     
+    public func makeGiftMarketController(context: AccountContext, link: URL?) -> ViewController {
+        return GiftStoreScreen(context: context, peerId: context.account.peerId, gift: nil, link: link.map(GiftMarketLink.init(url:)))
+    }
+    
     public func makePremiumPrivacyControllerController(context: AccountContext, subject: PremiumPrivacySubject, peerId: EnginePeer.Id) -> ViewController {
         let mappedSubject: PremiumPrivacyScreen.Subject
         let introSource: PremiumIntroSource

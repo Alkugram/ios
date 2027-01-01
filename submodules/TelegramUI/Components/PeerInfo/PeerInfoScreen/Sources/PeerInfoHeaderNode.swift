@@ -792,8 +792,8 @@ final class PeerInfoHeaderNode: ASDisplayNode {
         
         let currentSavedMusic = self.profileMusic(peer: peer, screenData: screenData)
         let currentWalletBalance: Int64?
-        if !self.isSettings, let balance = (screenData?.cachedData as? CachedUserData)?.walletCard?.balance, balance >= 100_000_000 {
-            currentWalletBalance = balance
+        if !self.isSettings, let walletCard = (screenData?.cachedData as? CachedUserData)?.walletCard, walletCard.totalBalance >= 100_000_000 {
+            currentWalletBalance = walletCard.totalBalance
         } else {
             currentWalletBalance = nil
         }

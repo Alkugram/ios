@@ -16,6 +16,10 @@ private let cubeSide: CGFloat = 110.0
 struct GiftItem: Equatable {
     let gift: StarGift.UniqueGift
     let reference: StarGiftReference
+    /// Just bought from the wallet: the chain has not confirmed it yet.
+    var isOnchainPurchase: Bool = false
+    /// On its way (the purchase, or the move from the wallet to the profile): it can be neither crafted nor taken out.
+    var isPending: Bool = false
 }
 
 final class CraftTableComponent: Component {
@@ -404,7 +408,7 @@ final class CraftTableComponent: Component {
                             action: {
                                 component.select(Int32(index))
                             },
-                            removeAction: index > 0 ? {
+                            removeAction: index > 0 && gift?.isPending != true ? {
                                 component.remove(Int32(index))
                             } : nil
                         )
@@ -511,6 +515,7 @@ final class GiftSlotComponent: Component {
         private var badge: ComponentView<Empty>?
         private var removeIcon: ComponentView<Empty>?
         private let removeButton = HighlightTrackingButton()
+        private var pendingView: UIView?
         
         private var component: GiftSlotComponent?
         private weak var state: EmptyComponentState?
@@ -749,6 +754,40 @@ final class GiftSlotComponent: Component {
                     }
                 }
             }
+            
+            if component.gift?.isPending == true {
+                let pendingView: UIView
+                if let current = self.pendingView {
+                    pendingView = current
+                } else {
+                    pendingView = UIView()
+                    pendingView.isUserInteractionEnabled = false
+                    pendingView.backgroundColor = UIColor(white: 0.0, alpha: 0.45)
+                    pendingView.layer.cornerRadius = 28.0
+                    pendingView.layer.cornerCurve = .continuous
+                    let indicatorView = UIActivityIndicatorView(style: .medium)
+                    indicatorView.color = .white
+                    indicatorView.startAnimating()
+                    pendingView.addSubview(indicatorView)
+                    self.pendingView = pendingView
+                    if !transition.animation.isImmediate {
+                        transition.animateAlpha(view: pendingView, from: 0.0, to: 1.0)
+                    }
+                }
+                if let badgeView = self.badge?.view, badgeView.superview === self.backgroundView.contentView {
+                    self.backgroundView.contentView.insertSubview(pendingView, belowSubview: badgeView)
+                } else {
+                    self.backgroundView.contentView.addSubview(pendingView)
+                }
+                pendingView.frame = CGRect(origin: .zero, size: backgroundFrame.size)
+                pendingView.subviews.first?.center = CGPoint(x: backgroundFrame.width * 0.5, y: backgroundFrame.height * 0.5)
+            } else if let pendingView = self.pendingView {
+                self.pendingView = nil
+                transition.setAlpha(view: pendingView, alpha: 0.0, completion: { _ in
+                    pendingView.removeFromSuperview()
+                })
+            }
+            self.removeIcon?.view?.isHidden = component.removeAction == nil
             
             self.isUserInteractionEnabled = !component.isCrafting
             self.button.frame = CGRect(origin: .zero, size: availableSize)

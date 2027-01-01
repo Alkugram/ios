@@ -1269,6 +1269,8 @@ public protocol ChatController: ViewController {
     var includeSavedPeersInSearchResults: Bool { get set }
     var showListEmptyResults: Bool { get set }
     func beginMessageSearch(_ query: String)
+    /// Edit of a message's menu, from outside the chat: starts once the message is in the history.
+    func beginEditingMessage(id: EngineMessage.Id)
     
     func updatePresentationMode(_ mode: ChatControllerPresentationMode)
     func displayPromoAnnouncement(text: String)

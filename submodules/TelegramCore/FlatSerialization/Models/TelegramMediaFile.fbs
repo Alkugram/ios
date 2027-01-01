@@ -20,6 +20,7 @@ table TelegramMediaFile {
     size:int64 (id: 8);
     attributes:[TelegramMediaFileAttribute] (id: 9);
     alternativeRepresentations:[TelegramMediaFile] (id: 10);
+    videoMessageDisplay:[ubyte] (id: 11);
 }
 
 root_type TelegramMediaFile;

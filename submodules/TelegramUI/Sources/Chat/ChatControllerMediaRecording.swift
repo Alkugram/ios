@@ -179,12 +179,16 @@ extension ChatControllerImpl {
                     updatedPresentationData: self.updatedPresentationData,
                     allowLiveUpload: allowLiveUpload,
                     viewOnceAvailable: viewOnceAvailable,
+                    effectsAvailable: self.chatLocation.peerId?.namespace != Namespaces.Peer.SecretChat,
                     inputPanelFrame: (currentInputPanelFrame, self.chatDisplayNode.inputNode != nil),
                     chatNode: self.chatDisplayNode,
                     completion: { [weak self] message, silentPosting, scheduleTime, repeatPeriod in
                         guard let self, let videoController = self.videoRecorderValue else {
                             return
                         }
+                        // AlkuGram: the preview of a paused recording plays on for as long as this signal holds its screen, and
+                        // where it starts over the draft with its trimming bar came back after the message was sent.
+                        self.recorderDataDisposable.set(nil)
                         
                         guard var message else {
                             self.recorderFeedback?.error()

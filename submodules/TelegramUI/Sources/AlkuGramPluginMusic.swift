@@ -116,7 +116,7 @@ final class AlkuGramPluginMusic {
     }
 
     static var providersAllowed: Bool {
-        return !AlkuGramSettingsStore.isAppStoreBuild
+        return true
     }
 
     // MARK: - Commands (any queue)
@@ -140,7 +140,7 @@ final class AlkuGramPluginMusic {
             }
             return AlkuGramPluginMusic.jsonString(snapshot.map(AlkuGramPluginMusic.withLivePosition) ?? [:])
         case "player.info":
-            return AlkuGramPluginMusic.jsonString(["providers": AlkuGramPluginMusic.providersAllowed, "app_store": AlkuGramSettingsStore.isAppStoreBuild])
+            return AlkuGramPluginMusic.jsonString(["providers": AlkuGramPluginMusic.providersAllowed, "app_store": false])
         default:
             break
         }

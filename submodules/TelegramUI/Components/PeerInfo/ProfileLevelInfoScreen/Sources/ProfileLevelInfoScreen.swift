@@ -67,6 +67,8 @@ private final class SheetContent: Component {
         
         // AlkuGram: pending-rating details and the list of upcoming levels.
         private var pendingDetailsText: ComponentView<Empty>?
+        // AlkuGram: roughly how much the rating's stars cost.
+        private var spentText: ComponentView<Empty>?
         // AlkuGram: own stars history, to split pending points by crediting date.
         fileprivate var alkuGramTransactionsContext: StarsTransactionsContext?
         fileprivate var alkuGramTransactionsDisposable: Disposable?
@@ -646,6 +648,41 @@ private extension SheetContent.View {
         }
         if let nextLevelStars = rating.nextLevelStars, level + 1 < thresholds.count {
             thresholds[level + 1] = nextLevelStars
+        }
+        
+        // A rating point is a star spent. A star costs 1.5 cents on Fragment and about 2 cents in the App Store.
+        if AlkuGramSettingsStore.shared.current.showRatingSpent, rating.stars > 0 {
+            let spentText: ComponentView<Empty>
+            if let current = self.spentText {
+                spentText = current
+            } else {
+                spentText = ComponentView()
+                self.spentText = spentText
+            }
+            let low = alkuGramFormatStars(max(1, Int64((Double(rating.stars) * 0.015).rounded())))
+            let high = alkuGramFormatStars(max(1, Int64((Double(rating.stars) * 0.02).rounded())))
+            let range = low == high ? "$\(low)" : "$\(low)–\(high)"
+            contentHeight += 16.0
+            let size = spentText.update(
+                transition: .immediate,
+                component: AnyComponent(MultilineTextComponent(
+                    text: .plain(NSAttributedString(string: alkuL("Потрачено примерно \(range)", "Spent roughly \(range)", "大约消费 \(range)", "أُنفق تقريبًا \(range)"), font: Font.semibold(15.0), textColor: theme.list.itemPrimaryTextColor)),
+                    horizontalAlignment: .center,
+                    maximumNumberOfLines: 0
+                )),
+                environment: {},
+                containerSize: CGSize(width: width, height: 100.0)
+            )
+            if let view = spentText.view {
+                if view.superview == nil {
+                    self.addSubview(view)
+                }
+                view.frame = CGRect(origin: CGPoint(x: floor((availableSize.width - size.width) * 0.5), y: contentHeight), size: size)
+            }
+            contentHeight += size.height
+        } else if let spentText = self.spentText {
+            self.spentText = nil
+            spentText.view?.removeFromSuperview()
         }
         
         // Pending points: exact date, amount, and where they will put the rating.

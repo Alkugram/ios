@@ -68,6 +68,7 @@ public final class AlkuGramPlayerStyleStore {
         return self.entries.last?.style
     }
 
+    #if !ALKUGRAM_APPSTORE
     public func set(owner: String, style: AlkuGramPlayerStyle?) {
         let previous = self.current
         self.entries.removeAll(where: { $0.owner == owner })
@@ -78,4 +79,5 @@ public final class AlkuGramPlayerStyleStore {
             NotificationCenter.default.post(name: AlkuGramPlayerStyleStore.didChangeNotification, object: nil)
         }
     }
+    #endif
 }

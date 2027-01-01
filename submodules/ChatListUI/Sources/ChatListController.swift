@@ -842,7 +842,11 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                 return
             }
             var items: [ContextMenuItem] = []
-            if let id = id {
+            if let id = id, alkuGramIsLocalFolderId(id) {
+                items.append(contentsOf: alkuGramLocalTabMenuItems(context: self.context, id: id, push: { [weak self] c in
+                    self?.push(c)
+                }))
+            } else if let id = id {
                 #if !ALKUGRAM_APPSTORE
                 // AlkuGram: lock the folder with Face ID / the passcode.
                 let isLocked = AlkuGramChatRules.shared.isFolderLocked(id)
@@ -3691,7 +3695,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
         if let reorderedFilterIds = reorderedFilterIdsValue {
             let _ = (self.context.engine.peers.updateChatListFiltersInteractively { stateFilters in
                 var updatedFilters: [ChatListFilter] = []
-                for id in alkuGramKeepingAllChatsPosition(reorderedFilterIds, stateFilters: stateFilters) {
+                for id in alkuGramKeepingAllChatsPosition(reorderedFilterIds.filter { !alkuGramIsLocalFolderId($0) }, stateFilters: stateFilters) {
                     if let index = stateFilters.firstIndex(where: { $0.id == id }) {
                         updatedFilters.append(stateFilters[index])
                     }
@@ -4021,7 +4025,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
     
     private var initializedFilters = false
     private func reloadFilters(firstUpdate: (() -> Void)? = nil) {
-        let filterItems = chatListFilterItems(context: self.context)
+        let filterItems = chatListFilterItems(context: self.context, alkuGramLocalTabs: true)
         var notifiedFirstUpdate = false
         self.filterDisposable.set((combineLatest(queue: .mainQueue(),
             filterItems,
@@ -4037,7 +4041,8 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
             let isPremium = peerView.peers[peerView.peerId]?.isPremium
             strongSelf.isPremium = isPremium ?? false
             
-            let (_, items) = countAndFilterItems
+            // AlkuGram: the automatic and label tabs are outside Telegram's folder limit.
+            let (items, filtersLimit) = alkuGramResolvedFolderItems(countAndFilterItems.1, isPremium: isPremium, limit: limits.maxFoldersCount)
             var filterItems: [ChatListFilterTabEntry] = []
             
             for (filter, unreadCount, hasUnmutedUnread) in items {
@@ -4054,7 +4059,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
             }
             
             // AlkuGram: All Chats left out of the bar while a folder of the user's own is there to show.
-            let allChatsHidden = allChatsHiddenSetting && filterItems.contains(where: { if case .filter = $0 { return true } else { return false } })
+            let allChatsHidden = allChatsHiddenSetting && filterItems.contains(where: { if case let .filter(id, _, _) = $0 { return !alkuGramIsLocalFolderId(id) } else { return false } })
             filterItems = alkuGramResolvedFolderTabEntries(filterItems, hidden: allChatsHidden)
             strongSelf.alkuGramAllChatsHidden = allChatsHidden
             
@@ -4064,7 +4069,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                 resolvedItems = []
             }
             
-            let firstItem = countAndFilterItems.1.first?.0 ?? .allChats
+            let firstItem = items.first?.0 ?? .allChats
             var firstItemEntryId: ChatListFilterTabEntryId
             switch firstItem {
                 case .allChats:
@@ -4101,7 +4106,6 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                     selectedEntryId = first.id
                 }
             }
-            let filtersLimit = isPremium == false ? limits.maxFoldersCount : nil
             strongSelf.tabContainerData = (resolvedItems, false, filtersLimit)
             var availableFilters: [ChatListContainerNodeFilter] = []
             var hasAllChats = false
@@ -4564,6 +4568,10 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
     }
     
     func askForFilterRemoval(id: Int32) {
+        if alkuGramIsLocalFolderId(id) {
+            alkuGramHideLocalTab(context: self.context, id: id)
+            return
+        }
         let apply: () -> Void = { [weak self] in
             guard let strongSelf = self else {
                 return
@@ -7451,7 +7459,7 @@ private final class ChatListLocationContext {
                     isReorderingTabs,
                     peerStatus,
                     parentController.updatedPresentationData.1,
-                    storyPostingAvailable
+                    alkuGramHeaderButtonUpdates(with: storyPostingAvailable)
                 ).startStrict(next: { [weak self] networkState, proxy, passcode, stateAndFilterId, isReorderingTabs, peerStatus, presentationData, storyPostingAvailable in
                     guard let self else {
                         return
@@ -7880,7 +7888,7 @@ private final class ChatListLocationContext {
                     alkuGramOpenHiddenChats(context: context, navigationController: parentController.navigationController as? NavigationController)
                 }
                 #endif
-                self.alkuGramButton = NavigationBarComponent.Button(id: "alkugram",
+                self.alkuGramButton = !alkuGramShowsHeaderButton(context: context) ? nil : NavigationBarComponent.Button(id: "alkugram",
                     content: .image(alkuGramNavigationLogoImage),
                     action: { [weak self] _ in
                         guard let self, let parentController = self.parentController else {
@@ -8303,6 +8311,22 @@ public func resolveChatListNavigationTarget(navigationController: NavigationCont
     return nil
 }
 
+
+/// AlkuGram: whether the chat list's header has the AlkuGram button. Settings v2 (a debug option) has no row to open the
+/// menu from, so the button stays there.
+public func alkuGramShowsHeaderButton(context: AccountContext) -> Bool {
+    return AlkuGramSettingsStore.shared.current.showHeaderButton || context.sharedContext.immediateExperimentalUISettings.settingsV2
+}
+
+/// AlkuGram: `signal`, sent again when the setting that shows the AlkuGram button in the chat list's header changes.
+public func alkuGramHeaderButtonUpdates<T>(with signal: Signal<T, NoError>) -> Signal<T, NoError> {
+    return combineLatest(signal, AlkuGramSettingsStore.shared.settings
+    |> map(\.showHeaderButton)
+    |> distinctUntilChanged)
+    |> map { value, _ -> T in
+        return value
+    }
+}
 
 /// AlkuGram: the client's logo for the chat list bar, kept in its own colors as a 28pt circle. One shared image,
 /// so the bar's content compares equal across updates.

@@ -364,6 +364,8 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
     /// A wallpaper its host owns (a profile's chat tabs): `chatBackgroundNode` is its node, which the chat only reads
     /// (bubble and service backgrounds, content stats), and its look replaces the chat's own.
     let externalWallpaper: ChatExternalWallpaper?
+    /// AlkuGram: set while a sticker or a GIF confirmed in its preview is being sent.
+    var alkuGramIsConfirmedMediaSend = false
     public private(set) var controllerInteraction: ChatControllerInteraction?
     var interfaceInteraction: ChatPanelInterfaceInteraction?
     
@@ -456,6 +458,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
     
     var chatUnreadCountDisposable: Disposable?
     
+    #if !ALKUGRAM_APPSTORE
     /// AlkuGram: "send several times" request, consumed by the next composer send.
     struct AlkuGramRepeatSend {
         let count: Int
@@ -463,6 +466,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         let requestedAt: Double
     }
     var alkuGramPendingRepeatSend: AlkuGramRepeatSend?
+    #endif
     var buttonUnreadCountDisposable: Disposable?
     var chatUnreadMentionCountDisposable: Disposable?
     /// This chat's context in the view tracker's on-screen counter keys (its key, or its forum topic's, is confirmed
@@ -604,6 +608,10 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
     weak var currentPinchSourceItemNode: ListViewItemNode?
     
     var screenCaptureManager: ScreenCaptureDetectionManager?
+    /// Covers the chat with the login codes while a call is on or the screen is recorded.
+    private var securityCodeOverlay: ChatSecurityCodeOverlayView?
+    private var securityCodeExposureDisposable: Disposable?
+    private var securityCodesAreExposed = false
     
     var volumeButtonsListener: VolumeButtonsListener?
     
@@ -2650,6 +2658,19 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                 }
             }
             
+            // AlkuGram: a tap first shows the sticker large; the menu's button sends it.
+            if AlkuGramSettingsStore.shared.current.confirmStickerSend, !strongSelf.alkuGramIsConfirmedMediaSend, !silentPosting, !schedule {
+                strongSelf.alkuGramPresentStickerPreview(file: fileReference.media, send: { [weak strongSelf] in
+                    guard let strongSelf, let controllerInteraction = strongSelf.controllerInteraction else {
+                        return
+                    }
+                    strongSelf.alkuGramIsConfirmedMediaSend = true
+                    let _ = controllerInteraction.sendSticker(fileReference, false, false, query, clearInput, nil, nil, nil, bubbleUpEmojiOrStickersets)
+                    strongSelf.alkuGramIsConfirmedMediaSend = false
+                })
+                return false
+            }
+            
             var attributes: [MessageAttribute] = []
             if let query = query {
                 attributes.append(EmojiSearchQueryMessageAttribute(query: query))
@@ -2923,6 +2944,18 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                     }
                 }
                 
+                if AlkuGramSettingsStore.shared.current.confirmGifSend, !strongSelf.alkuGramIsConfirmedMediaSend, !silentPosting, !schedule {
+                    strongSelf.alkuGramConfirmGif(send: { [weak strongSelf, weak sourceView] in
+                        guard let strongSelf, let controllerInteraction = strongSelf.controllerInteraction else {
+                            return
+                        }
+                        strongSelf.alkuGramIsConfirmedMediaSend = true
+                        let _ = controllerInteraction.sendGif(fileReference, sourceView ?? strongSelf.view, sourceRect, false, false)
+                        strongSelf.alkuGramIsConfirmedMediaSend = false
+                    })
+                    return false
+                }
+                
                 strongSelf.presentPaidMessageAlertIfNeeded(completion: { [weak self] postpone in
                     guard let strongSelf = self else {
                         return
@@ -2977,6 +3010,18 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                     strongSelf.interfaceInteraction?.openBoostToUnrestrict()
                     return false
                 }
+            }
+            
+            if AlkuGramSettingsStore.shared.current.confirmGifSend, !strongSelf.alkuGramIsConfirmedMediaSend, !silentPosting {
+                strongSelf.alkuGramConfirmGif(send: { [weak strongSelf, weak sourceView] in
+                    guard let strongSelf, let controllerInteraction = strongSelf.controllerInteraction else {
+                        return
+                    }
+                    strongSelf.alkuGramIsConfirmedMediaSend = true
+                    let _ = controllerInteraction.sendBotContextResultAsGif(collection, result, sourceView ?? strongSelf.view, sourceRect, false, resetTextInputState)
+                    strongSelf.alkuGramIsConfirmedMediaSend = false
+                })
+                return false
             }
             
             strongSelf.enqueueChatContextResult(collection, result, hideVia: true, closeMediaInput: true, silentPosting: silentPosting, resetTextInputState: resetTextInputState)
@@ -7087,6 +7132,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
     }
 
     deinit {
+        self.securityCodeExposureDisposable?.dispose()
         self.isOnScreenPromise.set(false)
         let _ = ChatControllerCount.modify { value in
             return value - 1
@@ -7838,6 +7884,59 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             return true
         } else {
             return false
+        }
+    }
+
+    /// Installed with the first layout, before the chat is on screen: opened during a call it never shows a code. A
+    /// preview is covered as well.
+    private func setupSecurityCodeOverlayIfNeeded() {
+        guard self.securityCodeExposureDisposable == nil, chatHasSecurityCodes(self.chatLocation) else {
+            return
+        }
+        let disposable = MetaDisposable()
+        self.securityCodeExposureDisposable = disposable
+        disposable.set((TelegramUI.securityCodesAreExposed(context: self.context)
+        |> deliverOnMainQueue).startStrict(next: { [weak self] isExposed in
+            guard let self else {
+                return
+            }
+            self.securityCodesAreExposed = isExposed
+            self.updateSecurityCodeOverlay()
+        }))
+    }
+    
+    private func updateSecurityCodeOverlay() {
+        guard self.isNodeLoaded, let layout = self.validLayout else {
+            return
+        }
+        if self.securityCodesAreExposed {
+            let overlay: ChatSecurityCodeOverlayView
+            if let current = self.securityCodeOverlay {
+                overlay = current
+            } else {
+                overlay = ChatSecurityCodeOverlayView(goBack: { [weak self] in
+                    self?.dismiss()
+                })
+                self.securityCodeOverlay = overlay
+                self.view.endEditing(true)
+            }
+            if overlay.superview !== self.chatDisplayNode.view || self.chatDisplayNode.view.subviews.last !== overlay {
+                self.chatDisplayNode.view.addSubview(overlay)
+            }
+            overlay.frame = CGRect(origin: CGPoint(), size: layout.size)
+            var insets = layout.insets(options: [.statusBar])
+            insets.left += layout.safeInsets.left
+            insets.right += layout.safeInsets.right
+            insets.bottom = layout.intrinsicInsets.bottom
+            overlay.update(size: layout.size, insets: insets, theme: self.presentationData.theme, strings: self.presentationData.strings, showsButton: self.navigationController != nil && !self.isPreviewingMode)
+        } else if let overlay = self.securityCodeOverlay {
+            self.securityCodeOverlay = nil
+            overlay.isUserInteractionEnabled = false
+            UIView.animate(withDuration: 0.25, animations: {
+                overlay.alpha = 0.0
+            }, completion: { _ in
+                overlay.removeFromSuperview()
+            })
         }
     }
 
@@ -8643,6 +8742,10 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         }
         
         self.validLayout = layout
+        self.setupSecurityCodeOverlayIfNeeded()
+        defer {
+            self.updateSecurityCodeOverlay()
+        }
         
         switch self.presentationInterfaceState.mode {
         case .standard, .inline:
@@ -10259,6 +10362,15 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         let _ = self.context.engine.privacy.requestUpdatePeerIsBlocked(peerId: peerId, isBlocked: true).startStandalone()
     }
     
+    /// AlkuGram: a link's start of the bot, which waits for the Start button when the user asked for that.
+    func alkuGramStartBotFromLink(_ payload: String?) {
+        if AlkuGramSettingsStore.shared.current.confirmBotStart, let payload {
+            self.updateChatPresentationInterfaceState(animated: true, interactive: true, { $0.updatedBotStartPayload(payload) })
+        } else {
+            self.startBot(payload)
+        }
+    }
+    
     func startBot(_ payload: String?) {
         guard case let .peer(peerId) = self.chatLocation else {
             return
@@ -10333,7 +10445,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                 case let .withBotStartPayload(startPayload):
                     dismissWebAppControllers()
                     if case .peer(peerId.id) = strongSelf.chatLocation {
-                        strongSelf.startBot(startPayload.payload)
+                        strongSelf.alkuGramStartBotFromLink(startPayload.payload)
                     } else if let navigationController = strongSelf.effectiveNavigationController {
                         strongSelf.context.sharedContext.navigateToChatController(NavigateToChatControllerParams(navigationController: navigationController, context: strongSelf.context, chatLocation: .peer(peerId), botStart: startPayload, keepStack: .always))
                     }
@@ -10527,6 +10639,31 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
     @available(iOSApplicationExtension 11.0, iOS 11.0, *)
     public func dropInteraction(_ interaction: UIDropInteraction, sessionDidEnd session: UIDropSession) {
         self.chatDisplayNode.updateDropInteraction(isActive: false)
+    }
+    
+    public func beginEditingMessage(id: EngineMessage.Id) {
+        self.beginEditingMessage(id: id, attemptsLeft: 50)
+    }
+    
+    /// The history at the message may still be loading: it is waited for, up to 5 s.
+    private func beginEditingMessage(id: EngineMessage.Id, attemptsLeft: Int) {
+        guard self.isNodeLoaded, let interfaceInteraction = self.interfaceInteraction, let message = self.chatDisplayNode.historyNode.messageInCurrentHistoryView(id) else {
+            if attemptsLeft > 0 {
+                Queue.mainQueue().after(0.1, { [weak self] in
+                    self?.beginEditingMessage(id: id, attemptsLeft: attemptsLeft - 1)
+                })
+            }
+            return
+        }
+        // An album has one caption, on one of its messages: that one is edited, whichever was open in the viewer.
+        var editedId = id
+        if message.text.isEmpty, let group = self.chatDisplayNode.historyNode.messageGroupInCurrentHistoryView(id), group.count > 1 {
+            let captioned = group.filter { !$0.text.isEmpty }
+            if captioned.count < 2 {
+                editedId = (captioned.first ?? group[0]).id
+            }
+        }
+        interfaceInteraction.setupEditMessage(editedId, { _ in })
     }
     
     public func beginMessageSearch(_ query: String) {
@@ -11969,6 +12106,18 @@ extension ChatControllerImpl {
     /// AlkuGram: every composer send goes through here: hidden mode seals the texts first (on failure nothing goes
     /// out), and a chosen other account sends instead of this one. `enqueued` gets the messages as they went out.
     func alkuGramEnqueueMessages(peerId: EnginePeer.Id, messages: [EnqueueMessage], enqueued: (([EnqueueMessage]) -> Void)? = nil) -> Signal<[EngineMessage.Id?], NoError> {
+        #if !ALKUGRAM_APPSTORE
+        // Plugins see the photos first: a caption they change is sealed with the rest.
+        if let signal = self.alkuGramPhotoHooks(messages: messages, peerId: peerId, enqueue: { messages in
+            return self.alkuGramEnqueueProcessedMessages(peerId: peerId, messages: messages, enqueued: enqueued)
+        }) {
+            return signal
+        }
+        #endif
+        return self.alkuGramEnqueueProcessedMessages(peerId: peerId, messages: messages, enqueued: enqueued)
+    }
+
+    private func alkuGramEnqueueProcessedMessages(peerId: EnginePeer.Id, messages: [EnqueueMessage], enqueued: (([EnqueueMessage]) -> Void)?) -> Signal<[EngineMessage.Id?], NoError> {
         #if !ALKUGRAM_APPSTORE
         if AlkuGramHidden.shared.isHiddenMode(accountPeerId: self.context.account.peerId, peerId: peerId) {
             return self.alkuGramHiddenEnqueue(peerId: peerId, messages: messages, enqueue: { [weak self] messages in

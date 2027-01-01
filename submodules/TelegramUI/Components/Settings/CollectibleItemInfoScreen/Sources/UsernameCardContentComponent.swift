@@ -17,9 +17,12 @@ import GlassBarButtonComponent
 import TableComponent
 import ContextUI
 import UndoUI
+import PlainButtonComponent
+import WalletContext
 
 /// AlkuGram: the card of a collectible username, after Telegram for Android's: a header colored by the name, the
-/// purchase in a table and a button that copies the link. Fragment and sharing are in the "…" menu. A user's other
+/// purchase in a table and a button that copies the link. Fragment and sharing are in the "…" menu, and so is linking the
+/// username elsewhere when it is in the account's wallet. A user's other
 /// collectible usernames are a swipe away, as gifts are; `isPreview` shows the card an ordinary username would get.
 final class UsernameCardContentComponent: Component {
     typealias EnvironmentType = ViewControllerComponentContainer.Environment
@@ -63,6 +66,10 @@ final class UsernameCardContentComponent: Component {
         private var pageDotViews: [UIView] = []
         private var isSwitching = false
         fileprivate weak var pagePan: UIPanGestureRecognizer?
+        
+        private var linkFlows: [String: UsernameLinkFlow] = [:]
+        private var linkTargets: Promise<CollectibleUsernameTargets>?
+        private var botPaymentEventsDisposable: Disposable?
         
         private var username: String {
             guard let component = self.component else {
@@ -207,6 +214,93 @@ final class UsernameCardContentComponent: Component {
         deinit {
             self.purchaseRateTasks.forEach { $0.cancel() }
             self.infoDisposables.values.forEach { $0.dispose() }
+            self.botPaymentEventsDisposable?.dispose()
+        }
+        
+        /// Whether the account can link the username: its NFT is in the account's own wallet.
+        private func canLink(username: String) -> Bool {
+            guard let component = self.component, !component.isPreview, let info = self.infos[username], let walletContext = component.context.walletContext, case .wallet = walletContext.stateValue.phase else {
+                return false
+            }
+            if info.isAssignedToMyWallet || walletUsernameCollectible(walletContext: walletContext, username: username) != nil {
+                return true
+            }
+            return info.ownerAddress.flatMap { WalletContext.isSelfTransfer(recipient: $0, walletAddress: walletContext.stateValue.walletAddress) } ?? false
+        }
+        
+        private func reloadInfo(username: String) {
+            guard let component = self.component else {
+                return
+            }
+            self.infoDisposables[username]?.dispose()
+            self.infoDisposables[username] = (component.context.engine.peers.getCollectibleUsernameInfo(username: username)
+            |> deliverOnMainQueue).start(next: { [weak self] info in
+                guard let self, let info else {
+                    return
+                }
+                self.infos[username] = info
+                self.state?.updated(transition: .immediate)
+            })
+        }
+        
+        private func openLinkTargets() {
+            let username = self.username
+            guard let component = self.component, let info = self.infos[username], self.canLink(username: username) else {
+                return
+            }
+            let targets: Promise<CollectibleUsernameTargets>
+            if let current = self.linkTargets {
+                targets = current
+            } else {
+                targets = Promise()
+                targets.set(component.context.engine.peers.collectibleUsernameTargets())
+                self.linkTargets = targets
+            }
+            let flow: UsernameLinkFlow
+            if let current = self.linkFlows[username] {
+                flow = current
+            } else {
+                flow = UsernameLinkFlow(context: component.context, username: username, getController: { [weak self] in
+                    return self?.environment?.controller()
+                }, updated: { [weak self] in
+                    self?.reloadInfo(username: username)
+                })
+                self.linkFlows[username] = flow
+            }
+            flow.openTargets(info: info, targets: targets.get())
+        }
+        
+        private func openLinkedPeer(_ peer: EnginePeer) {
+            guard let component = self.component, let controller = self.environment?.controller(), let navigationController = controller.navigationController as? NavigationController else {
+                return
+            }
+            let context = component.context
+            component.dismiss()
+            context.sharedContext.pushPeerInfoController(context: context, updatedPresentationData: nil, peer: peer, mode: .generic, avatarInitiallyExpanded: false, fromChat: false, requestsContext: nil, source: nil, push: { [weak navigationController] infoController in
+                navigationController?.pushViewController(infoController)
+            })
+        }
+        
+        /// A bot paid for earlier is linked once the server has seen the payment, which may be while the card is open.
+        private func observeBotPayments(context: AccountContext) {
+            guard self.botPaymentEventsDisposable == nil else {
+                return
+            }
+            self.botPaymentEventsDisposable = (UsernameBotPayments.shared.events
+            |> deliverOnMainQueue).start(next: { [weak self] event in
+                guard let self else {
+                    return
+                }
+                switch event {
+                case let .linked(username, _), let .failed(username, _):
+                    self.reloadInfo(username: username)
+                    if case let .failed(_, error) = event {
+                        self.linkFlows[username]?.present(error: error)
+                    }
+                case .updated:
+                    self.state?.updated(transition: .immediate)
+                }
+            })
         }
         
         private func place(_ componentView: ComponentView<Empty>, frame: CGRect, transition: ComponentTransition) {
@@ -233,6 +327,16 @@ final class UsernameCardContentComponent: Component {
             let dismiss = component.dismiss
             
             var items: [ContextMenuItem] = []
+            if self.canLink(username: username) {
+                items.append(.action(ContextMenuActionItem(text: presentationData.strings.Username_Link_Action, icon: { theme in
+                    return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Link"), color: theme.contextMenu.primaryColor)
+                }, action: { [weak self] c, _ in
+                    c?.dismiss(completion: {
+                        self?.openLinkTargets()
+                    })
+                })))
+                items.append(.separator)
+            }
             items.append(.action(ContextMenuActionItem(text: presentationData.strings.MyProfile_UsernameActionCopy, icon: { theme in
                 return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Copy"), color: theme.contextMenu.primaryColor)
             }, action: { [weak controller] c, _ in
@@ -268,6 +372,10 @@ final class UsernameCardContentComponent: Component {
             let username = self.username
             self.loadInfoIfNeeded(username: username)
             let info = self.infos[username]
+            if !component.isPreview {
+                self.observeBotPayments(context: component.context)
+                UsernameBotPayments.shared.resume(context: component.context, username: username)
+            }
             
             let environment = environment[EnvironmentType.self].value
             self.environment = environment
@@ -420,6 +528,72 @@ final class UsernameCardContentComponent: Component {
                         title: alkuL("Курс тогда", "Rate then", "当时汇率", "السعر حينها"),
                         component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: rateText, font: font, textColor: textColor))))
                     ))
+                }
+                
+                if let ownerAddress = info.ownerAddress, !ownerAddress.isEmpty {
+                    let ownerText = ownerAddress.count > 20 ? "\(ownerAddress.prefix(6))…\(ownerAddress.suffix(6))" : ownerAddress
+                    tableItems.append(TableComponent.Item(
+                        id: "owner",
+                        title: strings.Username_Link_Owner,
+                        component: AnyComponent(PlainButtonComponent(
+                            content: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: ownerText, font: font, textColor: textColor)))),
+                            effectAlignment: .left,
+                            action: { [weak self] in
+                                guard let self, let component = self.component, let environment = self.environment else {
+                                    return
+                                }
+                                UIPasteboard.general.string = ownerAddress
+                                let presentationData = component.context.sharedContext.currentPresentationData.with { $0 }
+                                environment.controller()?.present(UndoOverlayController(presentationData: presentationData, content: .copy(text: environment.strings.Gift_View_CopiedAddress), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .window(.root))
+                            },
+                            animateScale: false
+                        ))
+                    ))
+                }
+                
+                let canLink = self.canLink(username: username)
+                let hasPendingPayment = UsernameBotPayments.shared.pendingBotId(context: component.context, username: username) != nil
+                if canLink || info.assignedTo != nil || info.isAssignedToMyWallet {
+                    var linkedItems: [AnyComponentWithIdentity<Empty>] = []
+                    if let peer = info.assignedTo {
+                        linkedItems.append(AnyComponentWithIdentity(id: "peer", component: AnyComponent(PlainButtonComponent(
+                            content: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: peer.displayTitle(strings: strings, displayOrder: component.context.sharedContext.currentPresentationData.with { $0 }.nameDisplayOrder), font: font, textColor: theme.list.itemAccentColor)))),
+                            effectAlignment: .left,
+                            action: { [weak self] in
+                                self?.openLinkedPeer(peer)
+                            },
+                            animateScale: false
+                        ))))
+                    } else if hasPendingPayment {
+                        linkedItems.append(AnyComponentWithIdentity(id: "pending", component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: strings.Username_Link_PaymentPending, font: font, textColor: secondaryColor))))))
+                    } else if info.isAssignedToMyWallet {
+                        linkedItems.append(AnyComponentWithIdentity(id: "wallet", component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: strings.Username_Link_TargetWallet, font: font, textColor: textColor))))))
+                    }
+                    if canLink {
+                        linkedItems.append(AnyComponentWithIdentity(id: "link", component: AnyComponent(PlainButtonComponent(
+                            content: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: linkedItems.isEmpty ? strings.Username_Link_Action : strings.Username_Link_Change, font: Font.regular(11.0), textColor: theme.list.itemAccentColor)))),
+                            background: AnyComponent(RoundedRectangle(color: theme.list.itemAccentColor.withMultipliedAlpha(0.1), cornerRadius: 9.0)),
+                            minSize: CGSize(width: 1.0, height: 18.0),
+                            contentInsets: UIEdgeInsets(top: 0.0, left: 7.0, bottom: 0.0, right: 7.0),
+                            action: { [weak self] in
+                                self?.openLinkTargets()
+                            },
+                            accessibility: ComponentAccessibility(label: strings.Username_Link_Action, traits: .button)
+                        ))))
+                    }
+                    // The number of parts is in the id: TableComponent cannot change the kind of component under one id.
+                    tableItems.append(TableComponent.Item(
+                        id: "linked-\(linkedItems.map { "\($0.id)" }.joined(separator: "-"))",
+                        title: strings.Username_Link_LinkedTo,
+                        component: AnyComponent(HStack(linkedItems, spacing: 6.0))
+                    ))
+                    if info.isAssignedToMyWallet && (info.assignedTo != nil || hasPendingPayment) {
+                        tableItems.append(TableComponent.Item(
+                            id: "linked-wallet",
+                            title: strings.Username_Link_AlsoLinkedTo,
+                            component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: strings.Username_Link_TargetWallet, font: font, textColor: textColor))))
+                        ))
+                    }
                 }
             } else {
                 // Ids of their own: TableComponent cannot change the kind of component under one id.

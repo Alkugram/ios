@@ -15,6 +15,7 @@ swift_library(
         "//submodules/SSignalKit/SwiftSignalKit",
         "//submodules/TelegramCore",
         "//submodules/TelegramUIPreferences",
+        "//submodules/TelegramUniversalVideoContent",
         "//submodules/ComponentFlow",
         "//submodules/TelegramUI/Components/AudioTranscriptionButtonComponent",
         "//submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode",

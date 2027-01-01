@@ -272,7 +272,11 @@ func deleteStoredMessagesAsReceivedDeletion(transaction: Transaction, mediaBox: 
     // AlkuGram: what the server no longer has is kept, marked deleted, as a received deletion keeps it
     // (`_internal_deleteOrRetainRemotelyDeletedMessages`); only the rest is deleted and reported.
     let (retainIds, removeIds) = partitionRetainedDeletedMessageIds(ids, transaction: transaction)
+    #if !ALKUGRAM_APPSTORE
     _internal_retainMessagesAsDeleted(transaction: transaction, ids: retainIds)
+    #else
+    let _ = retainIds
+    #endif
     var regularIds: [MessageId] = []
     var channelIds: [MessageId] = []
     for id in removeIds {

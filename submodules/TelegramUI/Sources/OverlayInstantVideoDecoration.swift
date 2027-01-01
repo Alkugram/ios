@@ -7,6 +7,7 @@ import UniversalMediaPlayer
 import AccountContext
 import AppBundle
 import InstantVideoRadialStatusNode
+import RoundVideoShape
 
 private let backgroundImage = UIImage(bundleImageName: "Chat/Message/OverlayInstantVideoShadow")?.precomposed()
 
@@ -25,6 +26,10 @@ final class OverlayInstantVideoDecoration: UniversalVideoDecoration {
     private var contentNodeSnapshot: UIView?
     
     private var validLayout: (size: CGSize, actualSize: CGSize)?
+    
+    private var drawsOwnShape: Bool {
+        return (self.contentNode as? UniversalVideoShapedContentNode)?.drawsOwnShape ?? false
+    }
     
     init(tapped: @escaping () -> Void) {
         self.tapped = tapped
@@ -58,12 +63,21 @@ final class OverlayInstantVideoDecoration: UniversalVideoDecoration {
                 self.progressNode.status = contentNode.status
                 if contentNode.supernode !== self.contentContainerNode {
                     self.contentContainerNode.addSubnode(contentNode)
-                    if let validLayout = self.validLayout {
+                    if let validLayout = self.validLayout, self.drawsOwnShape {
+                        self.updateLayout(size: validLayout.size, actualSize: validLayout.actualSize, transition: .immediate)
+                    } else if let validLayout = self.validLayout {
                         contentNode.frame = CGRect(origin: CGPoint(), size: validLayout.size)
                         contentNode.updateLayout(size: validLayout.size, actualSize: validLayout.actualSize, transition: .immediate)
                     }
                 }
             }
+        }
+    }
+    
+    /// The silhouette of a video message with a shape of its own, for the progress line.
+    var shape: ((Double) -> RoundVideoShapeWeights)? {
+        didSet {
+            self.progressNode.shape = self.shape
         }
     }
     
@@ -84,7 +98,11 @@ final class OverlayInstantVideoDecoration: UniversalVideoDecoration {
     func updateLayout(size: CGSize, actualSize: CGSize, transition: ContainedViewLayoutTransition) {
         self.validLayout = (size, actualSize)
         
-        self.contentContainerNode.cornerRadius = size.width / 2.0
+        let drawsOwnShape = self.drawsOwnShape
+        self.contentContainerNode.cornerRadius = drawsOwnShape ? 0.0 : size.width / 2.0
+        self.contentContainerNode.clipsToBounds = !drawsOwnShape
+        self.contentContainerNode.backgroundColor = drawsOwnShape ? nil : .white
+        self.shadowNode.isHidden = drawsOwnShape
         
         let shadowInsets = UIEdgeInsets(top: 2.0, left: 3.0, bottom: 4.0, right: 3.0)
         transition.updateFrame(node: self.shadowNode, frame: CGRect(origin: CGPoint(x: -shadowInsets.left, y: -shadowInsets.top), size: CGSize(width: size.width + shadowInsets.left + shadowInsets.right, height: size.height + shadowInsets.top + shadowInsets.bottom)))
@@ -95,7 +113,7 @@ final class OverlayInstantVideoDecoration: UniversalVideoDecoration {
         
         transition.updateFrame(node: self.contentContainerNode, frame: CGRect(origin: CGPoint(), size: size))
         if let contentNode = self.contentNode {
-            transition.updateFrame(node: contentNode, frame: CGRect(origin: CGPoint(), size: size).insetBy(dx: -0.5, dy: -0.5))
+            transition.updateFrame(node: contentNode, frame: drawsOwnShape ? CGRect(origin: CGPoint(), size: size) : CGRect(origin: CGPoint(), size: size).insetBy(dx: -0.5, dy: -0.5))
             contentNode.updateLayout(size: size, actualSize: actualSize, transition: transition)
         }
         

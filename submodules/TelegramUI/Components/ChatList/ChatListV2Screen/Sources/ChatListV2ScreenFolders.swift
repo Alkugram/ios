@@ -6,6 +6,7 @@ import ComponentFlow
 import TelegramCore
 import TelegramPresentationData
 import AccountContext
+import TelegramUIPreferences
 import ChatListUI
 import ChatListFilterTabContainerNode
 import HorizontalTabsComponent
@@ -24,7 +25,7 @@ extension ChatListV2Screen {
     /// The folders' subscription: the tabs, the pages' order and definitions, the premium limit.
     func reloadFolders() -> Disposable {
         let accountPeerId = self.context.account.peerId
-        var filterItems = chatListFilterItems(context: self.context)
+        var filterItems = chatListFilterItems(context: self.context, alkuGramLocalTabs: true)
         if ChatListV2DebugSwitches.fakeFolders {
             filterItems = filterItems
             |> map { count, items -> (Int, [(ChatListFilter, Int, Bool)]) in
@@ -54,10 +55,12 @@ extension ChatListV2Screen {
             let isPremium = accountPeer?.isPremium
             self.isPremium = isPremium ?? false
 
+            // AlkuGram: the automatic and label tabs are outside Telegram's folder limit.
+            let (folderItems, filtersLimit) = alkuGramResolvedFolderItems(countAndFilterItems.1, isPremium: isPremium, limit: limits.maxFoldersCount)
             var tabEntries: [ChatListFilterTabEntry] = []
             var items: [ChatListV2FolderId] = []
             var filters: [Int32: ChatListFilter] = [:]
-            for (filter, unreadCount, hasUnmutedUnread) in countAndFilterItems.1 {
+            for (filter, unreadCount, hasUnmutedUnread) in folderItems {
                 switch filter {
                 case .allChats:
                     if let isPremium, !isPremium && tabEntries.count > 0 {
@@ -74,7 +77,7 @@ extension ChatListV2Screen {
             }
             var order = chatListV2FolderOrder(items: items, isPremium: isPremium)
             var first: ChatListV2FolderId
-            switch countAndFilterItems.1.first?.0 ?? .allChats {
+            switch folderItems.first?.0 ?? .allChats {
             case .allChats:
                 first = .all
             case let .filter(id, _, _, _):
@@ -82,7 +85,7 @@ extension ChatListV2Screen {
             }
             // AlkuGram: All Chats left out of the tabs and the pages while a folder of the user's own is there; the
             // leftmost folder is then the first page (the story camera's edge swipe, the pager's bounds) and its menu.
-            let allChatsHidden = allChatsHiddenSetting && !filters.isEmpty
+            let allChatsHidden = allChatsHiddenSetting && filters.keys.contains(where: { !alkuGramIsLocalFolderId($0) })
             if allChatsHidden {
                 tabEntries = alkuGramResolvedFolderTabEntries(tabEntries, hidden: true)
                 order.removeAll(where: { $0 == .all })
@@ -97,7 +100,6 @@ extension ChatListV2Screen {
                 selected = leftmost
             }
             let selectionChanged = selected != self.shared.selectedFolder
-            let filtersLimit = isPremium == false ? limits.maxFoldersCount : nil
             var folders = ChatListV2FolderState(order: order, filters: filters, tabEntries: tabEntries, limit: filtersLimit)
             folders.allChatsHidden = allChatsHidden
 
@@ -302,7 +304,11 @@ extension ChatListV2Screen {
                         self.tabContextGesture(id: folderId.filterId, sourceView: sourceView, gesture: gesture, keepInPlace: false, isDisabled: folders.isLocked(folderId, isPremium: self.context.isPremium))
                     },
                     deleteAction: (!isEditing || isMainTab) ? nil : { [weak self] in
-                        if let filterId = folderId.filterId {
+                        if let filterId = folderId.filterId, alkuGramIsLocalFolderId(filterId) {
+                            if let self {
+                                alkuGramHideLocalTab(context: self.context, id: filterId)
+                            }
+                        } else if let filterId = folderId.filterId {
                             self?.askForFolderRemoval(id: filterId)
                         }
                     },
@@ -475,7 +481,7 @@ extension ChatListV2Screen {
         if let reorderedFilterIds {
             let _ = (self.context.engine.peers.updateChatListFiltersInteractively { stateFilters in
                 var updatedFilters: [ChatListFilter] = []
-                for id in alkuGramKeepingAllChatsPosition(reorderedFilterIds, stateFilters: stateFilters) {
+                for id in alkuGramKeepingAllChatsPosition(reorderedFilterIds.filter { !alkuGramIsLocalFolderId($0) }, stateFilters: stateFilters) {
                     if let index = stateFilters.firstIndex(where: { $0.id == id }) {
                         updatedFilters.append(stateFilters[index])
                     }

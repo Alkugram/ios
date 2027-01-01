@@ -233,7 +233,7 @@ final class ChatListV2PageData {
         }
         |> distinctUntilChanged
         // As `ChatListNode` reads them: the folder tags rows show, and whether the account is premium.
-        let chatListFilters: Signal<[ChatListFilter]?, NoError> = combineLatest(
+        let chatListFilters: Signal<[ChatListFilter]?, NoError> = alkuGramFiltersWithLabels(context: context, filters: combineLatest(
             context.engine.peers.updatedChatListFilters(),
             context.engine.data.subscribe(TelegramEngine.EngineData.Item.ChatList.FiltersDisplayTags())
         )
@@ -242,7 +242,7 @@ final class ChatListV2PageData {
                 return nil
             }
             return filters.filter { $0.id != filter?.id }
-        }
+        }, current: filter?.id)
         |> distinctUntilChanged
         let accountIsPremium = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: accountPeerId))
         |> map { peer -> Bool in
@@ -594,7 +594,7 @@ final class ChatListV2PageData {
 
             if case let .index(index) = fromEntry.sortIndex, case let .chatList(chatListIndex) = index, let _ = chatListIndex.pinningIndex {
                 let location: TogglePeerChatPinnedLocation
-                if let chatListFilter = self.filter {
+                if let chatListFilter = self.filter, !alkuGramIsLocalFolderId(chatListFilter.id) {
                     location = .filter(chatListFilter.id)
                 } else {
                     location = .group(groupId._asGroup())

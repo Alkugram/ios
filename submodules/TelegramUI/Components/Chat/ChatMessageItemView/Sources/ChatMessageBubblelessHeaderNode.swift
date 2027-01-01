@@ -76,18 +76,20 @@ public final class ChatMessageBubblelessHeaderNode: ASDisplayNode {
         return Font.semibold(floor(presentationData.fontSize.baseDisplaySize * 14.0 / 17.0))
     }
 
-    public static func asyncLayout(_ node: ChatMessageBubblelessHeaderNode?) -> (_ item: ChatMessageItem, _ author: EnginePeer, _ dateText: String, _ viewCount: Int?, _ constrainedWidth: CGFloat) -> (size: CGSize, nameHeight: CGFloat, apply: () -> ChatMessageBubblelessHeaderNode) {
+    public static func asyncLayout(_ node: ChatMessageBubblelessHeaderNode?) -> (_ item: ChatMessageItem, _ author: EnginePeer?, _ dateText: String, _ isDateMarked: Bool, _ viewsText: (full: String, short: String)?, _ constrainedWidth: CGFloat) -> (size: CGSize, nameHeight: CGFloat, apply: () -> ChatMessageBubblelessHeaderNode) {
         let nameLayout = TextNode.asyncLayout(node?.nameNode)
         let dateLayout = TextNode.asyncLayout(node?.dateNode)
         let viewsLayout = TextNode.asyncLayout(node?.viewsNode)
 
-        return { item, author, dateText, viewCount, constrainedWidth in
+        // AlkuGram: without an author the header is the time's line alone; a marked time (edited, message ID) may take more
+        // of the line, and view counts are exact where they fit.
+        return { item, author, dateText, isDateMarked, viewsText, constrainedWidth in
             let theme = item.presentationData.theme.theme
             let nameFont = ChatMessageBubblelessHeaderNode.nameFont(presentationData: item.presentationData)
             let dateFont = Font.regular(chatMessageBubblelessHeaderTimeFontSize(baseDisplaySize: item.presentationData.fontSize.baseDisplaySize))
 
             let nameColor: UIColor
-            switch author.nameColor {
+            switch author?.nameColor {
             case let .preset(nameColorValue):
                 nameColor = item.context.peerNameColors.get(nameColorValue, dark: theme.overallDarkAppearance).main
             case let .collectible(collectibleColor):
@@ -96,23 +98,28 @@ public final class ChatMessageBubblelessHeaderNode: ASDisplayNode {
                 nameColor = item.context.peerNameColors.get(.blue, dark: theme.overallDarkAppearance).main
             }
 
-            let dateSpacing = chatMessageBubblelessHeaderTimeSpacing
+            let dateSpacing = author == nil ? 0.0 : chatMessageBubblelessHeaderTimeSpacing
             let secondaryColor = theme.chat.message.incoming.secondaryTextColor
-            let (dateTextLayout, dateApply) = dateLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: dateText, font: dateFont, textColor: secondaryColor), backgroundColor: nil, maximumNumberOfLines: 1, truncationType: .end, constrainedSize: CGSize(width: max(0.0, constrainedWidth * 0.5), height: CGFloat.greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
+            let (dateTextLayout, dateApply) = dateLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: dateText, font: dateFont, textColor: secondaryColor), backgroundColor: nil, maximumNumberOfLines: 1, truncationType: .end, constrainedSize: CGSize(width: max(0.0, constrainedWidth * (author == nil ? 0.9 : (isDateMarked ? 0.7 : 0.5))), height: CGFloat.greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
 
             // A post's views follow the time: an eye and a short number, as in the header of a post with a bubble's
             // content (`ChatMessageBubbleItemNode`).
             var views: (icon: UIImage, layout: TextNodeLayout, apply: () -> TextNode)?
             var viewsWidth: CGFloat = 0.0
-            if let viewCount {
-                let viewsText = compactNumericCountString(viewCount, decimalSeparator: item.presentationData.dateTimeFormat.decimalSeparator)
-                let (viewsTextLayout, viewsApply) = viewsLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: viewsText, font: dateFont, textColor: secondaryColor), backgroundColor: nil, maximumNumberOfLines: 1, truncationType: .end, constrainedSize: CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
+            if let viewsText {
+                let layoutViews: (String) -> (TextNodeLayout, () -> TextNode) = { text in
+                    return viewsLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: text, font: dateFont, textColor: secondaryColor), backgroundColor: nil, maximumNumberOfLines: 1, truncationType: .end, constrainedSize: CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
+                }
+                var (viewsTextLayout, viewsApply) = layoutViews(viewsText.full)
+                if dateSpacing + dateTextLayout.size.width + viewsTextLayout.size.width > constrainedWidth * chatMessageBubblelessHeaderViewsMaxFraction {
+                    (viewsTextLayout, viewsApply) = layoutViews(viewsText.short)
+                }
                 let icon = PresentationResourcesChat.principalGraphics(theme: theme, wallpaper: item.presentationData.theme.wallpaper, bubbleCorners: item.presentationData.chatBubbleCorners).incomingDateAndStatusImpressionIcon
                 views = (icon, viewsTextLayout, viewsApply)
                 viewsWidth = chatMessageBubblelessHeaderViewsSpacing + icon.size.width + chatMessageBubblelessHeaderViewsIconSpacing + viewsTextLayout.size.width
             }
 
-            let (nameTextLayout, nameApply) = nameLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: author.displayTitle(strings: item.presentationData.strings, displayOrder: item.presentationData.nameDisplayOrder), font: nameFont, textColor: nameColor), backgroundColor: nil, maximumNumberOfLines: 1, truncationType: .end, constrainedSize: CGSize(width: max(0.0, constrainedWidth - dateTextLayout.size.width - dateSpacing - viewsWidth), height: CGFloat.greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
+            let (nameTextLayout, nameApply) = nameLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: author?.displayTitle(strings: item.presentationData.strings, displayOrder: item.presentationData.nameDisplayOrder) ?? "\u{200B}", font: nameFont, textColor: nameColor), backgroundColor: nil, maximumNumberOfLines: 1, truncationType: .end, constrainedSize: CGSize(width: max(0.0, constrainedWidth - dateTextLayout.size.width - dateSpacing - viewsWidth), height: CGFloat.greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
 
             let size = CGSize(width: nameTextLayout.size.width + dateSpacing + dateTextLayout.size.width + viewsWidth, height: nameTextLayout.size.height)
 

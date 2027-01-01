@@ -15,12 +15,15 @@ swift_library(
             "Sources/Utils/AlkuGramToncenterKey.swift",
             "Sources/Utils/AlkuGramRegistrationMonths.swift",
             "Sources/Utils/AlkuGramBotMessageTracking.swift",
+            "Sources/Utils/AlkuGramChatArchive.swift",
+            "Sources/TelegramEngine/Messages/AlkuGramExpiredStories.swift",
         ]),
     ) + ["//submodules/TelegramCore/SyncCore:SyncCoreBindingsSwift"],
     copts = [
         "-warnings-as-errors",
         "-DTELEGRAM_NEWS_FEED_API",
         "-DTELEGRAM_BOT_PROFILE_WIDGET_API",
+        "-DTELEGRAM_AGENT_API",
     ] + ALKUGRAM_APPSTORE_COPTS,
     deps = [
         "//submodules/TelegramCore/SyncCore:LeanSyncCoreC",
@@ -57,6 +60,7 @@ swift_library(
     copts = [
         "-DTELEGRAM_NEWS_FEED_API",
         "-DTELEGRAM_BOT_PROFILE_WIDGET_API",
+        "-DTELEGRAM_AGENT_API",
     ],
     deps = [
         ":TelegramCore",

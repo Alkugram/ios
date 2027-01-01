@@ -47,7 +47,7 @@ private func fetchAddedFeedPage(services: AddedFeedServices, filterId: Int32, of
     if offsetToMaxRead {
         flags |= 1 << 3
     }
-    return services.network.request(Api.functions.feed.getFeed(flags: flags, filterId: filterId, offsetPosition: offsetPosition?.apiPosition, addOffset: addOffset, limit: limit, maxPosition: nil, minPosition: nil, hash: 0))
+    return services.network.request(Api.functions.feed.getFeed(flags: flags, filterId: filterId, settings: nil, offsetPosition: offsetPosition?.apiPosition, addOffset: addOffset, limit: limit, maxPosition: nil, minPosition: nil, hash: 0))
     |> map(Optional.init)
     |> `catch` { error -> Signal<Api.feed.FeedMessages?, NoError> in
         Logger.shared.log("AddedFeed", "getFeed(limit: \(limit)): \(error.errorDescription ?? "error")")
@@ -57,12 +57,17 @@ private func fetchAddedFeedPage(services: AddedFeedServices, filterId: Int32, of
         guard let result else {
             return .single(nil)
         }
+        let settings = feedSettings(in: result)
         switch parseFeedMessages(result) {
         case .notModified:
             Logger.shared.log("AddedFeed", "getFeed(limit: \(limit)): not modified")
-            return .single(AddedFeedPage(entries: [], readMaxPosition: nil))
+            return services.postbox.transaction { transaction -> AddedFeedPage? in
+                storeFeedSettings(transaction: transaction, settings: settings)
+                return AddedFeedPage(entries: [], readMaxPosition: nil)
+            }
         case let .page(page):
             return services.postbox.transaction { transaction -> AddedFeedPage? in
+                storeFeedSettings(transaction: transaction, settings: settings)
                 let stored = storeFeedMessages(transaction: transaction, accountPeerId: services.accountPeerId, messages: page.messages, chats: page.chats, users: page.users)
                 let entries = groupFeedMessages(stored).sorted(by: { $0.position > $1.position })
                 Logger.shared.log("AddedFeed", "getFeed(limit: \(limit)): \(entries.count) entries")

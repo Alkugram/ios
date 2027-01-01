@@ -335,6 +335,10 @@ final class GiftsListView: UIView {
         }
     }
     
+    var hasUnsavedOrder: Bool {
+        return self.isReordering && self.reorderedReferences != nil
+    }
+    
     func endReordering() {
         if let parentController = self.parentController as? PeerInfoScreen {
             parentController.togglePaneIsReordering(isReordering: false)

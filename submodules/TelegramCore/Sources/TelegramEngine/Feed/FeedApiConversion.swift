@@ -46,6 +46,16 @@ enum ParsedFeedMessages {
 }
 
 #if TELEGRAM_NEWS_FEED_API
+/// Every answer of `feed.getFeed` carries the account's settings.
+func feedSettings(in result: Api.feed.FeedMessages) -> EngineFeedSettings {
+    switch result {
+    case let .feedMessagesNotModified(data):
+        return EngineFeedSettings(apiSettings: data.settings)
+    case let .feedMessages(data):
+        return EngineFeedSettings(apiSettings: data.settings)
+    }
+}
+
 func parseFeedMessages(_ result: Api.feed.FeedMessages) -> ParsedFeedMessages {
     switch result {
     case .feedMessagesNotModified:

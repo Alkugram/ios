@@ -269,6 +269,7 @@ public final class MediaPlaybackHeaderPanelComponent: Component {
                         // playlists open, anchored on the message the playlist came from. That works because a
                         // rich message IS `.music`-tagged (`tagsForStoreMessage` folds the attribute's media in),
                         // so the player's own music-tagged history list finds it.
+                        #if !ALKUGRAM_APPSTORE
                         // AlkuGram: a plugin's music-service playlist opens the full-screen player on its own queue.
                         if let pluginLocation = component.data.playlistLocation as? AlkuGramPluginPlaylistLocation {
                             let controllerContext: AccountContext
@@ -285,6 +286,7 @@ public final class MediaPlaybackHeaderPanelComponent: Component {
                             controller.push(playerController)
                             return
                         }
+                        #endif
                         if let instantPageLocation = component.data.playlistLocation as? InstantPagePlaylistLocation {
                             // An Instant View page has no message to open — leave it inert, as before.
                             guard let messageId = instantPageLocation.messageId else {

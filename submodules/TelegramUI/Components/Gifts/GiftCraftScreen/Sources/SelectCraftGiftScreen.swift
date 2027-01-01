@@ -480,9 +480,14 @@ final class SelectGiftPageContent: Component {
                             guard let self, let component = self.component, let controller = self.environment?.controller() as? SelectCraftGiftScreen, let navigationController = controller.navigationController else {
                                 return
                             }
-                            let giftItem = GiftItem(gift: uniqueGift, reference: .slug(slug: uniqueGift.slug))
+                            let isOnchainPurchase = uniqueGift.flags.contains(.isOnchainSale)
+                            let giftItem = GiftItem(gift: uniqueGift, reference: .slug(slug: uniqueGift.slug), isOnchainPurchase: isOnchainPurchase)
                             component.selectGift(giftItem)
                             component.dismiss()
+                            guard !isOnchainPurchase else {
+                                // The wallet has sent the payment, the chain has yet to confirm it.
+                                return
+                            }
                                     
                             navigationController.view.addSubview(ConfettiView(frame: navigationController.view.bounds))
                             

@@ -16,7 +16,7 @@ final class FeedApiConversionTests: XCTestCase {
     func testFeedMessagesCarryTheirPositions() {
         let read = EngineFeedPosition(date: 10, peerId: self.channel, id: 1)
         let max = EngineFeedPosition(date: 20, peerId: self.channel, id: 2)
-        let result = Api.feed.FeedMessages.feedMessages(.init(flags: (1 << 0) | (1 << 2), maxPosition: max.apiPosition, minPosition: nil, readMaxPosition: read.apiPosition, messages: [], chats: [], users: []))
+        let result = Api.feed.FeedMessages.feedMessages(.init(flags: (1 << 0) | (1 << 2), settings: .feedSettings(.init(flags: 0, filterIds: [], forYouTranslateToLang: nil, forYouDoNotTranslateLangs: nil)), maxPosition: max.apiPosition, minPosition: nil, readMaxPosition: read.apiPosition, messages: [], chats: [], users: []))
         guard case let .page(page) = parseFeedMessages(result) else {
             XCTFail("expected a page")
             return
@@ -27,7 +27,7 @@ final class FeedApiConversionTests: XCTestCase {
     }
 
     func testFeedNotModified() {
-        guard case .notModified = parseFeedMessages(.feedMessagesNotModified) else {
+        guard case .notModified = parseFeedMessages(.feedMessagesNotModified(.init(settings: .feedSettings(.init(flags: 0, filterIds: [], forYouTranslateToLang: nil, forYouDoNotTranslateLangs: nil))))) else {
             XCTFail("expected notModified")
             return
         }

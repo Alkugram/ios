@@ -165,4 +165,56 @@ final class DeletedMessageReturnTests: StateSyncTestCase {
         XCTAssertTrue(validated(), "a stored post on the record of recent deletions never validated")
         XCTAssertNotNil(self.fixture.message(recorded))
     }
+    // MARK: - AlkuGram: a received deletion goes on the record, whatever is kept here
+
+    /// What a deletion leaves of a message: nothing, or the copy AlkuGram keeps marked as deleted.
+    private func isGoneOrMarked(_ id: MessageId) -> Bool {
+        guard let message = self.fixture.message(id) else {
+            return true
+        }
+        return message.attributes.contains(where: { $0 is RetainedDeletedMessageAttribute })
+    }
+
+    /// A fill of a private chat is in flight when `updateDeleteMessages` deletes 12, never stored here, and 11, stored. The
+    /// answer, produced before, brings both: 12 is not stored, and 11 does not come back as it was. AlkuGram applied the
+    /// update to the stored messages only, so 12 stayed as an ordinary message for ever.
+    func testAFillInFlightDoesNotBringBackWhatAReceivedDeletionNamed() {
+        let peerId = self.seedUserChat(500)
+        self.addHistoryFillHole(peerId)
+        self.storeHistoryFillMessages(peerId: peerId, ids: [11])
+        self.launchIdle()
+        self.server.on(getHistory, .hold)
+
+        let results = self.fixture.observe(self.historyFill(peerInput: .direct(peerId: peerId, threadId: nil), direction: self.downwardFillDirection(peerId)))
+        XCTAssertTrue(self.server.waitForRequest(getHistory), "no fill was sent: \(self.server.requestNames)")
+        self.server.push(StateSyncApi.updates([.updateDeleteMessages(.init(messages: [11, 12], pts: 102, ptsCount: 2))], date: self.baseDate + 20, seq: 0))
+        self.drainOperationQueue()
+        XCTAssertEqual(self.fixture.accountState()?.state?.pts, 102)
+        XCTAssertTrue(self.server.release(getHistory, with: .result(StateSyncApi.messages([
+            StateSyncApi.privateMessage(id: 12, peerUserId: 500, fromUserId: 500, date: self.baseDate + 12),
+            StateSyncApi.privateMessage(id: 11, peerUserId: 500, fromUserId: 500, date: self.baseDate + 11),
+            StateSyncApi.privateMessage(id: 10, peerUserId: 500, fromUserId: 500, date: self.baseDate + 10)
+        ]))))
+        results.wait { !$0.isEmpty }
+
+        XCTAssertNil(self.fixture.message(self.messageId(peerId, 12)), "the fill stored a message deleted while it was in flight")
+        XCTAssertTrue(self.isGoneOrMarked(self.messageId(peerId, 11)), "the fill brought back a deleted message without its mark")
+        XCTAssertNotNil(self.fixture.message(self.messageId(peerId, 10)))
+    }
+
+    /// The same for a channel's `updateDeleteChannelMessages`: both posts are on the record, stored or not.
+    func testAReceivedChannelDeletionIsRememberedStoredOrNot() {
+        let channel = self.seedChannel(320, pts: 50, storedMessageId: 10)
+        self.launchIdle()
+
+        self.server.push(StateSyncApi.updates([StateSyncApi.updateDeleteChannelMessages(channelId: 320, messages: [10, 12], pts: 52, ptsCount: 2)], date: self.baseDate + 20, seq: 0))
+        self.drainOperationQueue()
+
+        XCTAssertEqual(self.fixture.channelState(channel)?.pts, 52)
+        XCTAssertTrue(self.isGoneOrMarked(self.messageId(channel, 10)))
+        let remembered = self.fixture.transaction { transaction -> [Bool] in
+            return [10, 11, 12].map { transaction.wasMessageDeletedRecently(self.messageId(channel, $0)) }
+        }
+        XCTAssertEqual(remembered, [true, false, true])
+    }
 }

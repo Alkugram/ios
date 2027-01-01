@@ -46,6 +46,13 @@ private func sortedUpdates(_ updates: [Api.Update]) -> [Api.Update] {
                 } else {
                     updatesByChannel[peerId]!.append(update)
                 }
+            case let .updateDeleteMessagesUpTo(data):
+                let peerId = data.peer.peerId
+                if peerId.namespace == Namespaces.Peer.CloudChannel {
+                    updatesByChannel[peerId, default: []].append(update)
+                } else {
+                    otherUpdates.append(update)
+                }
             case let .updatePinnedChannelMessages(updatePinnedChannelMessagesData):
                 let peerId = PeerId(namespace: Namespaces.Peer.CloudChannel, id: PeerId.Id._internalFromInt64Value(updatePinnedChannelMessagesData.channelId))
                 if updatesByChannel[peerId] == nil {
@@ -102,6 +109,8 @@ private func sortedUpdates(_ updates: [Api.Update]) -> [Api.Update] {
             switch lhs {
                 case let .updateDeleteChannelMessages(updateDeleteChannelMessagesData):
                     lhsPts = updateDeleteChannelMessagesData.pts
+                case let .updateDeleteMessagesUpTo(data):
+                    lhsPts = data.pts
                 case let .updateNewChannelMessage(updateNewChannelMessageData):
                     lhsPts = updateNewChannelMessageData.pts
                 case let .updateChannelWebPage(updateChannelWebPageData):
@@ -117,6 +126,8 @@ private func sortedUpdates(_ updates: [Api.Update]) -> [Api.Update] {
             switch rhs {
                 case let .updateDeleteChannelMessages(updateDeleteChannelMessagesData):
                     rhsPts = updateDeleteChannelMessagesData.pts
+                case let .updateDeleteMessagesUpTo(data):
+                    rhsPts = data.pts
                 case let .updateNewChannelMessage(updateNewChannelMessageData):
                     rhsPts = updateNewChannelMessageData.pts
                 case let .updateChannelWebPage(updateChannelWebPageData):
@@ -277,6 +288,8 @@ struct UpdateInterpreter {
                 self.applyChannelAvailableMessages(updateChannelAvailableMessagesData)
             case let .updateDeleteMessages(updateDeleteMessagesData):
                 self.applyDeleteMessages(updateDeleteMessagesData)
+            case let .updateDeleteMessagesUpTo(updateDeleteMessagesUpToData):
+                self.applyDeleteMessagesUpTo(updateDeleteMessagesUpToData)
             case let .updatePinnedMessages(updatePinnedMessagesData):
                 self.applyPinnedMessages(updatePinnedMessagesData)
             case let .updateEditMessage(updateEditMessageData):
@@ -506,6 +519,8 @@ struct UpdateInterpreter {
 #if TELEGRAM_NEWS_FEED_API
             case let .updateReadFeed(updateReadFeedData):
                 self.applyReadFeed(updateReadFeedData)
+            case let .updateForYouSettings(updateForYouSettingsData):
+                self.updatedState.updateFeedSettings(EngineFeedSettings(apiSettings: updateForYouSettingsData.settings))
 #endif
             default:
                 break

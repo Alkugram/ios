@@ -329,6 +329,8 @@ extension ReplayContext {
     // (`_internal_deleteOrRetainRemotelyDeletedMessages`); only what is really removed is reported as deleted, or
     // the open chat would drop the kept message from the screen.
     func applyDeleteMessagesWithGlobalIds(_ ids: [Int32]) {
+        // A message never stored here maps to no `MessageId` below, and a fetch in flight may be bringing it.
+        transaction.recordMessagesDeleted(globalIds: ids)
         let messageIds = transaction.messageIdsForGlobalIds(ids)
         let deleteIds = _internal_deleteOrRetainRemotelyDeletedMessages(transaction: transaction, mediaBox: mediaBox, ids: messageIds, manualAddMessageThreadStatsDifference: { id, add, remove in
             self.addMessageThreadStatsDifference(threadKey: id, remove: remove, addedMessagePeer: nil, addedMessageId: nil, isOutgoing: false)
@@ -345,6 +347,31 @@ extension ReplayContext {
             self.addMessageThreadStatsDifference(threadKey: id, remove: remove, addedMessagePeer: nil, addedMessageId: nil, isOutgoing: false)
         })
         deletedMessageIds.append(contentsOf: deleteIds.map { .messageId($0) })
+    }
+    
+    /// The stored messages the range names go the way named ids do (`applyDeleteMessages`: AlkuGram keeps those it keeps).
+    /// Those not stored here are known only by the range: it is recorded, so a fetch in flight stores none of them, and
+    /// what could have counted them (the chat's unread count and counters) is asked again.
+    func applyDeleteMessagesUpTo(peerId: PeerId, threadId: Int64?, maxId: MessageId.Id) {
+        guard maxId > 0 else {
+            return
+        }
+        var ids = transaction.messageIdsInRange(peerId: peerId, namespace: Namespaces.Message.Cloud, range: 1 ... maxId, limit: 0)
+        if let threadId {
+            ids = ids.filter { transaction.getMessage($0)?.threadId == threadId }
+        }
+        self.applyDeleteMessages(ids)
+        if threadId == nil {
+            transaction.recordMessagesDeletedInRange(peerId: peerId, namespace: Namespaces.Message.Cloud, range: 1 ... maxId)
+            if transaction.getCombinedPeerReadState(peerId)?.isUnread == true {
+                transaction.setNeedsIncomingReadStateSynchronization(peerId)
+            }
+        }
+        for key in transaction.getMessageCounterKeys(peerId: peerId) where threadId == nil || key.threadId == nil || key.threadId == threadId {
+            if let stats = transaction.getMessageCounterStats(key), stats.count > 0 {
+                forgetMessageCounter(transaction: transaction, key: key, reason: .deletedUpTo)
+            }
+        }
     }
     
     func applyUpdateMinAvailableMessage(_ id: MessageId) {
@@ -373,21 +400,8 @@ extension ReplayContext {
                 generatedEvent = reactionGeneratedEvent(previousMessage.reactionsAttribute, message.reactionsAttribute, message: message, transaction: transaction)
             }
 
-            #if ALKUGRAM_APPSTORE
+            // AlkuGram: the merge also keeps the edit history.
             let mergedMessage = mergedServerMessageUpdate(previous: previousMessage, updated: message)
-            #else
-            var mergedMessage = mergedServerMessageUpdate(previous: previousMessage, updated: message)
-            var updatedAttributes = mergedMessage.attributes
-            // AlkuGram: keep every previous text so the chat can show what was edited.
-            let previousHistory = (previousMessage.attributes.first(where: { $0 is EditHistoryMessageAttribute }) as? EditHistoryMessageAttribute)?.previousTexts ?? []
-            updatedAttributes.removeAll(where: { $0 is EditHistoryMessageAttribute })
-            if previousMessage.text != message.text && !previousMessage.text.isEmpty && (alkuGramTracksBotMessages() || !alkuGramIsBotMessage(previousMessage)) {
-                updatedAttributes.append(EditHistoryMessageAttribute(previousTexts: Array((previousHistory + [previousMessage.text]).suffix(EditHistoryMessageAttribute.maxStoredVersions))))
-            } else if !previousHistory.isEmpty {
-                updatedAttributes.append(EditHistoryMessageAttribute(previousTexts: Array(previousHistory.suffix(EditHistoryMessageAttribute.maxStoredVersions))))
-            }
-            mergedMessage = mergedMessage.withUpdatedAttributes(updatedAttributes)
-            #endif
             return .update(mergedMessage)
         })
         // A fetch in flight may be bringing the message with its old content, over the edited one or, with none stored
@@ -573,19 +587,19 @@ extension ReplayContext {
         }
     }
     
-    func applyUpdateAudioTranscription(_ messageId: MessageId, _ id: Int64, _ isPending: Bool, _ text: String) {
+    func applyUpdateAudioTranscription(_ messageId: MessageId, _ id: Int64, _ isPending: Bool, _ text: String, _ timestamps: [AudioTranscriptionMessageAttribute.Timestamp]) {
         transaction.updateMessage(messageId, update: { currentMessage in
             var attributes = currentMessage.attributes
             var found = false
             loop: for j in 0 ..< attributes.count {
                 if let attribute = attributes[j] as? AudioTranscriptionMessageAttribute {
-                    attributes[j] = AudioTranscriptionMessageAttribute(id: id, text: text, isPending: isPending, didRate: attribute.didRate, error: nil)
+                    attributes[j] = AudioTranscriptionMessageAttribute(id: id, text: text, isPending: isPending, didRate: attribute.didRate, error: nil, timestamps: timestamps)
                     found = true
                     break loop
                 }
             }
             if !found {
-                attributes.append(AudioTranscriptionMessageAttribute(id: id, text: text, isPending: isPending, didRate: false, error: nil))
+                attributes.append(AudioTranscriptionMessageAttribute(id: id, text: text, isPending: isPending, didRate: false, error: nil, timestamps: timestamps))
             }
 
             return .update(StoreMessage(updating: currentMessage, attributes: attributes, tags: currentMessage.tags))

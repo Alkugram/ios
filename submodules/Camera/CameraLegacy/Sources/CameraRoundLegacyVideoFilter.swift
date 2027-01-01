@@ -36,8 +36,26 @@ enum AlkuGramRoundVideoDecoration {
     }
 }
 
+/// How a camera's frame turns upright; the front camera's is mirrored too.
+func cameraRoundVideoSourceOrientation(captureOrientation: AVCaptureVideoOrientation, front: Bool) -> CGImagePropertyOrientation {
+    switch captureOrientation {
+    case .portrait:
+        return front ? .leftMirrored : .right
+    case .landscapeLeft:
+        return front ? .upMirrored : .down
+    case .landscapeRight:
+        return front ? .downMirrored : .up
+    case .portraitUpsideDown:
+        return front ? .rightMirrored : .left
+    @unknown default:
+        return front ? .leftMirrored : .right
+    }
+}
+
 final class CameraRoundLegacyVideoFilter {
     private let ciContext: CIContext
+    /// AlkuGram: nothing is drawn over the picture outside the circle, for a message whose shape reaches there.
+    var fillsSquare = false
     private let colorSpace: CGColorSpace
     private let simple: Bool
     
@@ -120,22 +138,8 @@ final class CameraRoundLegacyVideoFilter {
         }
         
         var sourceImage = CIImage(cvImageBuffer: pixelBuffer, options: [.colorSpace: self.colorSpace])
-        var sourceOrientation: CGImagePropertyOrientation
-        var sourceIsLandscape = false
-        switch captureOrientation {
-        case .portrait:
-            sourceOrientation = additional ? .leftMirrored : .right
-        case .landscapeLeft:
-            sourceOrientation = additional ? .upMirrored : .down
-            sourceIsLandscape = true
-        case .landscapeRight:
-            sourceOrientation = additional ? .downMirrored : .up
-            sourceIsLandscape = true
-        case .portraitUpsideDown:
-            sourceOrientation = additional ? .rightMirrored : .left
-        @unknown default:
-            sourceOrientation = additional ? .leftMirrored : .right
-        }
+        let sourceOrientation = cameraRoundVideoSourceOrientation(captureOrientation: captureOrientation, front: additional)
+        let sourceIsLandscape = captureOrientation == .landscapeLeft || captureOrientation == .landscapeRight
         sourceImage = sourceImage.oriented(sourceOrientation)
         let scale = CGFloat(videoMessageDimensions.width) / min(sourceImage.extent.width, sourceImage.extent.height)
         
@@ -187,7 +191,9 @@ final class CameraRoundLegacyVideoFilter {
         }
         
         var finalImage: CIImage?
-        if AlkuGramRoundVideoDecoration.isEnabled, let circleMask = self.alkuGramCircleMask {
+        if self.fillsSquare {
+            finalImage = effectiveSourceImage
+        } else if AlkuGramRoundVideoDecoration.isEnabled, let circleMask = self.alkuGramCircleMask {
             // Outside the circle: the blurred, darkened video instead of white; then the two corner pieces.
             let side = CGFloat(videoMessageDimensions.width)
             let backdrop = effectiveSourceImage.clampedToExtent()

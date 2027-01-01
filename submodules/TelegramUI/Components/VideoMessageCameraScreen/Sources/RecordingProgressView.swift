@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import Display
+import RoundVideoShape
 
 private extension SimpleShapeLayer {
     func animateStrokeStart(from: CGFloat, to: CGFloat, duration: Double, delay: Double = 0.0, timingFunction: String = CAMediaTimingFunctionName.easeInEaseOut.rawValue, removeOnCompletion: Bool = true, completion: ((Bool) -> ())? = nil) {
@@ -30,6 +31,15 @@ final class RecordingProgressView: UIView {
         }
     }
     
+    /// AlkuGram: the ring keeps to the outline of the round video.
+    var shape = RoundVideoShapeWeights(.circle) {
+        didSet {
+            if self.shape != oldValue {
+                self.updatePath()
+            }
+        }
+    }
+    
     override init(frame: CGRect) {
         super.init(frame: frame)
         
@@ -52,8 +62,20 @@ final class RecordingProgressView: UIView {
         
         if self.shapeLayer.frame != self.bounds {
             self.shapeLayer.frame = self.bounds
-            
+            self.updatePath()
+        }
+    }
+    
+    private func updatePath() {
+        if self.shape.singleShape == .circle {
+            self.shapeLayer.transform = CATransform3DMakeRotation(-.pi / 2.0, 0.0, 0.0, 1.0)
             self.shapeLayer.path = CGPath(ellipseIn: self.bounds.insetBy(dx: self.shapeLayer.lineWidth, dy: self.shapeLayer.lineWidth), transform: nil)
+        } else {
+            // From the top, clockwise, as the turned circle.
+            let points = RoundVideoShapes.insetPoints(radii: RoundVideoShapes.radii(weights: self.shape), center: CGPoint(x: self.bounds.midX, y: self.bounds.midY), side: self.bounds.width, inset: self.shapeLayer.lineWidth)
+            let top = points.count * 3 / 4
+            self.shapeLayer.transform = CATransform3DIdentity
+            self.shapeLayer.path = RoundVideoShapes.path(points: Array(points[top...] + points[..<top]))
         }
     }
 }

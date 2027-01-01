@@ -610,24 +610,18 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
                 }
             }
             
-            var updatedDateText = arguments.dateText
+            var editedLabel: String?
             if arguments.edited {
                 if let useEditedTimestamp = arguments.context.getAppConfigValue("message_primary_edited_date") as? Bool, useEditedTimestamp {
                 } else {
-                    updatedDateText = "\(AlkuGramSettingsStore.shared.current.showEditedMark ? "✏️\u{2009}" : "")\(arguments.presentationData.strings.Conversation_MessageEditedLabel) \(updatedDateText)"
+                    editedLabel = "\(AlkuGramSettingsStore.shared.current.showEditedMark ? "✏️\u{2009}" : "")\(arguments.presentationData.strings.Conversation_MessageEditedLabel)"
                 }
             }
-            if let messageId = arguments.alkuGramExtras?.messageId {
-                // AlkuGram: message ID before the time.
-                updatedDateText = "#\(messageId) · " + updatedDateText
-            }
+            // AlkuGram: message ID before the time.
+            var updatedDateText = alkuGramDateText(arguments.dateText, editedLabel: editedLabel, messageId: arguments.alkuGramExtras?.messageId)
             if let impressionCount = arguments.impressionCount {
                 // AlkuGram: exact view count with dot-separated thousands instead of 12.3K.
-                var viewsText = alkuGramFullCountString(impressionCount)
-                if let viewsGain = arguments.alkuGramExtras?.viewsGain {
-                    viewsText += " (+\(alkuGramFullCountString(viewsGain)))"
-                }
-                updatedDateText = viewsText + " " + updatedDateText
+                updatedDateText = alkuGramViewsText(impressionCount, extras: arguments.alkuGramExtras, format: alkuGramFullCountString) + " " + updatedDateText
             }
             
             let dateFont = Font.regular(floor(arguments.presentationData.fontSize.baseDisplaySize * 11.0 / 17.0))
@@ -1598,7 +1592,7 @@ public func shouldDisplayInlineDateReactions(message: EngineMessage, isPremium: 
 }
 
 /// AlkuGram: 1234567 -> "1.234.567".
-private func alkuGramFullCountString(_ value: Int) -> String {
+func alkuGramFullCountString(_ value: Int) -> String {
     let digits = String(abs(value))
     var result = ""
     for (index, character) in digits.enumerated() {
@@ -1614,19 +1608,28 @@ private func alkuGramFullCountString(_ value: Int) -> String {
 public struct AlkuGramStatusExtras {
     public var viewsGain: Int?
     public var messageId: Int32?
+    public var forwardCount: Int?
 }
 
-/// AlkuGram: views gained by own channel posts and message IDs (when enabled in settings).
+/// AlkuGram: views gained by own channel posts, channel posts' forwards and message IDs (when enabled in settings).
 public func alkuGramStatusExtras(message: EngineMessage, views: Int?) -> AlkuGramStatusExtras? {
     let viewsGain = alkuGramViewsGain(message: message, views: views)
     var messageId: Int32?
     if AlkuGramSettingsStore.shared.current.showMessageIds, message.id.namespace == Namespaces.Message.Cloud {
         messageId = message.id.id
     }
-    if viewsGain == nil && messageId == nil {
+    var forwardCount: Int?
+    if let views, views > 0, AlkuGramSettingsStore.shared.current.showForwardsCount, let channel = message.peers[message.id.peerId] as? TelegramChannel, case .broadcast = channel.info {
+        for attribute in message.attributes {
+            if let attribute = attribute as? ForwardCountMessageAttribute, attribute.count > 0 {
+                forwardCount = attribute.count
+            }
+        }
+    }
+    if viewsGain == nil && messageId == nil && forwardCount == nil {
         return nil
     }
-    return AlkuGramStatusExtras(viewsGain: viewsGain, messageId: messageId)
+    return AlkuGramStatusExtras(viewsGain: viewsGain, messageId: messageId, forwardCount: forwardCount)
 }
 
 /// AlkuGram: views gained over the last day by a post in a channel the user owns or administers.

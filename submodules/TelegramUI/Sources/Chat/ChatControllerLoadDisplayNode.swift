@@ -1168,6 +1168,9 @@ extension ChatControllerImpl {
                         
                         // AlkuGram: repeat the just-sent message(s) if "send several times" was requested: the copies go
                         // out as the first one did, sealed in hidden mode and from the same account.
+                        #if ALKUGRAM_APPSTORE
+                        let enqueued: (([EnqueueMessage]) -> Void)? = nil
+                        #else
                         var enqueued: (([EnqueueMessage]) -> Void)?
                         if let repeatSend = strongSelf.alkuGramPendingRepeatSend {
                             strongSelf.alkuGramPendingRepeatSend = nil
@@ -1178,6 +1181,7 @@ extension ChatControllerImpl {
                                 }
                             }
                         }
+                        #endif
                         signal = strongSelf.alkuGramEnqueueMessages(peerId: peerId, messages: transformedMessages, enqueued: enqueued)
                     }
                     
@@ -5129,7 +5133,11 @@ extension ChatControllerImpl {
                 if let botStart = strongSelf.botStart, case let .loaded(isEmpty, _) = state {
                     strongSelf.botStart = nil
                     if !isEmpty {
-                        strongSelf.startBot(botStart.payload)
+                        if case .interactive = botStart.behavior {
+                            strongSelf.alkuGramStartBotFromLink(botStart.payload)
+                        } else {
+                            strongSelf.startBot(botStart.payload)
+                        }
                     }
                 }
             }
@@ -5846,6 +5854,7 @@ extension ChatControllerImpl {
     }
 }
 
+#if !ALKUGRAM_APPSTORE
 /// AlkuGram: enqueue `remaining` more copies of `messages`, `intervalMs` apart. Copies get no send-animation
 /// correlation id and a fresh album grouping key, so each batch appears as its own message/album.
 private func alkuGramScheduleRepeatedSend(messages: [EnqueueMessage], remaining: Int, intervalMs: Int, send: @escaping ([EnqueueMessage]) -> Void) {
@@ -5880,6 +5889,7 @@ private func alkuGramScheduleRepeatedSend(messages: [EnqueueMessage], remaining:
         alkuGramScheduleRepeatedSend(messages: messages, remaining: remaining - 1, intervalMs: intervalMs, send: send)
     })
 }
+#endif
 
 extension ChatControllerImpl {
     /// Sends ready messages (already sealed in hidden mode) from the account chosen now, even after the chat is closed.

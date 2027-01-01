@@ -193,6 +193,7 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
         let color: UIColor
         let accentColor: UIColor
         let width: CGFloat
+        let maximumNumberOfLines: Int
     }
     private var wordHighlight: WordHighlight?
     /// What the text node shows now; nil: the plain text.
@@ -243,6 +244,13 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
     /// AlkuGram "Voice Messages as Text": the message this node already expanded or started transcribing on its own,
     /// so a manual collapse sticks and a failed transcription is not retried in a loop.
     private var alkuGramAutoTranscribedMessageId: EngineMessage.Id?
+    /// The sender's own text of a voice message (`AudioTranscriptionMessageAttribute.isFromSender`) shows by itself, its
+    /// first lines only when it is long, with "Show transcript" under them: the message it was shown for, so a manual
+    /// collapse sticks.
+    private var senderTranscriptMessageId: EngineMessage.Id?
+    private var isTranscriptPreview: Bool = false
+    private static let transcriptPreviewLines = 3
+    private let showTranscriptNode: TextNode
     /// The size the preview was drawn for without bubbles (a 44pt row icon), so that it is drawn as master draws it again
     /// once bubbles come back.
     private var drawnCompactThumbnailSize: CGSize?
@@ -302,6 +310,10 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
         self.textClippingNode = ASDisplayNode()
         self.textClippingNode.clipsToBounds = true
         self.textClippingNode.addSubnode(self.textNode)
+        
+        self.showTranscriptNode = TextNode()
+        self.showTranscriptNode.displaysAsynchronously = false
+        self.showTranscriptNode.isUserInteractionEnabled = false
         
         self.dateAndStatusNode = ChatMessageDateAndStatusNode()
         
@@ -407,10 +419,20 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
         if case .ended = recognizer.state {
             if let streamingCacheStatusFrame = self.streamingCacheStatusFrame, streamingCacheStatusFrame.contains(recognizer.location(in: self.view)) {
                 self.cacheProgressPressed()
+            } else if self.isShowTranscript(at: recognizer.location(in: self.view)) {
+                self.isTranscriptPreview = false
+                self.requestUpdateLayout(true)
             } else {
                 self.progressPressed()
             }
         }
+    }
+    
+    private func isShowTranscript(at point: CGPoint) -> Bool {
+        guard self.showTranscriptNode.supernode != nil, self.textClippingNode.supernode != nil else {
+            return false
+        }
+        return self.showTranscriptNode.view.convert(self.showTranscriptNode.bounds, to: self.view).insetBy(dx: -8.0, dy: -4.0).contains(point)
     }
     
     /// Whether the server's transcription may be used now: Premium and group boosts always; without them the free
@@ -501,6 +523,9 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
         
         if shouldBeginTranscription {
             if self.transcribeDisposable == nil {
+                // The update below opens a text the message already has, possibly before it returns: `shouldExpandNow`
+                // would then take the open text for one to close.
+                shouldExpandNow = false
                 self.audioTranscriptionState = .inProgress
                 self.requestUpdateLayout(true)
                 
@@ -613,6 +638,7 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
             switch self.audioTranscriptionState {
             case .expanded:
                 self.audioTranscriptionState = .collapsed
+                self.isTranscriptPreview = false
                 self.isWaitingForCollapse = true
                 self.requestUpdateLayout(true)
                 self.updateTranscriptionExpanded?(self.audioTranscriptionState)
@@ -690,6 +716,9 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
         let audioTranscriptionState = self.audioTranscriptionState
         let forcedAudioTranscriptionText = self.forcedAudioTranscriptionText
         let alkuGramAutoTranscribedMessageId = self.alkuGramAutoTranscribedMessageId
+        let senderTranscriptMessageId = self.senderTranscriptMessageId
+        let currentIsTranscriptPreview = self.isTranscriptPreview
+        let showTranscriptAsyncLayout = TextNode.asyncLayout(self.showTranscriptNode)
         let transcriptionDownloadProgress = self.transcriptionDownloadProgress
         
         return { [weak self] arguments in
@@ -937,6 +966,18 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
                     updatedAudioTranscriptionState = .expanded
                 }
                 
+                // The sender's text comes with the message and shows at once, a long one as a preview.
+                var isTranscriptPreview = currentIsTranscriptPreview
+                var showsSenderTranscript = false
+                if senderTranscriptMessageId != arguments.message.id {
+                    isTranscriptPreview = false
+                    if arguments.file.isVoice, !isViewOnceMessage, case .collapsed = audioTranscriptionState, arguments.message.attributes.contains(where: { ($0 as? AudioTranscriptionMessageAttribute)?.isFromSender == true }) {
+                        showsSenderTranscript = true
+                        isTranscriptPreview = true
+                        updatedAudioTranscriptionState = .expanded
+                    }
+                }
+                
                 let currentTime = Int32(Date().timeIntervalSince1970)
                 if LocalMessageTranscription.isLockedByTrialCooldown(context: arguments.context, message: EngineMessage(arguments.message), hasText: transcribedText != nil, cooldownUntil: arguments.associatedData.audioTranscriptionTrial.cooldownUntilTime, now: currentTime) {
                     updatedAudioTranscriptionState = .locked
@@ -947,9 +988,13 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
                 var displayTrailingAnimatedDots = false
                 
                 var isTranslating = false
+                // The transcription as shown, in paragraphs when it is long.
+                var shownTranscript: String?
                 if let transcribedText = transcribedText, case .expanded = effectiveAudioTranscriptionState {
                     switch transcribedText {
-                    case let .success(text, isPending):
+                    case let .success(rawText, isPending):
+                        let text = isPending ? rawText : LocalMessageTranscription.displayText(rawText, message: EngineMessage(arguments.message))
+                        shownTranscript = text
                         textString = NSAttributedString(string: text, font: textFont, textColor: messageTheme.primaryTextColor)
                         
                         if isPending {
@@ -1008,13 +1053,25 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
                 
                 let horizontalInset: CGFloat = (arguments.layoutConstants.bubble.edgeInset + arguments.layoutConstants.bubble.borderInset) * 2.0
                 let inlineTextConstrainedSize = CGSize(width: constrainedSize.width, height: constrainedSize.height)
-                let (textLayout, textApply) = textAsyncLayout(TextNodeLayoutArguments(attributedString: textString, backgroundColor: nil, maximumNumberOfLines: 0, truncationType: .end, constrainedSize: CGSize(width: inlineTextConstrainedSize.width - horizontalInset, height: .greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
+                let transcriptMaximumNumberOfLines = isTranscriptPreview && textString != nil ? ChatMessageInteractiveFileNode.transcriptPreviewLines : 0
+                let (textLayout, textApply) = textAsyncLayout(TextNodeLayoutArguments(attributedString: textString, backgroundColor: nil, maximumNumberOfLines: transcriptMaximumNumberOfLines, truncationType: .end, constrainedSize: CGSize(width: inlineTextConstrainedSize.width - horizontalInset, height: .greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
 
-                // Only a final on-device transcription has word times, and only when the text shown is it (not a
-                // translation).
+                var showTranscriptLayoutAndApply: (TextNodeLayout, () -> TextNode)?
+                if transcriptMaximumNumberOfLines != 0, textLayout.truncated {
+                    showTranscriptLayoutAndApply = showTranscriptAsyncLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: arguments.presentationData.strings.Chat_AudioTranscription_ShowTranscript, font: textFont, textColor: messageTheme.accentTextColor), backgroundColor: nil, maximumNumberOfLines: 1, truncationType: .end, constrainedSize: CGSize(width: inlineTextConstrainedSize.width - horizontalInset, height: .greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
+                }
+                let showTranscriptSpacing: CGFloat = 2.0
+                // The text with "Show transcript" under it.
+                var transcriptSize = textLayout.size
+                if let (showTranscriptLayout, _) = showTranscriptLayoutAndApply {
+                    transcriptSize.width = max(transcriptSize.width, showTranscriptLayout.size.width)
+                    transcriptSize.height += showTranscriptSpacing + showTranscriptLayout.size.height
+                }
+
+                // Only a final transcription has word times, and only when the text shown is it (not a translation).
                 var wordHighlight: WordHighlight?
-                if let transcribedText, case .expanded = effectiveAudioTranscriptionState, case let .success(text, isPending) = transcribedText, !isPending, let shownString = textString?.string, shownString == text, let timings = LocalMessageTranscription.wordTimings(EngineMessage(arguments.message)), let ranges = timings.ranges(in: shownString) {
-                    wordHighlight = WordHighlight(timings: timings, ranges: ranges, string: shownString, font: textFont, color: messageTheme.primaryTextColor, accentColor: messageTheme.mediaActiveControlColor, width: inlineTextConstrainedSize.width - horizontalInset)
+                if let transcribedText, case .expanded = effectiveAudioTranscriptionState, case let .success(_, isPending) = transcribedText, !isPending, let shownString = textString?.string, shownString == shownTranscript, let timings = LocalMessageTranscription.wordTimings(EngineMessage(arguments.message)), let ranges = timings.ranges(in: shownString) {
+                    wordHighlight = WordHighlight(timings: timings, ranges: ranges, string: shownString, font: textFont, color: messageTheme.primaryTextColor, accentColor: messageTheme.mediaActiveControlColor, width: inlineTextConstrainedSize.width - horizontalInset, maximumNumberOfLines: transcriptMaximumNumberOfLines)
                 }
                 
                 let minVoiceWidth: CGFloat = 120.0
@@ -1110,7 +1167,9 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
                     }
                     
                     let statusLayoutInput: ChatMessageDateAndStatusNode.LayoutInput
-                    if let _ = textString {
+                    if let (showTranscriptLayout, _) = showTranscriptLayoutAndApply {
+                        statusLayoutInput = .trailingContent(contentWidth: showTranscriptLayout.hasRTL ? 1000.0 : showTranscriptLayout.trailingLineWidth, reactionSettings: reactionSettings)
+                    } else if let _ = textString {
                         statusLayoutInput = .trailingContent(contentWidth: textLayout.hasRTL ? 1000.0 : textLayout.trailingLineWidth, reactionSettings: reactionSettings)
                     } else {
                         statusLayoutInput = .trailingContent(contentWidth: iconFrame == nil ? 1000.0 : controlAreaWidth, reactionSettings: reactionSettings)
@@ -1168,7 +1227,7 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
                     minLayoutWidth = max(minLayoutWidth, statusSuggestedWidthAndContinue.0)
                 }
                 
-                minLayoutWidth = max(minLayoutWidth, textLayout.size.width + horizontalInset)
+                minLayoutWidth = max(minLayoutWidth, transcriptSize.width + horizontalInset)
                                 
                 let fileIconImage: UIImage?
                 var viewOnceIconImage: UIImage?
@@ -1216,8 +1275,8 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
                     }
                     
                     if textString != nil {
-                        fittedLayoutSize.width = max(fittedLayoutSize.width + horizontalInset, textLayout.size.width)
-                        fittedLayoutSize.height += textLayout.size.height + 5.0
+                        fittedLayoutSize.width = max(fittedLayoutSize.width + horizontalInset, transcriptSize.width)
+                        fittedLayoutSize.height += transcriptSize.height + 5.0
                     }
                     
                     var statusSizeAndApply: (CGSize, (ListViewItemUpdateAnimation) -> Void)?
@@ -1263,6 +1322,10 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
                                     
                             if let updatedAudioTranscriptionState = updatedAudioTranscriptionState {
                                 strongSelf.audioTranscriptionState = updatedAudioTranscriptionState
+                            }
+                            strongSelf.isTranscriptPreview = isTranscriptPreview
+                            if showsSenderTranscript {
+                                strongSelf.senderTranscriptMessageId = arguments.message.id
                             }
                             if alkuGramVoiceAsText {
                                 strongSelf.alkuGramAutoTranscribedMessageId = arguments.message.id
@@ -1318,7 +1381,16 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
                             
                             let _ = textApply()
                             let textFrame = CGRect(origin: CGPoint(x: arguments.layoutConstants.text.bubbleInsets.left - arguments.layoutConstants.file.bubbleInsets.left, y: statusReferenceFrame.maxY + 1.0), size: textLayout.size)
-                            let textClippingFrame = CGRect(origin: textFrame.origin, size: CGSize(width: textFrame.width, height: textFrame.height + 8.0))
+                            let textClippingFrame = CGRect(origin: textFrame.origin, size: CGSize(width: transcriptSize.width, height: transcriptSize.height + 8.0))
+                            if let (showTranscriptLayout, showTranscriptApply) = showTranscriptLayoutAndApply {
+                                let _ = showTranscriptApply()
+                                if strongSelf.showTranscriptNode.supernode == nil {
+                                    strongSelf.textClippingNode.addSubnode(strongSelf.showTranscriptNode)
+                                }
+                                strongSelf.showTranscriptNode.frame = CGRect(origin: CGPoint(x: 0.0, y: textFrame.height + showTranscriptSpacing), size: showTranscriptLayout.size)
+                            } else if textString != nil, strongSelf.showTranscriptNode.supernode != nil {
+                                strongSelf.showTranscriptNode.removeFromSupernode()
+                            }
                             if textString != nil {
                                 if strongSelf.textClippingNode.supernode == nil {
                                     strongSelf.textClippingNode.frame = textClippingFrame
@@ -1445,7 +1517,7 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
                             if let statusSizeAndApply = statusSizeAndApply {
                                 let statusFrame: CGRect
                                 if textString != nil {
-                                    statusFrame = CGRect(origin: CGPoint(x: fittedLayoutSize.width - 6.0 - statusSizeAndApply.0.width, y: textFrame.maxY + 4.0), size: statusSizeAndApply.0)
+                                    statusFrame = CGRect(origin: CGPoint(x: fittedLayoutSize.width - 6.0 - statusSizeAndApply.0.width, y: textFrame.minY + transcriptSize.height + 4.0), size: statusSizeAndApply.0)
                                 } else {
                                     statusFrame = CGRect(origin: CGPoint(x: statusReferenceFrame.minX, y: statusReferenceFrame.maxY + statusOffset + statusHeightAddition), size: statusSizeAndApply.0)
                                 }
@@ -2458,7 +2530,7 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
                 string.addAttribute(.foregroundColor, value: highlight.accentColor, range: highlight.ranges[current])
             }
         }
-        let (_, apply) = TextNode.asyncLayout(self.textNode)(TextNodeLayoutArguments(attributedString: string, backgroundColor: nil, maximumNumberOfLines: 0, truncationType: .end, constrainedSize: CGSize(width: highlight.width, height: .greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
+        let (_, apply) = TextNode.asyncLayout(self.textNode)(TextNodeLayoutArguments(attributedString: string, backgroundColor: nil, maximumNumberOfLines: highlight.maximumNumberOfLines, truncationType: .end, constrainedSize: CGSize(width: highlight.width, height: .greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
         let _ = apply()
     }
     
@@ -2483,6 +2555,9 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
     
     public func hasTapAction(at point: CGPoint) -> Bool {
         if let _ = self.dateAndStatusNode.hitTest(self.view.convert(point, to: self.dateAndStatusNode.view), with: nil) {
+            return true
+        }
+        if self.isShowTranscript(at: point) {
             return true
         }
         return false

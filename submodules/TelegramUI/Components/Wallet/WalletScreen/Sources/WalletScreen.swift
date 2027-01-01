@@ -2207,6 +2207,11 @@ private final class WalletScreenComponent: Component {
             return balance.magnitude < 1_000_000 ? 0 : balance
         }
 
+        /// What the card and the collapsed header show: the staked Grams too, which the card's chip names.
+        private var cardBalance: Int64? {
+            return self.displayBalance.map { $0 + max(0, self.stakingInfo?.staked ?? 0) }
+        }
+
         private var walletAddress: String? {
             return self.walletState?.walletAddress
         }
@@ -3367,7 +3372,7 @@ private final class WalletScreenComponent: Component {
             let walletState = self.walletState
             let fiatCurrency = walletState?.fiat.selectedCurrency ?? .usd
             let fiatRate = walletState?.fiat.selectedRate
-            let balance = self.displayBalance
+            let balance = self.cardBalance
             let name = self.accountName
             let address = walletState?.walletAddress ?? ""
             let theme = environment.theme
@@ -4153,7 +4158,7 @@ private final class WalletScreenComponent: Component {
                 transition: transition,
                 component: AnyComponent(WalletNavigationBalanceComponent(
                     theme: environment.theme,
-                    balance: self.displayBalance,
+                    balance: self.cardBalance,
                     fiatCurrency: self.walletState?.fiat.selectedCurrency ?? .usd,
                     fiatRate: self.walletState?.fiat.selectedRate,
                     dateTimeFormat: environment.dateTimeFormat
@@ -4532,7 +4537,8 @@ private final class WalletScreenComponent: Component {
                 transition: transition,
                 component: AnyComponent(WalletCardComponent(
                     theme: environment.theme,
-                    balance: self.displayBalance,
+                    balance: self.cardBalance,
+                    staking: WalletCardComponent.Staking(staked: self.stakingInfo?.staked, monthlyProfit: self.stakingInfo?.monthlyProfit, strings: environment.strings, dateTimeFormat: environment.dateTimeFormat),
                     fiatCurrency: fiatCurrency,
                     fiatRate: fiatRate,
                     dateTimeFormat: environment.dateTimeFormat,

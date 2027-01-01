@@ -24,6 +24,7 @@ import ChatMessageItemCommon
 import ChatMessageBubbleContentNode
 import ChatMessageReplyInfoNode
 import InstantVideoRadialStatusNode
+import RoundVideoShape
 import ChatInstantVideoMessageDurationNode
 import ChatControllerInteraction
 import WallpaperBackgroundNode
@@ -100,6 +101,9 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
     private var streamingStatusNode: SemanticStatusNode?
     
     private var playbackStatusNode: InstantVideoRadialStatusNode?
+    // A video message with a shape of its own: its look over time.
+    private var roundVideoTimeline: (fileId: EngineMedia.Id, timeline: RoundVideoTimeline?)?
+    private let roundVideoTimelineDisposable = MetaDisposable()
     public private(set) var videoFrame: CGRect?
     
     /// A snapshot of the circle as it is on screen right now, with the circle's frame in this node's
@@ -248,6 +252,7 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
         self.playerStatusDisposable.dispose()
         self.fetchedThumbnailDisposable.dispose()
         self.transcribeDisposable?.dispose()
+        self.roundVideoTimelineDisposable.dispose()
     }
     
     override public func didLoad() {
@@ -729,7 +734,9 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
                     
                     if let infoBackgroundImage = strongSelf.infoBackgroundNode.image, let muteImage = strongSelf.muteIconNode.image {
                         let infoWidth = muteImage.size.width
-                        let infoBackgroundFrame = CGRect(origin: CGPoint(x: floorToScreenPixels(displayVideoFrame.minX + (displayVideoFrame.size.width - infoWidth) / 2.0), y: displayVideoFrame.maxY - infoBackgroundImage.size.height - 8.0), size: CGSize(width: infoWidth, height: infoBackgroundImage.size.height))
+                        // AlkuGram: the other shapes end above the circle's lowest point.
+                        let shapeInset = updatedFile?.roundVideoHasOtherShapes == true ? floorToScreenPixels(displayVideoFrame.height * 0.07) : 0.0
+                        let infoBackgroundFrame = CGRect(origin: CGPoint(x: floorToScreenPixels(displayVideoFrame.minX + (displayVideoFrame.size.width - infoWidth) / 2.0), y: displayVideoFrame.maxY - infoBackgroundImage.size.height - 8.0 - shapeInset), size: CGSize(width: infoWidth, height: infoBackgroundImage.size.height))
                         animation.animator.updateFrame(layer: strongSelf.infoBackgroundNode.layer, frame: infoBackgroundFrame, completion: nil)
                         
                         let muteIconFrame = CGRect(origin: CGPoint(x: infoBackgroundFrame.width - muteImage.size.width, y: 0.0), size: muteImage.size)
@@ -1540,6 +1547,7 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
             
             let status = messageFileMediaPlaybackStatus(context: item.context, file: file, message: EngineMessage(item.message), isRecentActions: item.associatedData.isRecentActions, isGlobalSearch: false, isDownloadList: false, isSavedMusic: false)
             playbackStatusNode.status = status
+            self.updateRoundVideoTimeline(file: file, context: item.context)
             self.durationNode?.status = status
             |> map(Optional.init)
             
@@ -1575,6 +1583,35 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
                 dustNode.cornerRadius = videoFrame.width / 2.0
                 dustNode.frame = videoFrame
                 dustNode.update(size: videoFrame.size, color: .white, transition: .immediate)
+            }
+        }
+    }
+    
+    private func updateRoundVideoTimeline(file: TelegramMediaFile, context: AccountContext) {
+        if file.roundVideoDisplay == nil {
+            self.roundVideoTimeline = nil
+            self.roundVideoTimelineDisposable.set(nil)
+            self.playbackStatusNode?.shape = nil
+            return
+        }
+        if self.roundVideoTimeline?.fileId != file.fileId {
+            self.roundVideoTimeline = (file.fileId, nil)
+            self.roundVideoTimelineDisposable.set((roundVideoDisplayTimeline(context: context, file: file)
+            |> deliverOnMainQueue).startStrict(next: { [weak self] timeline in
+                guard let self else {
+                    return
+                }
+                self.roundVideoTimeline = (file.fileId, timeline)
+                self.applyRoundVideoShape()
+            }))
+        }
+        self.applyRoundVideoShape()
+    }
+    
+    private func applyRoundVideoShape() {
+        self.playbackStatusNode?.shape = self.roundVideoTimeline?.timeline.flatMap { timeline in
+            return { time in
+                return timeline.state(at: time).shape
             }
         }
     }
@@ -1981,6 +2018,9 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
         
         if shouldBeginTranscription {
             if self.transcribeDisposable == nil {
+                // The update below opens a text the message already has, possibly before it returns: `shouldExpandNow`
+                // would then take the open text for one to close.
+                shouldExpandNow = false
                 self.audioTranscriptionState = .inProgress
                 self.requestUpdateLayout(true)
                 
@@ -2135,8 +2175,11 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
             
             let targetFrame = targetNode.view.convert(targetNode.bounds, to: self.view)
             animator.animatePosition(layer: videoNode.layer, from: videoNode.position, to: targetFrame.center, completion: { _ in
-                self.isHidden = true
-                self.canAttachContent = true
+                // Closed again before the end (`animateFrom`): the video stays.
+                if self.alpha.isZero {
+                    self.isHidden = true
+                    self.canAttachContent = true
+                }
             })
             let targetScale = targetNode.frame.width / videoNode.bounds.width
             animator.animateScale(layer: videoNode.layer, from: self.imageScale, to: targetScale, completion: nil)

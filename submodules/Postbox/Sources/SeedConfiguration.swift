@@ -53,7 +53,7 @@ public final class SeedConfiguration {
     /// Runs after `mergeMessageAttributes` whenever a stored message is overwritten: the previous text, the new text,
     /// the previous attributes and the attributes about to be stored. Lets an app keep what it derives from the text
     /// a message used to have (AlkuGram's edit history) on every path that rewrites a message, not only edits.
-    public let mergeMessageTextAttributes: (String, String, [MessageAttribute], inout [MessageAttribute]) -> Void
+    public let mergeMessageTextAttributes: (_ previousText: String, _ updatedText: String, _ removedMedia: [Media], _ updatedMedia: [Media], _ previous: [MessageAttribute], _ updated: inout [MessageAttribute]) -> Void
     public let messageTags: (StoreMessageFlags, [MessageAttribute], [Media], MessageTags) -> (MessageTags, GlobalMessageTags)
     public let decodeMessageThreadInfo: (CodableEntry) -> Message.AssociatedThreadInfo?
     public let decodeAutoremoveTimeout: (CachedPeerData) -> Int32?
@@ -130,7 +130,7 @@ public final class SeedConfiguration {
         messageHistoryAnchoredNamespaces: [PeerId.Namespace: Set<MessageId.Namespace>] = [:],
         initialMessageHistoryAnchor: @escaping (Transaction, PeerId, MessageId.Namespace) -> MessageHistoryAnchor = { _, _, _ in .none },
         storedMessageHistoryAnchor: @escaping (Transaction, PeerId, MessageId.Namespace, MessageHistoryAnchor) -> MessageHistoryAnchor = { _, _, _, anchor in anchor },
-        mergeMessageTextAttributes: @escaping (String, String, [MessageAttribute], inout [MessageAttribute]) -> Void = { _, _, _, _ in }
+        mergeMessageTextAttributes: @escaping (_ previousText: String, _ updatedText: String, _ removedMedia: [Media], _ updatedMedia: [Media], _ previous: [MessageAttribute], _ updated: inout [MessageAttribute]) -> Void = { _, _, _, _, _, _ in }
     ) {
         self.globalMessageIdsPeerIdNamespaces = globalMessageIdsPeerIdNamespaces
         self.initializeChatListWithHole = initializeChatListWithHole

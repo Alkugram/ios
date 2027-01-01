@@ -9,6 +9,7 @@ import FFMpegBinding
 import LocalMediaResources
 import LegacyMediaPickerUI
 import MediaEditor
+import RoundVideoRecording
 import Photos
 
 private final class AVURLAssetCopyItem: MediaResourceDataFetchCopyLocalItem {
@@ -534,7 +535,38 @@ public func fetchVideoLibraryMediaResource(postbox: Postbox, resource: VideoLibr
     return throttlingContext.wrap(priority: .default, signal: signal)
 }
 
+/// AlkuGram: a round video with a shape of its own or with both cameras is made of its recording here.
+private func fetchRoundVideoAssembly(_ assembly: RoundVideoAssembly) -> Signal<MediaResourceDataFetchResult, MediaResourceDataFetchError> {
+    let signal = Signal<MediaResourceDataFetchResult, MediaResourceDataFetchError> { subscriber in
+        subscriber.putNext(.reset)
+        
+        let tempFile = EngineTempBox.shared.tempFile(fileName: "video.mp4")
+        let export = RoundVideoAssemblyExport(assembly: assembly, outputPath: tempFile.path)
+        export.start(progress: { progress in
+            subscriber.putNext(.progressUpdated(progress))
+        }, completion: { result in
+            switch result {
+            case .success:
+                subscriber.putNext(.moveTempFile(file: tempFile))
+                subscriber.putCompletion()
+            case let .failure(error):
+                Logger.shared.log("FetchVideoMediaResource", "round video of \(assembly.segments.count) segments, \(assembly.duration)s: \(error)")
+                EngineTempBox.shared.dispose(tempFile)
+                subscriber.putError(.generic)
+            }
+        })
+        return ActionDisposable {
+            export.cancel()
+        }
+    }
+    return throttlingContext.wrap(priority: .default, signal: signal)
+}
+
 public func fetchLocalFileVideoMediaResource(postbox: Postbox, resource: LocalFileVideoMediaResource, alwaysUseModernPipeline: Bool = true, useStreamingStoryVideoWriter: Bool = false, useStreamingChatVideoWriter: Bool = false) -> Signal<MediaResourceDataFetchResult, MediaResourceDataFetchError> {
+    if let data = resource.adjustments?.data.makeData(), let assembly = RoundVideoAssembly(encoded: data) {
+        return fetchRoundVideoAssembly(assembly)
+    }
+
     let signal = Signal<MediaResourceDataFetchResult, MediaResourceDataFetchError> { subscriber in
         subscriber.putNext(.reset)
         

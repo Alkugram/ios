@@ -106,6 +106,9 @@ public final class MediaScrubberComponent: Component {
     let trackLongPressed: (Int32, UIView) -> Void
     let collageSelectionUpdated: () -> Void
     let trackSelectionUpdated: (Int32) -> Void
+    /// AlkuGram: a handle was dragged and let go without the precise trimming, in the window's coordinates: where its tip
+    /// goes. Nil: no tip here.
+    let trimHandleReleased: ((CGRect) -> Void)?
     
     public init(
         context: AccountContext,
@@ -131,7 +134,8 @@ public final class MediaScrubberComponent: Component {
         trackOffsetUpdated: @escaping (Int32, Double, Bool) -> Void,
         trackLongPressed: @escaping (Int32, UIView) -> Void,
         collageSelectionUpdated: @escaping () -> Void = {},
-        trackSelectionUpdated: @escaping (Int32) -> Void = { _ in }
+        trackSelectionUpdated: @escaping (Int32) -> Void = { _ in },
+        trimHandleReleased: ((CGRect) -> Void)? = nil
     ) {
         self.context = context
         self.style = style
@@ -157,6 +161,7 @@ public final class MediaScrubberComponent: Component {
         self.trackLongPressed = trackLongPressed
         self.collageSelectionUpdated = collageSelectionUpdated
         self.trackSelectionUpdated = trackSelectionUpdated
+        self.trimHandleReleased = trimHandleReleased
     }
     
     public static func ==(lhs: MediaScrubberComponent, rhs: MediaScrubberComponent) -> Bool {
@@ -301,6 +306,12 @@ public final class MediaScrubberComponent: Component {
                 if let self, let component = self.component {
                     component.trackTrimUpdated(self.selectedTrackId, startValue, endValue, updatedEnd, done)
                 }
+            }
+            self.trimView.handleReleased = { [weak self] handleFrame in
+                guard let self, let component = self.component else {
+                    return
+                }
+                component.trimHandleReleased?(self.trimView.convert(handleFrame, to: nil))
             }
             self.ghostTrimView.trimUpdated = { [weak self] startValue, endValue, updatedEnd, done in
                 if let self, let component = self.component {
@@ -1649,6 +1660,11 @@ public class TrimView: UIView {
     
     public var trimUpdated: (Double, Double, Bool, Bool) -> Void = { _, _, _, _ in }
     var updated: (ComponentTransition) -> Void = { _ in }
+    /// AlkuGram: a handle was dragged and let go, never held for the precise trimming; its frame here.
+    var handleReleased: ((CGRect) -> Void)?
+    private var preciseTrim = MediaScrubberPreciseTrim()
+    private var preciseTrimTimer: Foundation.Timer?
+    private let preciseTrimHaptic = UIImpactFeedbackGenerator(style: .medium)
     
     public override init(frame: CGRect) {
         super.init(frame: .zero)
@@ -1763,11 +1779,46 @@ public class TrimView: UIView {
         self.updated(transition)
     }
     
+    /// Where the handle goes for the finger at `location`: under it, or, once the finger has rested on the handle, a
+    /// fraction of the way (`MediaScrubberPreciseTrim`).
+    private func trimLocation(_ gestureRecognizer: UILongPressGestureRecognizer, handleView: UIView, duration: Double) -> CGPoint {
+        var location = gestureRecognizer.location(in: self)
+        switch gestureRecognizer.state {
+        case .began:
+            self.preciseTrim.begin(at: location.x)
+            self.schedulePreciseTrim(duration: duration)
+        case .changed:
+            if self.preciseTrim.move(to: location.x) {
+                self.schedulePreciseTrim(duration: duration)
+            }
+        default:
+            self.preciseTrimTimer?.invalidate()
+            self.preciseTrimTimer = nil
+        }
+        location.x = self.preciseTrim.handleX(for: location.x)
+        if case .ended = gestureRecognizer.state, self.preciseTrim.didDrag, !self.preciseTrim.wasPrecise {
+            self.handleReleased?(handleView.frame)
+        }
+        return location
+    }
+    
+    private func schedulePreciseTrim(duration: Double) {
+        self.preciseTrimTimer?.invalidate()
+        let timer = Foundation.Timer(timeInterval: MediaScrubberPreciseTrim.holdDelay, repeats: false, block: { [weak self] _ in
+            guard let self, self.isPanningTrimHandle, self.preciseTrim.activate(duration: duration) else {
+                return
+            }
+            self.preciseTrimHaptic.impactOccurred()
+        })
+        self.preciseTrimTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+    
     @objc private func handleLeftHandlePan(_ gestureRecognizer: UILongPressGestureRecognizer) {
         guard let params = self.params else {
             return
         }
-        let location = gestureRecognizer.location(in: self)
+        let location = self.trimLocation(gestureRecognizer, handleView: self.leftHandleView, duration: params.duration)
         
         let start = handleWidth / 2.0
         let end = params.scrubberSize.width - handleWidth / 2.0
@@ -1807,7 +1858,7 @@ public class TrimView: UIView {
         guard let params = self.params else {
             return
         }
-        let location = gestureRecognizer.location(in: self)
+        let location = self.trimLocation(gestureRecognizer, handleView: self.rightHandleView, duration: params.duration)
         let start = handleWidth / 2.0
         let end = params.scrubberSize.width - handleWidth / 2.0
         let length = end - start

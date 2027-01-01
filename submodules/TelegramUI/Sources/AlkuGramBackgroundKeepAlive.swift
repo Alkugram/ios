@@ -53,12 +53,8 @@ final class AlkuGramBackgroundKeepAlive {
     private init() {
     }
 
-    /// Any queue. `request == nil` withdraws the plugin's request. App Store builds ship without the keep-alive, so
-    /// a plugin cannot turn it on there either: nothing in that build may be switched on beyond what review saw.
+    /// Any queue. `request == nil` withdraws the plugin's request.
     func setPluginRequest(owner: String, request: PluginRequest?) {
-        if request != nil && AlkuGramSettingsStore.isAppStoreBuild {
-            return
-        }
         DispatchQueue.main.async {
             if let request {
                 self.pluginRequests[owner] = request

@@ -503,6 +503,10 @@ func applyChannelDifference(accountPeerId: PeerId, postbox: Postbox, network: Ne
             case let .updateDeleteChannelMessages(updateDeleteChannelMessagesData):
                 let peerId = peer.id
                 updatedState.deleteMessages(updateDeleteChannelMessagesData.messages.map({ MessageId(peerId: peerId, namespace: Namespaces.Message.Cloud, id: $0) }))
+            case let .updateDeleteMessagesUpTo(data):
+                if data.peer.peerId == peer.id {
+                    updatedState.deleteMessagesUpTo(peerId: peer.id, threadId: data.topMsgId.flatMap(Int64.init), maxId: data.maxId)
+                }
             case let .updateEditChannelMessage(updateEditChannelMessageData):
                 let apiMessage = updateEditChannelMessageData.message
                 var peerIsForum = peer.isForum

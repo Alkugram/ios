@@ -2300,6 +2300,14 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         let startButtonWidth = maximumButtonWidth - buttonInset * 2.0
         let startButtonMinX = leftInset + floor((width - leftInset - rightInset - startButtonWidth) / 2.0)
         if !self.isMorphingStartIntoMenu {
+            // AlkuGram: what the link passes to the bot, shortened to fit the button.
+            var startTitle = interfaceState.strings.Bot_Start
+            if !interfaceState.peerIsBlocked, let parameter = alkuGramPendingBotStartParameter(interfaceState), !parameter.isEmpty {
+                startTitle += " · " + (parameter.count > 22 ? "\(parameter.prefix(14))…\(parameter.suffix(6))" : parameter)
+            }
+            if self.startButton.title != startTitle {
+                self.startButton.title = startTitle
+            }
             let buttonHeight = self.startButton.updateLayout(width: startButtonWidth, transition: transition)
             let startButtonFrame = CGRect(origin: CGPoint(x: startButtonMinX, y: 6.0), size: CGSize(width: startButtonWidth, height: buttonHeight))
             self.startButton.frame = startButtonFrame
@@ -5371,6 +5379,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
                     copyEmoji(file)
                     f(.default)
                 })))
+                menuItems.append(alkuGramSaveStickerMenuItem(context: context, file: file))
             }
             
             if menuItems.isEmpty {
@@ -6028,6 +6037,9 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
             let formatMenu = UIMenu(title: self.strings?.TextFormat_Format ?? "Format", image: nil, children: children)
             actions.insert(formatMenu, at: 1)
         }
+        if let text = richTextInputNode.attributedText?.string, alkuGramSwitchedKeyboardLayout(text) != nil {
+            actions.append(self.alkuGramSwitchLayoutAction())
+        }
         return UIMenu(children: actions)
     }
 
@@ -6110,7 +6122,36 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         var elements = defaultElements.filter { ($0 as? UIMenu)?.identifier != UIMenu.Identifier("org.telegram.RichTextEditor.format") }
         let insertIndex = min(1, elements.count)
         elements.insert(formatMenu, at: insertIndex)
+        elements.append(self.alkuGramSwitchLayoutAction())
         return elements
+    }
+
+    /// AlkuGram: text typed with the wrong keyboard layout («Ghbdtn» for «Привет») put right: the selection, or
+    /// everything when nothing is selected. Lengths do not change, so formatting stays where it was.
+    private func alkuGramSwitchLayoutAction() -> UIAction {
+        return UIAction(title: alkuL("Сменить раскладку", "Switch Layout", "切换键盘布局", "تبديل تخطيط لوحة المفاتيح"), image: UIImage(systemName: "keyboard")) { [weak self] _ in
+            self?.interfaceInteraction?.updateTextInputStateAndMode { current, inputMode in
+                let fullLength = current.inputText.length
+                let range: NSRange
+                if current.selectionRange.isEmpty {
+                    range = NSRange(location: 0, length: fullLength)
+                } else {
+                    range = NSIntersectionRange(NSRange(location: current.selectionRange.lowerBound, length: current.selectionRange.count), NSRange(location: 0, length: fullLength))
+                }
+                let source = current.inputText.attributedSubstring(from: range)
+                guard let switched = alkuGramSwitchedKeyboardLayout(source.string) else {
+                    return (current, inputMode)
+                }
+                let result = NSMutableAttributedString(string: switched)
+                guard result.length == source.length else {
+                    return (current, inputMode)
+                }
+                source.enumerateAttributes(in: NSRange(location: 0, length: source.length), options: [], using: { attributes, attributeRange, _ in
+                    result.setAttributes(attributes, range: attributeRange)
+                })
+                return (current.replacingFlatRange(range, with: result), inputMode)
+            }
+        }
     }
 
     @available(iOS 16.0, *)
@@ -6977,7 +7018,8 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         agentToolbarView.isUserInteractionEnabled = alpha > 0.0
         // Without a provider the chip adds a key; without a model yet (the settings still loading) there is no chip.
         let isKeyMissing = self.isAgentKeyMissing
-        let modelTitle = isKeyMissing ? interfaceState.strings.Agent_ConnectModel : self.agentModelTitle
+        // A provider without a model picked yet: the chip still opens the models.
+        let modelTitle = isKeyMissing ? interfaceState.strings.Agent_ConnectModel : (self.agentModelTitle ?? (self.agentSettings != nil ? interfaceState.strings.Agent_Model : nil))
         let effortTitle = !isKeyMissing && self.agentEffortSupported ? AgentComposerEffort(self.agentEffort, strings: interfaceState.strings).title : ""
         agentToolbarView.update(size: toolbarFrame.size, theme: interfaceState.theme, glassTintColor: glassTintColor, modelTitle: modelTitle ?? "", effortTitle: effortTitle, isMax: !isKeyMissing && self.isAgentEffortMax, isChipHidden: isCollapsed || modelTitle == nil, isAttachmentEnabled: isEnabled, transition: toolbarTransition)
     }
@@ -6989,6 +7031,9 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
             return
         }
         self.agentPendingModel = model
+        if let context = self.context, let provider = self.agentProvider {
+            AgentRecentModels(accountPeerId: context.account.peerId, provider: provider).add(model)
+        }
         self.requestLayout(transition: .immediate)
         self.agentSetModelDisposable.set((settingsContext.setModel(model.id)
         |> deliverOnMainQueue).startStrict(next: { [weak self] settings in
@@ -7056,9 +7101,10 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
     }
     
     private func openAgentMenu(sourceView: UIView) {
-        guard let context = self.context, let currentModelId = self.agentModelId else {
+        guard let context = self.context, self.agentProvider != nil else {
             return
         }
+        let currentModelId = self.agentModelId ?? ""
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
         
         let dismissDelay: () -> Double = { [weak self] in
@@ -7072,7 +7118,11 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         
         var items: [ContextMenuItem] = []
         var pickerItem: AgentComposerModelPickerItem?
-        if isSearchable, let provider, let settingsContext = self.agentSettingsContext {
+        // A list too long for the menu is searched and paged as well, whether or not the provider says it can be; a short
+        // one stays as it is. Nothing known yet and no model in use: the picker loads the models itself.
+        let loadedPage = self.agentModels?.provider == provider ? self.agentModels?.page : nil
+        let isLongList = loadedPage.flatMap { $0.nextOffset != nil || $0.models.count > 8 } ?? currentModelId.isEmpty
+        if isSearchable || isLongList, let provider, let settingsContext = self.agentSettingsContext {
             // A whole catalog (hundreds of models): one searchable list, loaded a page at a time, as tall as the space
             // above the chip leaves beside the slider.
             var maxHeight: CGFloat = 400.0
@@ -7080,10 +7130,11 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
                 let sourceFrame = sourceView.convert(sourceView.bounds, to: window)
                 maxHeight = sourceFrame.minY - window.safeAreaInsets.top - 72.0 - (hasEffortSlider ? 96.0 : 0.0)
             }
-            let initialPage = self.agentModels?.provider == provider ? self.agentModels?.page : nil
-            let item = AgentComposerModelPickerItem(initialPage: initialPage, loadPage: { query, offset in
+            let currentModel = currentModelId.isEmpty ? nil : (loadedPage?.models.first(where: { $0.id == currentModelId }) ?? EngineAgentModel(id: currentModelId, name: self.agentModelTitle ?? currentModelId, description: nil, iconEmojiId: nil, effortSupported: self.agentEffortSupported))
+            let recentModels = AgentRecentModels(accountPeerId: context.account.peerId, provider: provider).shown(current: currentModel)
+            let item = AgentComposerModelPickerItem(initialPage: loadedPage, loadPage: { query, offset in
                 return settingsContext.models(provider: provider, query: query, offset: offset, limit: 50)
-            }, selectedModelId: currentModelId, maxHeight: min(460.0, max(220.0, maxHeight)), bottomOverhang: hasEffortSlider ? AgentComposerEffortSliderItem.separatorY : 0.0, autocorrectionType: self.richTextInputNode?.autocorrectionType ?? .default, action: { [weak self] model in
+            }, selectedModelId: currentModelId, recentModels: recentModels, maxHeight: min(460.0, max(220.0, maxHeight)), bottomOverhang: hasEffortSlider ? AgentComposerEffortSliderItem.separatorY : 0.0, autocorrectionType: self.richTextInputNode?.autocorrectionType ?? .default, action: { [weak self] model in
                 self?.setAgentModel(model)
             }, dismissDelay: dismissDelay)
             pickerItem = item

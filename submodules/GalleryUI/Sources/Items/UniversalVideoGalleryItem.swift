@@ -3568,9 +3568,10 @@ final class UniversalVideoGalleryItemNode: ZoomableContentGalleryItemNode {
         return combineLatest(queue: Queue.mainQueue(),
             videoNode.status |> take(1),
             peer,
-            videoNode.videoQualityStateSignal()
+            videoNode.videoQualityStateSignal(),
+            self.context.engine.data.get(TelegramEngine.EngineData.Item.Configuration.Limits())
         )
-        |> map { [weak self] status, peer, videoQualityState -> (items: [ContextMenuItem], topItems: [ContextMenuItem]) in
+        |> map { [weak self] status, peer, videoQualityState, limitsConfiguration -> (items: [ContextMenuItem], topItems: [ContextMenuItem]) in
             guard let status = status, let strongSelf = self else {
                 return ([], [])
             }
@@ -3790,14 +3791,20 @@ final class UniversalVideoGalleryItemNode: ZoomableContentGalleryItemNode {
                                         let saveFileReference: AnyMediaReference = qualityFile.abstract
                                         let saveSignal = SaveToCameraRoll.saveToCameraRoll(context: self.context, userLocation: .peer(message.id.peerId), mediaReference: saveFileReference)
                                         
+                                        var isSaved = false
                                         let disposable = (saveSignal
                                         |> deliverOnMainQueue).start(next: { [weak saveScreen] progress in
+                                            isSaved = progress >= 1.0
                                             guard let saveScreen else {
                                                 return
                                             }
                                             saveScreen.content = .progress(stringSaving, progress)
                                         }, completed: { [weak saveScreen] in
                                             guard let saveScreen else {
+                                                return
+                                            }
+                                            if !isSaved {
+                                                saveScreen.dismiss()
                                                 return
                                             }
                                             saveScreen.content = .completion(stringSaved)
@@ -3834,8 +3841,9 @@ final class UniversalVideoGalleryItemNode: ZoomableContentGalleryItemNode {
                             
                             switch self.fetchStatus {
                             case .Local:
-                                let _ = (SaveToCameraRoll.saveToCameraRoll(context: self.context, userLocation: .peer(message.id.peerId), mediaReference: .message(message: MessageReference(message), media: file))
-                                |> deliverOnMainQueue).start(completed: { [weak self] in
+                                startSaveWithProgress(context: self.context, signal: SaveToCameraRoll.saveToCameraRoll(context: self.context, userLocation: .peer(message.id.peerId), mediaReference: .message(message: MessageReference(message), media: file)), present: { [weak self] c in
+                                    self?.galleryController()?.present(c, in: .current)
+                                }, saved: { [weak self] in
                                     guard let self else {
                                         return
                                     }
@@ -3891,8 +3899,9 @@ final class UniversalVideoGalleryItemNode: ZoomableContentGalleryItemNode {
                     items.append(.action(ContextMenuActionItem(text: strongSelf.presentationData.strings.Gallery_SaveImage, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Download"), color: theme.actionSheet.primaryTextColor) }, action: { [weak self] _, f in
                         f(.default)
                         
-                        let _ = (SaveToCameraRoll.saveToCameraRoll(context: context, userLocation: .peer(message.id.peerId), mediaReference: .message(message: MessageReference(message), media: image), video: videoReference)
-                        |> deliverOnMainQueue).start(completed: { [weak self] in
+                        startSaveWithProgress(context: context, signal: SaveToCameraRoll.saveToCameraRoll(context: context, userLocation: .peer(message.id.peerId), mediaReference: .message(message: MessageReference(message), media: image), video: videoReference), present: { [weak self] c in
+                            self?.galleryController()?.present(c, in: .current)
+                        }, saved: { [weak self] in
                             guard let strongSelf = self else {
                                 return
                             }
@@ -3950,6 +3959,21 @@ final class UniversalVideoGalleryItemNode: ZoomableContentGalleryItemNode {
                         }
                         f(.default)
                     })))
+                }
+                
+                if let item = galleryEditCaptionItem(context: strongSelf.context, limitsConfiguration: limitsConfiguration, peer: peer, message: strongSelf.contentInfo()?.message, presentationData: strongSelf.presentationData, open: { [weak self] params in
+                    guard let self else {
+                        return
+                    }
+                    self.beginCustomDismiss(.simpleAnimation)
+                    self.context.sharedContext.navigateToChatController(params)
+                    Queue.mainQueue().after(0.3) { [weak self] in
+                        self?.completeCustomDismiss(false)
+                    }
+                }, navigationController: { [weak self] in
+                    return self?.baseNavigationController()
+                }) {
+                    items.append(item)
                 }
                 
                 if strongSelf.canDelete() {

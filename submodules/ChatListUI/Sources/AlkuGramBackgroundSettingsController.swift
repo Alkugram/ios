@@ -150,17 +150,15 @@ private func backgroundSettingsEntries(_ settings: AlkuGramSettings) -> [Backgro
         .masterFooter,
     ]
     #if !ALKUGRAM_APPSTORE
-    if !AlkuGramSettingsStore.isAppStoreBuild {
-        entries.append(.keepAliveHeader)
-        entries.append(.keepAlive(settings.keepAliveInBackground, master))
-        entries += [
-            .limit(0, 0, alkuL("Ждать сообщения всегда", "Wait for Messages Always", "始终等待消息", "انتظار الرسائل دائمًا"), settings.backgroundLimitMinutes == 0),
-            .limit(1, 15, alkuL("15 минут после сворачивания", "15 Minutes After Leaving", "离开应用 15 分钟后", "بعد 15 دقيقة من المغادرة"), settings.backgroundLimitMinutes == 15),
-            .limit(2, 60, alkuL("1 час", "1 Hour", "1 小时", "ساعة واحدة"), settings.backgroundLimitMinutes == 60),
-            .limit(3, 180, alkuL("3 часа", "3 Hours", "3 小时", "3 ساعات"), settings.backgroundLimitMinutes == 180),
-            .keepAliveFooter,
-        ]
-    }
+    entries.append(.keepAliveHeader)
+    entries.append(.keepAlive(settings.keepAliveInBackground, master))
+    entries += [
+        .limit(0, 0, alkuL("Ждать сообщения всегда", "Wait for Messages Always", "始终等待消息", "انتظار الرسائل دائمًا"), settings.backgroundLimitMinutes == 0),
+        .limit(1, 15, alkuL("15 минут после сворачивания", "15 Minutes After Leaving", "离开应用 15 分钟后", "بعد 15 دقيقة من المغادرة"), settings.backgroundLimitMinutes == 15),
+        .limit(2, 60, alkuL("1 час", "1 Hour", "1 小时", "ساعة واحدة"), settings.backgroundLimitMinutes == 60),
+        .limit(3, 180, alkuL("3 часа", "3 Hours", "3 小时", "3 ساعات"), settings.backgroundLimitMinutes == 180),
+        .keepAliveFooter,
+    ]
     #endif
     entries += [
         .liveActivityHeader,

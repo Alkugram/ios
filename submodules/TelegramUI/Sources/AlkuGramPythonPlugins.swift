@@ -23,6 +23,7 @@ final class AlkuGramPythonPlugins {
     private var errors: [String: String] = [:]
     private var loadedIds = Set<String>()
     private var hasSendHooks = false
+    private var hasPhotoHooksValue = false
 
     private let settingsKeyPrefix = "alkugram.plugins.storage."
     /// Which plugin turned each `alkugram_ui` effect on ("festive", "particles", "filter", "options"); runtime queue
@@ -82,6 +83,9 @@ final class AlkuGramPythonPlugins {
             }
             if case let .success(value) = self.runtime.call("has_send_hooks", payload: "", timeoutMs: 1000) {
                 self.hasSendHooks = !value.isEmpty
+            }
+            if case let .success(value) = self.runtime.call("has_photo_hooks", payload: "", timeoutMs: 1000) {
+                self.hasPhotoHooksValue = !value.isEmpty
             }
             if let error = self.errors[id] {
                 Logger.shared.log("AlkuGramPython", "\(id): \(error)")
@@ -165,6 +169,50 @@ final class AlkuGramPythonPlugins {
             }
         }
         return (updatedText, updatedEntities)
+    }
+
+    var hasPhotoHooks: Bool {
+        return self.runtime.queue.sync { self.hasPhotoHooksValue }
+    }
+
+    /// Runs the Python photo hooks. They choose edits, which are made natively; the pixels don't go into Python.
+    /// Not on the main queue.
+    func processOutgoingPhoto(_ photo: AlkuGramHookPhoto, peerValue: Int64) -> AlkuGramPhotoHookOutcome {
+        guard self.hasPhotoHooks else {
+            return .send(photo)
+        }
+        let payload = alkuGramJSONString([
+            "account": 0,
+            "peer": AlkuGramPythonPlugins.dialogId(PeerId(peerValue)),
+            "caption": photo.caption,
+            "width": Int(photo.image.size.width),
+            "height": Int(photo.image.size.height),
+            "index": photo.index,
+            "count": photo.count
+        ] as [String: Any])
+        let value: String
+        switch self.runtime.queue.sync(execute: { self.runtime.call("on_send_photo", payload: payload, timeoutMs: self.defaultTimeoutMs) }) {
+        case let .success(result):
+            value = result
+        case let .failure(error):
+            return .failure(error.text.split(separator: "\n").last.map(String.init) ?? error.text)
+        }
+        guard let reply = alkuGramJSONObject(value) else {
+            return .send(photo)
+        }
+        let plugin = reply["plugin"] as? String ?? ""
+        switch reply["action"] as? String {
+        case "cancel":
+            return .cancel
+        case "error":
+            return .failure("\(plugin): \(reply["error"] as? String ?? "")")
+        case "modify":
+            var photo = photo
+            photo.caption = reply["caption"] as? String ?? photo.caption
+            return AlkuGramPluginManager.applyPhotoEdits(reply["edits"] as? [Any], to: photo, pluginName: plugin)
+        default:
+            return .send(photo)
+        }
     }
 
     private static func int64Value(_ value: Any?) -> Int64? {

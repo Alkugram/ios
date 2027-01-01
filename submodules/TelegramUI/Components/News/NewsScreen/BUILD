@@ -1,4 +1,5 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
+load("//build-system:alkugram_appstore.bzl", "ALKUGRAM_APPSTORE_COPTS")
 
 swift_library(
     name = "NewsScreen",
@@ -8,7 +9,7 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ],
+    ] + ALKUGRAM_APPSTORE_COPTS,
     deps = [
         "//submodules/AsyncDisplayKit",
         "//submodules/Display",
@@ -37,6 +38,8 @@ swift_library(
         "//submodules/TelegramUI/Components/News/NewsFeedSupport",
         "//submodules/TelegramUI/Components/News/NewsFeedComponents",
         "//submodules/UndoUI",
+        "//submodules/ItemListUI",
+        "//submodules/ItemListPeerItem",
         "//submodules/Pasteboard",
         "//submodules/TextSelectionNode",
         "//submodules/TranslateUI",

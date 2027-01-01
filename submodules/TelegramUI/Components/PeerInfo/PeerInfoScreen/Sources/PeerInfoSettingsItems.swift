@@ -33,7 +33,20 @@ enum SettingsSection: Int, CaseIterable {
     case support
 }
 
+#if !ALKUGRAM_APPSTORE
 private let alkuGramLarpSettingsIcon = renderSettingsIcon(name: "Item List/Icons/Status", backgroundColors: [UIColor(rgb: 0x2a7bff), UIColor(rgb: 0x4fb3ff)])
+#endif
+/// The client's logo in its own colors, in the shape of the other rows' icons.
+private let alkuGramMenuSettingsIcon = generateImage(CGSize(width: 30.0, height: 30.0), rotatedContext: { size, context in
+    context.clear(CGRect(origin: .zero, size: size))
+    context.addPath(UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 8.0).cgPath)
+    context.clip()
+    if let logo = UIImage(bundleImageName: "AlkuGram/Logo") {
+        UIGraphicsPushContext(context)
+        logo.draw(in: CGRect(origin: .zero, size: size))
+        UIGraphicsPopContext()
+    }
+})
 private let alkuGramCameraSettingsIcon = renderSettingsIcon(name: "Chat/Attach Menu/Camera", backgroundColors: [UIColor(rgb: 0x8e8e93), UIColor(rgb: 0x48484a)])
 private let alkuGramTabBarSettingsIcon = renderSettingsIcon(name: "Chat List/Tabs/IconChats", backgroundColors: [UIColor(rgb: 0x5b6cff), UIColor(rgb: 0x8d7bff)])
 private let alkuGramRestoreSettingsIcon = renderSettingsIcon(name: "Chat List/Tabs/IconChats", backgroundColors: [UIColor(rgb: 0x34c759), UIColor(rgb: 0x248a3d)])
@@ -208,10 +221,12 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
     var appIndex = 1000
     if let settings = data.globalSettings {
         for bot in settings.bots {
+            #if !ALKUGRAM_APPSTORE
             // AlkuGram: "Скрыть Wallet" hides the @wallet mini app entry.
             if AlkuGramSettingsStore.shared.current.hideWallet && (bot.peer.addressName?.lowercased() == "wallet" || bot.shortName.lowercased() == "wallet") {
                 continue
             }
+            #endif
             let iconSignal: Signal<UIImage?, NoError>
             if let peer = PeerReference(bot.peer), let icon = bot.icons[.iOSSettingsStatic] {
                 let fileReference: FileMediaReference = .attachBot(peer: peer, media: icon)
@@ -295,6 +310,12 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
     items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 6, label: .text(data.isPowerSavingEnabled == true ? presentationData.strings.Settings_PowerSavingOn : presentationData.strings.Settings_PowerSavingOff), text: presentationData.strings.Settings_PowerSaving, icon: PresentationResourcesSettings.powerSaving, action: {
         interaction.openSettings(.powerSaving)
     }))
+    // AlkuGram: the client's own menu, while its button is hidden from the chat list's header.
+    if !AlkuGramSettingsStore.shared.current.showHeaderButton {
+        items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 11, text: "AlkuGram", icon: alkuGramMenuSettingsIcon, action: {
+            interaction.openSettings(.alkuGramMenu)
+        }))
+    }
     // AlkuGram: background activity, keep-alive and Live Activity (Dynamic Island) settings.
     items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 7, label: .text(AlkuGramSettingsStore.shared.current.backgroundActivityEnabled ? alkuL("Вкл", "On", "开", "تشغيل") : alkuL("Выкл", "Off", "关", "إيقاف")), text: alkuL("Фоновая активность", "Background Activity", "后台活动", "النشاط في الخلفية"), icon: alkuGramBackgroundSettingsIcon, action: {
         interaction.openSettings(.alkuGramBackground)
@@ -366,6 +387,11 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
     if !isPremiumDisabled || context.isPremium {
         items[.payment]!.append(PeerInfoScreenDisclosureItem(id: 104, label: .text(""), additionalBadgeLabel: nil, text: presentationData.strings.Settings_Business, icon: PresentationResourcesSettings.business, action: {
             interaction.openSettings(.businessSetup)
+        }))
+    }
+    if GiftMarketConfiguration(appConfiguration: context.currentAppConfiguration.with { $0 }).isEnabled {
+        items[.payment]!.append(PeerInfoScreenDisclosureItem(id: 106, label: .text(""), text: presentationData.strings.Gift_Market_Title, icon: PresentationResourcesSettings.giftMarket, action: {
+            interaction.openSettings(.giftMarket)
         }))
     }
     if let starsState = data.starsState {

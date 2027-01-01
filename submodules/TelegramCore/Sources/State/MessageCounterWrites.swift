@@ -154,6 +154,8 @@ private func writeServerMessageCounter(transaction: Transaction, key: MessageCou
 enum MessageCounterForgetReason: String {
     /// A delete or read of contents by global id named a message not stored here: its chat is unknown.
     case unattributed
+    /// A chat's or a thread's messages were deleted up to an id: those not stored here are not known one by one.
+    case deletedUpTo
     /// An `updateChannelTooLong`: the server could not deliver all of the channel's updates, those without a pts too.
     case channelTooLong
     /// A change of a key written from a channel's answer ahead of the store, before the store caught up with the answer:

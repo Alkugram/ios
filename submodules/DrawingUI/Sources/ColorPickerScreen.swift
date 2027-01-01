@@ -1798,7 +1798,10 @@ private final class ColorPickerContent: CombinedComponent {
     let screenSize: CGSize
     let initialColor: DrawingColor
     let colorChanged: (DrawingColor) -> Void
-    let eyedropper: () -> Void
+    /// Nil hides the eyedropper button.
+    let eyedropper: (() -> Void)?
+    /// False hides the opacity row, for a color that is always opaque.
+    let hasOpacity: Bool
     let dismiss: () -> Void
 
     init(
@@ -1806,7 +1809,8 @@ private final class ColorPickerContent: CombinedComponent {
         screenSize: CGSize,
         initialColor: DrawingColor,
         colorChanged: @escaping (DrawingColor) -> Void,
-        eyedropper: @escaping () -> Void,
+        eyedropper: (() -> Void)?,
+        hasOpacity: Bool,
         dismiss: @escaping () -> Void
     ) {
         self.context = context
@@ -1814,6 +1818,7 @@ private final class ColorPickerContent: CombinedComponent {
         self.initialColor = initialColor
         self.colorChanged = colorChanged
         self.eyedropper = eyedropper
+        self.hasOpacity = hasOpacity
         self.dismiss = dismiss
     }
 
@@ -1924,7 +1929,7 @@ private final class ColorPickerContent: CombinedComponent {
                         component: AnyComponent(BundleIconComponent(name: "Media Editor/Eyedropper", tintColor: .white))
                     ),
                     action: { _ in
-                        component.eyedropper()
+                        component.eyedropper?()
                     }
                 ),
                 availableSize: CGSize(width: 44.0, height: 44.0),
@@ -1932,6 +1937,7 @@ private final class ColorPickerContent: CombinedComponent {
             )
             context.add(eyedropperButton
                 .position(CGPoint(x: context.availableSize.width - eyedropperRightInset - eyedropperButton.size.width / 2.0 - 16.0, y: 16.0 + eyedropperButton.size.height / 2.0))
+                .opacity(component.eyedropper == nil ? 0.0 : 1.0)
             )
             
             let closeButton = closeButton.update(
@@ -2083,73 +2089,75 @@ private final class ColorPickerContent: CombinedComponent {
             contentHeight += fieldSize.height
             contentHeight += 21.0
             
-            let opacityTitle = opacityTitle.update(
-                component: MultilineTextComponent(
-                    text: .plain(NSAttributedString(
-                        string: strings.Paint_ColorOpacity,
-                        font: Font.semibold(13.0),
-                        textColor: UIColor(rgb: 0x9b9da5),
-                        paragraphAlignment: .center
-                    )),
-                    horizontalAlignment: .center,
-                    maximumNumberOfLines: 1
-                ),
-                availableSize: CGSize(width: context.availableSize.width, height: CGFloat.greatestFiniteMagnitude),
-                transition: .immediate
-            )
-            context.add(opacityTitle
-                .position(CGPoint(x: bandLeft + sideInset + 5.0 + opacityTitle.size.width / 2.0, y: contentHeight + opacityTitle.size.height / 2.0))
-            )
-            contentHeight += opacityTitle.size.height
-            contentHeight += 8.0
+            if component.hasOpacity {
+                let opacityTitle = opacityTitle.update(
+                    component: MultilineTextComponent(
+                        text: .plain(NSAttributedString(
+                            string: strings.Paint_ColorOpacity,
+                            font: Font.semibold(13.0),
+                            textColor: UIColor(rgb: 0x9b9da5),
+                            paragraphAlignment: .center
+                        )),
+                        horizontalAlignment: .center,
+                        maximumNumberOfLines: 1
+                    ),
+                    availableSize: CGSize(width: context.availableSize.width, height: CGFloat.greatestFiniteMagnitude),
+                    transition: .immediate
+                )
+                context.add(opacityTitle
+                    .position(CGPoint(x: bandLeft + sideInset + 5.0 + opacityTitle.size.width / 2.0, y: contentHeight + opacityTitle.size.height / 2.0))
+                )
+                contentHeight += opacityTitle.size.height
+                contentHeight += 8.0
             
-            let opacitySlider = opacitySlider.update(
-                component: ColorSliderComponent(
-                    leftColor: state.selectedColor.withUpdatedAlpha(0.0),
-                    rightColor: state.selectedColor.withUpdatedAlpha(1.0),
-                    currentColor: state.selectedColor,
-                    value: state.selectedColor.alpha,
-                    updated: { value in
-                        state.updateAlpha(value)
-                    }
-                ),
-                availableSize: CGSize(width: bandWidth - sideInset * 2.0 - 89.0, height: CGFloat.greatestFiniteMagnitude),
-                transition: .immediate
-            )
-            context.add(opacitySlider
-                .position(CGPoint(x: bandLeft + sideInset + opacitySlider.size.width / 2.0, y: contentHeight + opacitySlider.size.height / 2.0))
-            )
-            
-            let opacityField = opacityField.update(
-                component: ColorFieldComponent(
-                    backgroundColor: UIColor(rgb: 0x000000, alpha: 0.6),
-                    textColor: .white,
-                    type: .number,
-                    value: "\(Int(state.selectedColor.alpha * 100.0))",
-                    suffix: "%",
-                    updated: { value in
-                        let intValue = Int(value) ?? 0
-                        state.updateAlpha(CGFloat(intValue) / 100.0)
-                    },
-                    shouldUpdate: { value in
-                        if let intValue = Int(value), intValue >= 0 && intValue <= 100 {
-                            return true
-                        } else if value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            return true
-                        } else {
-                            return false
+                let opacitySlider = opacitySlider.update(
+                    component: ColorSliderComponent(
+                        leftColor: state.selectedColor.withUpdatedAlpha(0.0),
+                        rightColor: state.selectedColor.withUpdatedAlpha(1.0),
+                        currentColor: state.selectedColor,
+                        value: state.selectedColor.alpha,
+                        updated: { value in
+                            state.updateAlpha(value)
                         }
-                    }
-                ),
-                availableSize: CGSize(width: 77.0, height: 36.0),
-                transition: .immediate
-            )
-            context.add(opacityField
-                .position(CGPoint(x: bandLeft + bandWidth - sideInset - opacityField.size.width / 2.0, y: contentHeight + opacityField.size.height / 2.0))
-            )
+                    ),
+                    availableSize: CGSize(width: bandWidth - sideInset * 2.0 - 89.0, height: CGFloat.greatestFiniteMagnitude),
+                    transition: .immediate
+                )
+                context.add(opacitySlider
+                    .position(CGPoint(x: bandLeft + sideInset + opacitySlider.size.width / 2.0, y: contentHeight + opacitySlider.size.height / 2.0))
+                )
             
-            contentHeight += opacitySlider.size.height
-            contentHeight += 24.0
+                let opacityField = opacityField.update(
+                    component: ColorFieldComponent(
+                        backgroundColor: UIColor(rgb: 0x000000, alpha: 0.6),
+                        textColor: .white,
+                        type: .number,
+                        value: "\(Int(state.selectedColor.alpha * 100.0))",
+                        suffix: "%",
+                        updated: { value in
+                            let intValue = Int(value) ?? 0
+                            state.updateAlpha(CGFloat(intValue) / 100.0)
+                        },
+                        shouldUpdate: { value in
+                            if let intValue = Int(value), intValue >= 0 && intValue <= 100 {
+                                return true
+                            } else if value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                return true
+                            } else {
+                                return false
+                            }
+                        }
+                    ),
+                    availableSize: CGSize(width: 77.0, height: 36.0),
+                    transition: .immediate
+                )
+                context.add(opacityField
+                    .position(CGPoint(x: bandLeft + bandWidth - sideInset - opacityField.size.width / 2.0, y: contentHeight + opacityField.size.height / 2.0))
+                )
+            
+                contentHeight += opacitySlider.size.height
+                contentHeight += 24.0
+            }
             
             let divider = divider.update(
                 component: Rectangle(color: UIColor(rgb: 0x48484a)),
@@ -2274,14 +2282,16 @@ private final class ColorPickerSheetComponent: CombinedComponent {
     private let context: AccountContext
     private let initialColor: DrawingColor
     private let updated: (DrawingColor) -> Void
-    private let openEyedropper: () -> Void
+    private let openEyedropper: (() -> Void)?
+    private let hasOpacity: Bool
     private let dismissed: () -> Void
     
-    init(context: AccountContext, initialColor: DrawingColor, updated: @escaping (DrawingColor) -> Void, openEyedropper: @escaping () -> Void, dismissed: @escaping () -> Void) {
+    init(context: AccountContext, initialColor: DrawingColor, updated: @escaping (DrawingColor) -> Void, openEyedropper: (() -> Void)?, hasOpacity: Bool, dismissed: @escaping () -> Void) {
         self.context = context
         self.initialColor = initialColor
         self.updated = updated
         self.openEyedropper = openEyedropper
+        self.hasOpacity = hasOpacity
         self.dismissed = dismissed
     }
     
@@ -2314,14 +2324,17 @@ private final class ColorPickerSheetComponent: CombinedComponent {
                         colorChanged: { color in
                             updated(color)
                         },
-                        eyedropper: {
-                            openEyedropper()
-                            animateOut.invoke(Action { _ in
-                                if let controller = controller() {
-                                    controller.dismiss(completion: nil)
-                                }
-                            })
+                        eyedropper: openEyedropper.map { openEyedropper in
+                            return {
+                                openEyedropper()
+                                animateOut.invoke(Action { _ in
+                                    if let controller = controller() {
+                                        controller.dismiss(completion: nil)
+                                    }
+                                })
+                            }
                         },
+                        hasOpacity: context.component.hasOpacity,
                         dismiss: {
                             dismissed()
                             animateOut.invoke(Action { _ in
@@ -2375,9 +2388,9 @@ private final class ColorPickerSheetComponent: CombinedComponent {
 public final class ColorPickerScreen: ViewControllerComponentContainer {
     private var dismissed: () -> Void
     
-    public init(context: AccountContext, initialColor: DrawingColor, updated: @escaping (DrawingColor) -> Void, openEyedropper: @escaping () -> Void, dismissed: @escaping () -> Void = {}) {
+    public init(context: AccountContext, initialColor: DrawingColor, updated: @escaping (DrawingColor) -> Void, openEyedropper: (() -> Void)?, hasOpacity: Bool = true, dismissed: @escaping () -> Void = {}) {
         self.dismissed = dismissed
-        super.init(context: context, component: ColorPickerSheetComponent(context: context, initialColor: initialColor, updated: updated, openEyedropper: openEyedropper, dismissed: dismissed), navigationBarAppearance: .none)
+        super.init(context: context, component: ColorPickerSheetComponent(context: context, initialColor: initialColor, updated: updated, openEyedropper: openEyedropper, hasOpacity: hasOpacity, dismissed: dismissed), navigationBarAppearance: .none)
         
         self.supportedOrientations = ViewControllerSupportedOrientations(regularSize: .all, compactSize: .portrait)
         

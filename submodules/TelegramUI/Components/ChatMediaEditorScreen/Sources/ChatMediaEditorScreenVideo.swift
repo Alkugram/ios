@@ -10,6 +10,7 @@ import MediaEditor
 import MediaEditorScreen
 import MediaScrubberComponent
 import ChatMediaSend
+import TooltipUI
 
 let chatMediaEditorPreferredVideoPresetKey = "TG_preferredVideoPreset_v0"
 
@@ -133,6 +134,9 @@ extension ChatMediaEditorScreen.Node {
                 trackOffsetUpdated: { _, _, _ in
                 },
                 trackLongPressed: { _, _ in
+                },
+                trimHandleReleased: { [weak self] handleFrame in
+                    self?.presentPrecisionTooltipIfNeeded(handleFrame: handleFrame)
                 }
             )),
             environment: {},
@@ -151,6 +155,28 @@ extension ChatMediaEditorScreen.Node {
         }
         transition.setAlpha(view: scrubberView, alpha: isToolActive ? 0.0 : 1.0)
         scrubberView.isUserInteractionEnabled = !isToolActive
+    }
+
+    /// AlkuGram: "Hold the edge to trim precisely", once per install, over the handle just let go (in the window's
+    /// coordinates).
+    private func presentPrecisionTooltipIfNeeded(handleFrame: CGRect) {
+        guard let controller = self.controller, !controller.isDismissing, !self.isSending, !self.isInvalidated, self.view.window != nil, takeTrimPrecisionTip() else {
+            return
+        }
+        let strings = self.context.sharedContext.currentPresentationData.with { $0 }.strings
+        let tooltipController = TooltipScreen(
+            account: self.context.account,
+            sharedContext: self.context.sharedContext,
+            text: .plain(text: strings.MediaEditor_PrecisionTip),
+            style: .customBlur(UIColor(rgb: 0x18181a), 0.0),
+            location: .point(CGRect(origin: CGPoint(x: handleFrame.midX, y: handleFrame.minY - 3.0), size: CGSize()), .bottom),
+            displayDuration: .default,
+            inset: 8.0,
+            shouldDismissOnTouch: { _, _ in
+                return .dismiss(consume: false)
+            }
+        )
+        self.context.sharedContext.presentGlobalController(tooltipController, nil)
     }
 
     var isScrubberTracking: Bool {

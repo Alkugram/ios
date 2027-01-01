@@ -937,13 +937,17 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
     private var mediaInfoNode: ChatMessageStarsMediaInfoNode?
     
     private var summarizeButtonNode: ChatMessageShareButton?
+    #if !ALKUGRAM_APPSTORE
     private var alkuGramEditHistoryButtonNode: ChatMessageShareButton?
+    #endif
     private var shareButtonNode: ChatMessageShareButton?
 
+    #if !ALKUGRAM_APPSTORE
     /// AlkuGram: anchor for the edit-history onboarding hint (ChatControllerAlkuGramHints).
     public var alkuGramEditHistoryButtonView: UIView? {
         return self.alkuGramEditHistoryButtonNode?.view
     }
+    #endif
 
     /// AlkuGram: anchor for the bot-buttons onboarding hint: the top-left inline button, or the whole keyboard.
     public var alkuGramFirstActionButtonView: UIView? {
@@ -1525,9 +1529,11 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                 if let summarizeButtonNode = strongSelf.summarizeButtonNode, summarizeButtonNode.frame.contains(point) {
                     return .fail
                 }
+                #if !ALKUGRAM_APPSTORE
                 if let editHistoryButtonNode = strongSelf.alkuGramEditHistoryButtonNode, editHistoryButtonNode.frame.contains(point) {
                     return .fail
                 }
+                #endif
                 
                 if let shareButtonNode = strongSelf.shareButtonNode, shareButtonNode.frame.contains(point) {
                     return .fail
@@ -1961,6 +1967,9 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             }
         }*/
                 
+        // AlkuGram: without bubbles, a line with the time alone over a message that has a mark and no author line.
+        var alkuGramTimeLineOnly = false
+        
         do {
             let peerId = chatLocationPeerId
             
@@ -2358,7 +2367,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             if hasAvatar && !isSidePanelOpen && item.associatedData.currentlyPlayingMessageId == item.message.index && !hasExpandedInstantVideoTranscription && (item.message.minAutoremoveOrClearTimeout != viewOnceTimeout || item.associatedData.isStandalone) {
                 videoTakesAvatarColumn = item.message.media.contains(where: { ($0 as? TelegramMediaFile)?.isInstantVideo == true })
             }
-            bubblelessColumn = chatMessageBubblelessColumn(baseWidth: baseWidth, leftInset: params.leftInset, hasAvatarColumn: hasAvatar && !isSidePanelOpen && !videoTakesAvatarColumn, inSelection: inSelection, deliveryFailedInset: deliveryFailedInset, hasSideButtons: chatMessageBubblelessHasSideButtons(needsShareButton: needsShareButton, needsSummarizeButton: needsSummarizeButton, isAd: isAd, isSidePanelOpen: isSidePanelOpen), widthFill: layoutConstants.bubble.maximumWidthFill)
+            bubblelessColumn = chatMessageBubblelessColumn(baseWidth: baseWidth, leftInset: params.leftInset, hasAvatarColumn: hasAvatar && !isSidePanelOpen && !videoTakesAvatarColumn, inSelection: inSelection, deliveryFailedInset: deliveryFailedInset, hasSideButtons: chatMessageBubblelessHasSideButtons(needsShareButton: needsSideSpace, needsSummarizeButton: needsSummarizeButton, isAd: isAd, isSidePanelOpen: isSidePanelOpen), widthFill: layoutConstants.bubble.maximumWidthFill)
         } else {
             bubblelessColumn = nil
         }
@@ -2853,6 +2862,12 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             // The host draws the author line (a feed row).
             displayAuthorInfo = false
         }
+        if bubbleStyle.isBubbleless && incoming && initialDisplayHeader && !displayAuthorInfo && !item.associatedData.hidesAuthorHeader && inlineBotNameString == nil && alkuGramBubblelessNeedsTimeLine(context: item.context, presentationData: item.presentationData, messages: item.content.map { EngineMessage($0.0) }) {
+            // The line keeps the name's height, with nothing in the name's place.
+            alkuGramTimeLineOnly = true
+            authorNameString = "\u{200B}"
+            authorNameColor = item.presentationData.theme.theme.chat.message.incoming.secondaryTextColor
+        }
         if initialDisplayHeader && displayAuthorInfo {
             if let peer = firstMessage.peers[firstMessage.id.peerId] as? TelegramChannel, case .broadcast = peer.info, item.content.firstMessage.adAttribute == nil, !overrideEffectiveAuthor {
                 authorNameString = EnginePeer(peer).displayTitle(strings: item.presentationData.strings, displayOrder: item.presentationData.nameDisplayOrder)
@@ -3161,7 +3176,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                 var rankBadgeString: NSAttributedString?
                 var rankBadgeColor: UIColor?
                 var boostBadgeString: NSAttributedString?
-                if incoming {
+                if incoming && !alkuGramTimeLineOnly {
                     if let authorRank = authorRank {
                         var defaultRankColor = messageTheme.secondaryTextColor
                         let string: String
@@ -3248,7 +3263,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                 }
                 
                 var boostCount: Int = 0
-                if incoming {
+                if incoming && !alkuGramTimeLineOnly {
                     for attribute in item.message.attributes {
                         if let attribute = attribute as? BoostCountMessageAttribute {
                             boostCount = attribute.count
@@ -3300,21 +3315,31 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                     // its context menu. A post keeps its view count after it: an eye and a short number.
                     let dateFont = Font.regular(chatMessageBubblelessHeaderTimeFontSize(baseDisplaySize: item.presentationData.fontSize.baseDisplaySize))
                     let timeText = stringForMessageTimestampStatus(context: item.context, message: EngineMessage(firstMessage), dateTimeFormat: item.presentationData.dateTimeFormat, nameDisplayOrder: item.presentationData.nameDisplayOrder, strings: item.presentationData.strings, format: item.presentationData.isPreview ? .full : .regular, associatedData: item.associatedData, ignoreAuthor: true)
+                    // AlkuGram: its marks are on this line too, as in a bubble's date.
+                    let headerText = alkuGramBubblelessHeaderText(context: item.context, presentationData: item.presentationData, messages: item.content.map { EngineMessage($0.0) }, dateText: timeText)
+                    let timeSpacing: CGFloat = alkuGramTimeLineOnly ? 0.0 : chatMessageBubblelessHeaderTimeSpacing
+                    let timeWidthFraction: CGFloat = alkuGramTimeLineOnly ? 0.9 : (headerText.isDateMarked ? 0.7 : 0.5)
                     let dateLayout = bubblelessHeaderDateLayout ?? TextNode.asyncLayout(nil)
-                    let dateSizeAndApply = dateLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: timeText, font: dateFont, textColor: messageTheme.secondaryTextColor), backgroundColor: nil, maximumNumberOfLines: 1, truncationType: .end, constrainedSize: CGSize(width: max(0.0, maximumNodeWidth * 0.5), height: CGFloat.greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
+                    let dateSizeAndApply = dateLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: headerText.date, font: dateFont, textColor: messageTheme.secondaryTextColor), backgroundColor: nil, maximumNumberOfLines: 1, truncationType: .end, constrainedSize: CGSize(width: max(0.0, maximumNodeWidth * timeWidthFraction), height: CGFloat.greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
                     var rankSpace: CGFloat = 0.0
                     if rankBadgeSizeAndApply.0.size.width > 0.0 {
                         bubblelessHeaderRankOffset = credibilityIconWidth + chatMessageBubblelessHeaderTimeSpacing + chatMessageBubblelessHeaderRankSpacing
                         rankSpace = rankBadgeSizeAndApply.0.size.width + chatMessageBubblelessHeaderRankTrailingSpacing + chatMessageBubblelessHeaderTimeSpacing
                     }
-                    let dateOffset = CGPoint(x: credibilityIconWidth + chatMessageBubblelessHeaderTimeSpacing + rankSpace, y: floorToScreenPixels(nameFont.ascender - dateFont.ascender))
+                    let dateOffset = CGPoint(x: credibilityIconWidth + timeSpacing + rankSpace, y: floorToScreenPixels(nameFont.ascender - dateFont.ascender))
                     bubblelessHeaderRunWidth = dateOffset.x + dateSizeAndApply.0.size.width
                     
                     var views: (icon: UIImage, iconOrigin: CGPoint, size: CGSize, origin: CGPoint, apply: () -> TextNode)?
-                    if let viewCount = firstMessage.attributes.first(where: { $0 is ViewCountMessageAttribute }) as? ViewCountMessageAttribute {
-                        let viewsText = compactNumericCountString(viewCount.count, decimalSeparator: item.presentationData.dateTimeFormat.decimalSeparator)
+                    if let viewsText = headerText.views, let shortViewsText = headerText.shortViews {
                         let viewsLayout = bubblelessHeaderViewsLayout ?? TextNode.asyncLayout(nil)
-                        let viewsSizeAndApply = viewsLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: viewsText, font: dateFont, textColor: messageTheme.secondaryTextColor), backgroundColor: nil, maximumNumberOfLines: 1, truncationType: .end, constrainedSize: CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
+                        let layoutViews: (String) -> (TextNodeLayout, () -> TextNode) = { viewsText in
+                            return viewsLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: viewsText, font: dateFont, textColor: messageTheme.secondaryTextColor), backgroundColor: nil, maximumNumberOfLines: 1, truncationType: .end, constrainedSize: CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
+                        }
+                        var viewsSizeAndApply = layoutViews(viewsText)
+                        if bubblelessHeaderRunWidth + viewsSizeAndApply.0.size.width > maximumNodeWidth * chatMessageBubblelessHeaderViewsMaxFraction {
+                            // Exact numbers would push the name out of the line.
+                            viewsSizeAndApply = layoutViews(shortViewsText)
+                        }
                         let viewsIcon = PresentationResourcesChat.principalGraphics(theme: item.presentationData.theme.theme, wallpaper: item.presentationData.theme.wallpaper, bubbleCorners: item.presentationData.chatBubbleCorners).incomingDateAndStatusImpressionIcon
                         let viewsIconOrigin = CGPoint(x: bubblelessHeaderRunWidth + chatMessageBubblelessHeaderViewsSpacing, y: dateOffset.y + 1.0 + floor((dateSizeAndApply.0.size.height - viewsIcon.size.height) * 0.5))
                         let viewsOrigin = CGPoint(x: viewsIconOrigin.x + viewsIcon.size.width + chatMessageBubblelessHeaderViewsIconSpacing, y: dateOffset.y)
@@ -3497,7 +3522,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         // Without bubbles the author's name and the first line under it lead a run: the run's sticky avatar centers on
         // that lead, as the selection checkmark will.
         var bubblelessLeadCenterY: CGFloat?
-        if bubbleStyle.isBubbleless && !isSidePanelOpen && displayHeader && authorNameString != nil {
+        if bubbleStyle.isBubbleless && !isSidePanelOpen && displayHeader && authorNameString != nil && !alkuGramTimeLineOnly {
             bubblelessLeadCenterY = chatMessageBubblelessLeadCenterY(nameFont: nameFont, firstLineFont: item.presentationData.bubblelessIncomingBodyFont, nameHeight: nameNodeSizeApply.0.height)
         }
         
@@ -6499,9 +6524,10 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                 }
                 strongSelf.messageAccessibilityArea.frame = backgroundFrame
             }
+            #if !ALKUGRAM_APPSTORE
             if let editHistoryButtonNode = strongSelf.alkuGramEditHistoryButtonNode {
                 let buttonSize = editHistoryButtonNode.update(presentationData: item.presentationData, controllerInteraction: item.controllerInteraction, chatLocation: item.chatLocation, subject: item.associatedData.subject, message: EngineMessage(item.message), accountPeerId: item.context.account.peerId, disableComments: true, alkuGramIcon: alkuGramEditHistoryButtonIcon(presentationData: item.presentationData))
-                var buttonFrame = CGRect(origin: CGPoint(x: !incoming ? backgroundFrame.minX - buttonSize.width - 8.0 : backgroundFrame.maxX + 8.0, y: backgroundFrame.minY + 1.0), size: buttonSize)
+                var buttonFrame = CGRect(origin: CGPoint(x: !incoming ? backgroundFrame.minX - buttonSize.width - 8.0 : (bubblelessSideButtonsX ?? backgroundFrame.maxX + 8.0), y: backgroundFrame.minY + 1.0), size: buttonSize)
                 if let shareButtonOffset = shareButtonOffset, incoming {
                     buttonFrame.origin.x = shareButtonOffset.x
                 }
@@ -6514,6 +6540,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                 animation.animator.updateAlpha(layer: editHistoryButtonNode.layer, alpha: (isCurrentlyPlayingMedia || isSidePanelOpen) ? 0.0 : 1.0, completion: nil)
                 animation.animator.updateScale(layer: editHistoryButtonNode.layer, scale: (isCurrentlyPlayingMedia || isSidePanelOpen) ? 0.001 : 1.0, completion: nil)
             }
+            #endif
             if let summarizeButtonNode = strongSelf.summarizeButtonNode {
                 let buttonSize = summarizeButtonNode.update(presentationData: item.presentationData, controllerInteraction: item.controllerInteraction, chatLocation: item.chatLocation, subject: item.associatedData.subject, message: EngineMessage(item.message), accountPeerId: item.context.account.peerId, disableComments: disablesComments, isSummarize: true)
                 
@@ -6572,9 +6599,10 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                 strongSelf.backgroundFrameTransition = nil
             }*/
             strongSelf.messageAccessibilityArea.frame = backgroundFrame
+            #if !ALKUGRAM_APPSTORE
             if let editHistoryButtonNode = strongSelf.alkuGramEditHistoryButtonNode {
                 let buttonSize = editHistoryButtonNode.update(presentationData: item.presentationData, controllerInteraction: item.controllerInteraction, chatLocation: item.chatLocation, subject: item.associatedData.subject, message: EngineMessage(item.message), accountPeerId: item.context.account.peerId, disableComments: true, alkuGramIcon: alkuGramEditHistoryButtonIcon(presentationData: item.presentationData))
-                var buttonFrame = CGRect(origin: CGPoint(x: !incoming ? backgroundFrame.minX - buttonSize.width - 8.0 : backgroundFrame.maxX + 8.0, y: backgroundFrame.minY + 1.0), size: buttonSize)
+                var buttonFrame = CGRect(origin: CGPoint(x: !incoming ? backgroundFrame.minX - buttonSize.width - 8.0 : (bubblelessSideButtonsX ?? backgroundFrame.maxX + 8.0), y: backgroundFrame.minY + 1.0), size: buttonSize)
                 if let shareButtonOffset = shareButtonOffset, incoming {
                     buttonFrame.origin.x = shareButtonOffset.x
                 }
@@ -6587,6 +6615,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                 animation.animator.updateAlpha(layer: editHistoryButtonNode.layer, alpha: (isCurrentlyPlayingMedia || isSidePanelOpen) ? 0.0 : 1.0, completion: nil)
                 animation.animator.updateScale(layer: editHistoryButtonNode.layer, scale: (isCurrentlyPlayingMedia || isSidePanelOpen) ? 0.001 : 1.0, completion: nil)
             }
+            #endif
             if let summarizeButtonNode = strongSelf.summarizeButtonNode {
                 let buttonSize = summarizeButtonNode.update(presentationData: item.presentationData, controllerInteraction: item.controllerInteraction, chatLocation: item.chatLocation, subject: item.associatedData.subject, message: EngineMessage(item.message), accountPeerId: item.context.account.peerId, disableComments: disablesComments, isSummarize: true)
                 

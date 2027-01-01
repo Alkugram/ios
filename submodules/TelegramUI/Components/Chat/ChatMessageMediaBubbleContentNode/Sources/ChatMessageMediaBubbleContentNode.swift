@@ -24,8 +24,12 @@ public class ChatMessageMediaBubbleContentNode: ChatMessageBubbleContentNode {
     
     private let interactiveImageNode: ChatMessageInteractiveMediaNode
     private var selectionNode: GridMessageSelectionNode?
+    #if !ALKUGRAM_APPSTORE
     /// AlkuGram: 🗑 on each photo of an album that the other side deleted (the album's time shows one mark for all).
     private var deletedMarkView: UIView?
+    /// AlkuGram: the photo this one replaced when the message was edited.
+    private var previousPhotoView: AlkuGramPreviousPhotoView?
+    #endif
     private var highlightedState: Bool = false
     
     private var media: EngineRawMedia?
@@ -505,6 +509,35 @@ public class ChatMessageMediaBubbleContentNode: ChatMessageBubbleContentNode {
                                 markView.removeFromSuperview()
                             }
                             
+                            // The selection's check mark takes the same corner.
+                            let previousPhotos = selection == nil ? alkuGramPreviousPhotos(item: item) : []
+                            if let previousPhoto = previousPhotos.last {
+                                let previousPhotoView: AlkuGramPreviousPhotoView
+                                if let current = strongSelf.previousPhotoView {
+                                    previousPhotoView = current
+                                } else {
+                                    previousPhotoView = AlkuGramPreviousPhotoView()
+                                    strongSelf.previousPhotoView = previousPhotoView
+                                    strongSelf.view.addSubview(previousPhotoView)
+                                }
+                                let side = AlkuGramPreviousPhotoView.side(imageSize: imageSize)
+                                previousPhotoView.frame = CGRect(x: imageFrame.maxX - side - 8.0, y: imageFrame.minY + 8.0, width: side, height: side)
+                                previousPhotoView.update(item: item, photo: previousPhoto)
+                                previousPhotoView.pressed = { [weak self] in
+                                    guard let self, let item = self.item else {
+                                        return
+                                    }
+                                    let previousPhotos = alkuGramPreviousPhotos(item: item)
+                                    if previousPhotos.isEmpty {
+                                        return
+                                    }
+                                    alkuGramOpenPreviousPhotos(item: item, previousPhotos: previousPhotos, currentPhoto: self.media as? TelegramMediaImage)
+                                }
+                            } else if let previousPhotoView = strongSelf.previousPhotoView {
+                                strongSelf.previousPhotoView = nil
+                                previousPhotoView.removeFromSuperview()
+                            }
+                            
                             #endif
                             
                             if let selection = selection {
@@ -607,6 +640,13 @@ public class ChatMessageMediaBubbleContentNode: ChatMessageBubbleContentNode {
     }
     
     override public func tapActionAtPoint(_ point: CGPoint, gesture: TapLongTapOrDoubleTapGesture, isEstimating: Bool) -> ChatMessageBubbleContentTapAction {
+        #if !ALKUGRAM_APPSTORE
+        if case .tap = gesture, let previousPhotoView = self.previousPhotoView, previousPhotoView.frame.contains(point) {
+            return ChatMessageBubbleContentTapAction(content: .custom({ [weak previousPhotoView] in
+                previousPhotoView?.pressed?()
+            }))
+        }
+        #endif
         if self.interactiveImageNode.ignoreTapActionAtPoint(point) {
             return ChatMessageBubbleContentTapAction(content: .ignore)
         }

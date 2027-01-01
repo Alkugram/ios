@@ -6,6 +6,7 @@ import ComponentFlow
 import TelegramCore
 import TelegramPresentationData
 import AccountContext
+import TelegramUIPreferences
 import ContextUI
 import UndoUI
 import PremiumUI
@@ -35,7 +36,11 @@ extension ChatListV2Screen {
                 return
             }
             var items: [ContextMenuItem] = []
-            if let id = id {
+            if let id = id, alkuGramIsLocalFolderId(id) {
+                items.append(contentsOf: alkuGramLocalTabMenuItems(context: self.context, id: id, push: { [weak self] c in
+                    self?.push(c)
+                }))
+            } else if let id = id {
                 items.append(.action(ContextMenuActionItem(text: self.presentationData.strings.ChatList_EditFolder, icon: { theme in
                     return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Edit"), color: theme.contextMenu.primaryColor)
                 }, action: { [weak self] c, f in

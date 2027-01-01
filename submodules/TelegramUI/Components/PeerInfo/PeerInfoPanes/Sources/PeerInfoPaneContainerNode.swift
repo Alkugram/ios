@@ -561,6 +561,7 @@ private final class PeerInfoPendingPane {
         case .groupsInCommon:
             // The user the groups are shared with: on a secret chat's profile that is not the secret chat `peerId` names.
             paneNode = PeerInfoGroupsInCommonPaneNode(context: context, peerId: data.peer?.id ?? peerId, chatControllerInteraction: chatControllerInteraction, openPeerContextAction: openPeerContextAction, groupsInCommonContext: data.groupsInCommon!)
+        #if !ALKUGRAM_APPSTORE
         case .alkuGramExpiredStories:
             let visualPaneNode = PeerInfoStoryPaneNode(context: context, scope: .peer(id: peerId, isSaved: false, isArchived: true), captureProtected: captureProtected, isProfileEmbedded: true, canManageStories: false, navigationController: chatControllerInteraction.navigationController, listContext: data.alkuGramExpiredStories, initialStoryFolderId: nil)
             paneNode = visualPaneNode
@@ -573,6 +574,7 @@ private final class PeerInfoPendingPane {
             visualPaneNode.ensureRectVisible = { sourceView, rect in
                 ensureRectVisible(sourceView, rect)
             }
+        #endif
         case .alkuGramAdminChats:
             let adminChats = data.alkuGramAdminChats!
             paneNode = PeerInfoGroupsInCommonPaneNode(context: context, peerId: peerId, chatControllerInteraction: chatControllerInteraction, openPeerContextAction: openPeerContextAction, source: PeerInfoPeerListPaneSource(
@@ -1490,8 +1492,10 @@ public final class PeerInfoPaneContainerNode: ASDisplayNode, ASGestureRecognizer
                         content = .title(HorizontalTabsComponent.Tab.Title(text: presentationData.strings.PeerInfo_PaneGroups, entities: [], enableAnimations: false))
                     case .alkuGramAdminChats:
                         content = .title(HorizontalTabsComponent.Tab.Title(text: "Мои чаты", entities: [], enableAnimations: false))
+                    #if !ALKUGRAM_APPSTORE
                     case .alkuGramExpiredStories:
                         content = .title(HorizontalTabsComponent.Tab.Title(text: alkuL("⏳ Истёкшие", "⏳ Expired"), entities: [], enableAnimations: false))
+                    #endif
                     case .members:
                         content = .title(HorizontalTabsComponent.Tab.Title(text: presentationData.strings.PeerInfo_PaneMembers, entities: [], enableAnimations: false))
                     case .similarChannels:

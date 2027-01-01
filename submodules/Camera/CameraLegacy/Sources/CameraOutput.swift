@@ -9,6 +9,7 @@ import VideoToolbox
 import TelegramCore
 import Camera
 import TelegramUIPreferences
+import RoundVideoRecording
 
 final class CameraOutput: NSObject {
     private struct RoundVideoFormatDescriptionCacheEntry {
@@ -390,7 +391,11 @@ final class CameraOutput: NSObject {
         if self.captureMode != nil && !self.hasAudio {
             audioSettings = [:]
         } else {
+#if targetEnvironment(simulator)
+            audioSettings = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48000.0, AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 64000]
+#else
             audioSettings = self.audioOutput.recommendedAudioSettingsForAssetWriter(writingTo: .mp4) ?? [:]
+#endif
         }
         if self.hasAudio && audioSettings.isEmpty {
             Logger.shared.log("Camera", "Audio settings are empty on recording start")
@@ -411,21 +416,34 @@ final class CameraOutput: NSObject {
                     return
                 }
                 if case let .success(transitionImage, duration, positionChangeTimestamps) = result {
-                    self.recordingCompletionPipe.putNext(
-                        .finished(
-                            main: VideoCaptureResult.Result(
-                                path: outputFilePath,
-                                thumbnail: transitionImage ?? UIImage(),
-                                isMirrored: false,
-                                dimensions: dimensions
-                            ),
-                            additional: nil,
-                            duration: duration,
-                            positionChangeTimestamps: positionChangeTimestamps.map { ($0 == .front, $1) },
-                            captureTimestamp: CACurrentMediaTime()
+                    let finish = {
+                        self.recordingCompletionPipe.putNext(
+                            .finished(
+                                main: VideoCaptureResult.Result(
+                                    path: outputFilePath,
+                                    thumbnail: transitionImage ?? UIImage(),
+                                    isMirrored: false,
+                                    dimensions: dimensions
+                                ),
+                                additional: nil,
+                                duration: duration,
+                                positionChangeTimestamps: positionChangeTimestamps.map { ($0 == .front, $1) },
+                                captureTimestamp: CACurrentMediaTime()
+                            )
                         )
-                    )
+                    }
+                    if let (source, recorder) = self.takeRoundVideoDisplayRecorder(), let startTime = self.videoRecorder?.startSampleTime {
+                        recorder.finish(start: startTime, completion: { recording in
+                            source.store(recording, path: outputFilePath)
+                            Queue.mainQueue().async {
+                                finish()
+                            }
+                        })
+                    } else {
+                        finish()
+                    }
                 } else {
+                    self.takeRoundVideoDisplayRecorder()?.recorder.cancel()
                     self.recordingCompletionPipe.putNext(.failed)
                 }
             }
@@ -440,6 +458,10 @@ final class CameraOutput: NSObject {
         if case .dualCamera = mode, let position {
             videoRecorder.markPositionChange(position: position, time: .zero)
         } else if case .roundVideo = mode {
+            self.roundVideoDisplayLock.lock()
+            self.roundVideoDisplayRecording = self.roundVideoDisplaySource.map { ($0, nil) }
+            self.roundVideoFillsSquare = false
+            self.roundVideoDisplayLock.unlock()
             additionalOutput?.masterOutput = self
         }
         
@@ -514,6 +536,57 @@ final class CameraOutput: NSObject {
         return outputFormatDescription
     }
 
+    /// AlkuGram: what the recording screen shows of the message (its shape, the other camera's window), for the next recording.
+    var roundVideoDisplaySource: RoundVideoDisplaySource?
+    private let roundVideoDisplayLock = NSLock()
+    /// Both cameras' queues reach it. The recorder is made of the first frame.
+    private var roundVideoDisplayRecording: (source: RoundVideoDisplaySource, recorder: RoundVideoDisplayRecorder?)?
+
+    /// Since the recording's first shape but the circle, to its end: a shape turning back into the circle still reaches past it.
+    private var roundVideoFillsSquare = false
+
+    private func takeRoundVideoDisplayRecorder() -> (source: RoundVideoDisplaySource, recorder: RoundVideoDisplayRecorder)? {
+        self.roundVideoDisplayLock.lock()
+        defer {
+            self.roundVideoDisplayRecording = nil
+            self.roundVideoDisplayLock.unlock()
+        }
+        guard let recording = self.roundVideoDisplayRecording, let recorder = recording.recorder else {
+            return nil
+        }
+        return (recording.source, recorder)
+    }
+
+    private func appendToRoundVideoDisplay(_ sampleBuffer: CMSampleBuffer, time: CMTime, camera: Camera.Position) {
+        guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer), let formatDescription = CMSampleBufferGetFormatDescription(sampleBuffer) else {
+            return
+        }
+        self.roundVideoDisplayLock.lock()
+        guard let recording = self.roundVideoDisplayRecording else {
+            self.roundVideoDisplayLock.unlock()
+            return
+        }
+        let recorder: RoundVideoDisplayRecorder
+        if let current = recording.recorder {
+            recorder = current
+        } else {
+            let (_, outputColorSpace, _) = allocateOutputBufferPool(with: formatDescription, outputRetainedBufferCountHint: 1)
+            recorder = RoundVideoDisplayRecorder(
+                source: recording.source,
+                side: Int(videoMessageDimensions.width),
+                // It is encoded once more before it is sent.
+                bitrate: alkuGramRoundVideoParameters(quality: AlkuGramSettingsStore.shared.current.roundVideoQuality).bitrateKbps * 1000 * 2,
+                ciContext: self.ciContext,
+                colors: RoundVideoDisplayRecorder.Colors(input: self.colorSpace, output: outputColorSpace ?? self.colorSpace)
+            )
+            self.roundVideoDisplayRecording = (recording.source, recorder)
+        }
+        self.roundVideoDisplayLock.unlock()
+
+        let isFront = camera == .front
+        recorder.append(pixelBuffer: pixelBuffer, time: time, camera: isFront ? .front : .back, main: self.currentPosition == .front ? .front : .back, orientation: cameraRoundVideoSourceOrientation(captureOrientation: self.captureOrientation, front: isFront))
+    }
+
     private var needsCrossfadeTransition = false
     private var crossfadeTransitionStart: Double = 0.0
     
@@ -534,6 +607,8 @@ final class CameraOutput: NSObject {
             let currentTimestamp = CACurrentMediaTime()
             let duration: Double = 0.2
             if !self.exclusive {
+                self.appendToRoundVideoDisplay(sampleBuffer, time: CMSampleBufferGetPresentationTimeStamp(sampleBuffer), camera: fromAdditionalOutput ? .front : .back)
+                
                 var transitionFactor: CGFloat = 0.0
                 if case .front = self.currentPosition {
                     transitionFactor = 1.0
@@ -583,11 +658,9 @@ final class CameraOutput: NSObject {
                     }
                 }
                 let processedSampleBuffer = self.processRoundVideoSampleBuffer(sampleBuffer, additional: additional, transitionFactor: transitionFactor)
-                if let processedSampleBuffer {
-                    videoRecorder.appendSampleBuffer(processedSampleBuffer)
-                } else {
-                    videoRecorder.appendSampleBuffer(sampleBuffer)
-                }
+                let recordedSampleBuffer = processedSampleBuffer ?? sampleBuffer
+                self.appendToRoundVideoDisplay(sampleBuffer, time: CMSampleBufferGetPresentationTimeStamp(recordedSampleBuffer), camera: self.currentPosition)
+                videoRecorder.appendSampleBuffer(recordedSampleBuffer)
             }
         } else {
             if type == kCMMediaType_Audio {
@@ -635,6 +708,13 @@ final class CameraOutput: NSObject {
         if !filter.isPrepared || filter.inputFormatDescription.map({ !CFEqual($0, newFormatDescription) }) ?? true {
             filter.prepare(with: newFormatDescription, outputRetainedBufferCountHint: 4)
         }
+
+        self.roundVideoDisplayLock.lock()
+        if let source = self.roundVideoDisplaySource, !source.input.isCircle {
+            self.roundVideoFillsSquare = true
+        }
+        filter.fillsSquare = self.roundVideoFillsSquare
+        self.roundVideoDisplayLock.unlock()
 
         guard let newPixelBuffer = filter.render(pixelBuffer: videoPixelBuffer, additional: additional, captureOrientation: self.captureOrientation, transitionFactor: transitionFactor) else {
             return nil

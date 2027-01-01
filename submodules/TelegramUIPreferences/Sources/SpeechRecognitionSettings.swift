@@ -22,18 +22,21 @@ public struct SpeechRecognitionSettings: Codable, Equatable {
     /// language not here gets the model's default (`TinyASRLanguageCodes.defaultCode`: "uz-Latn", "ar"; the guide of
     /// 2026-11-24, §3.2), in dictation and messages alike.
     public var variants: [String: String]
+    /// "Divide into paragraphs": a transcription longer than 300 characters is shown in paragraphs (on by default).
+    public var paragraphs: Bool
 
     public static var defaultSettings: SpeechRecognitionSettings {
         return SpeechRecognitionSettings(autoDetect: true, enabledLanguages: [])
     }
 
-    public init(autoDetect: Bool, enabledLanguages: [String], localTranscriptionPremium: Bool? = nil, localTranscriptionFree: Bool? = nil, liveText: Bool = true, variants: [String: String] = [:]) {
+    public init(autoDetect: Bool, enabledLanguages: [String], localTranscriptionPremium: Bool? = nil, localTranscriptionFree: Bool? = nil, liveText: Bool = true, variants: [String: String] = [:], paragraphs: Bool = true) {
         self.autoDetect = autoDetect
         self.enabledLanguages = enabledLanguages
         self.localTranscriptionPremium = localTranscriptionPremium
         self.localTranscriptionFree = localTranscriptionFree
         self.liveText = liveText
         self.variants = variants
+        self.paragraphs = paragraphs
     }
 
     public init(from decoder: Decoder) throws {
@@ -56,6 +59,7 @@ public struct SpeechRecognitionSettings: Codable, Equatable {
             variants[language] = code
         }
         self.variants = variants
+        self.paragraphs = try container.decodeIfPresent(Bool.self, forKey: "paragraphs") ?? true
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -68,6 +72,7 @@ public struct SpeechRecognitionSettings: Codable, Equatable {
         let variants = self.variants.sorted(by: { $0.key < $1.key })
         try container.encode(variants.map(\.key), forKey: "variantLanguages")
         try container.encode(variants.map(\.value), forKey: "variantCodes")
+        try container.encode(self.paragraphs, forKey: "paragraphs")
     }
 
     /// Voice Message Transcription's row tapped (On Device or Cloud-based; the design of 2026-11-27): the value of the

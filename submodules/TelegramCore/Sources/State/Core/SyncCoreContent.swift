@@ -197,6 +197,12 @@ func apiChannelUpdatePtsRange(_ update: Api.Update) -> (channelId: Int64, span: 
         return channel(data.message).map { (channelId: $0, span: SequenceSpan(end: data.pts, count: data.ptsCount)) }
     case let .updateDeleteChannelMessages(data):
         return (channelId: data.channelId, span: SequenceSpan(end: data.pts, count: data.ptsCount))
+    case let .updateDeleteMessagesUpTo(data):
+        let peerId = data.peer.peerId
+        guard peerId.namespace == Namespaces.Peer.CloudChannel else {
+            return nil
+        }
+        return (channelId: peerId.id._internalGetInt64Value(), span: SequenceSpan(end: data.pts, count: data.ptsCount))
     case let .updateChannelWebPage(data):
         return (channelId: data.channelId, span: SequenceSpan(end: data.pts, count: data.ptsCount))
     case let .updatePinnedChannelMessages(data):

@@ -51,7 +51,8 @@ private final class PeerWalletOverlayComponent: Component {
     final class State: ComponentState {
         var peer: EnginePeer
         private(set) var card: WalletCard?
-        var balance: Int64? { self.card?.balance }
+        /// With the staked Grams, which the card's chip and the notice name.
+        var balance: Int64? { self.card.map { $0.balance + max(0, $0.stakedBalance ?? 0) } }
         var address: String? { self.card?.address }
         var stickers: [WalletContext.CardSticker] = []
         var stickerMedia: [String: WalletGiftStickerMedia] = [:]
@@ -555,7 +556,11 @@ private final class PeerWalletOverlayComponent: Component {
             } else if let balance = state.balance {
                 let amount = formatTonAmountText(balance, dateTimeFormat: environment.dateTimeFormat, formatString: environment.strings.Currency_Grams)
                 let name = state.peer.displayTitle(strings: environment.strings, displayOrder: component.context.sharedContext.currentPresentationData.with { $0 }.nameDisplayOrder)
-                noticeString = environment.strings.Wallet_PeerBalanceNotice(name, amount).string
+                if let staked = state.card?.stakedBalance, staked > 0 {
+                    noticeString = environment.strings.Wallet_PeerBalanceStakedNotice(name, amount, formatTonAmountText(staked, dateTimeFormat: environment.dateTimeFormat, maxDecimalPositions: 2)).string
+                } else {
+                    noticeString = environment.strings.Wallet_PeerBalanceNotice(name, amount).string
+                }
             } else {
                 noticeString = nil
             }
@@ -595,6 +600,7 @@ private final class PeerWalletOverlayComponent: Component {
                 component: AnyComponent(WalletCardComponent(
                     theme: environment.theme,
                     balance: state.balance,
+                    staking: WalletCardComponent.Staking(staked: state.card?.stakedBalance, monthlyProfit: state.card?.monthlyProfit, strings: environment.strings, dateTimeFormat: environment.dateTimeFormat),
                     fiatCurrency: state.fiatCurrency,
                     fiatRate: state.fiatRate,
                     dateTimeFormat: environment.dateTimeFormat,

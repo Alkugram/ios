@@ -216,7 +216,7 @@ func uploadFileToCloud(
                         file: inputFile,
                         thumb: nil,
                         mimeType: file.mimeType,
-                        attributes: inputDocumentAttributesFromFileAttributes(file.attributes),
+                        attributes: inputDocumentAttributes(file: file),
                         stickers: nil,
                         videoCover: nil,
                         videoTimestamp: nil,

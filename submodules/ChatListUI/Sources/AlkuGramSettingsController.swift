@@ -15,7 +15,6 @@ import UserNotifications
 
 private final class AlkuGramSettingsControllerArguments {
     let toggle: (WritableKeyPath<AlkuGramSettings, Bool>, Bool) -> Void
-    let setIslandStyle: (Int) -> Void
     var openMentionBotsLimit: () -> Void = {}
     var openPlugins: () -> Void = {}
     var resetHints: () -> Void = {}
@@ -38,10 +37,11 @@ private final class AlkuGramSettingsControllerArguments {
     var openHiddenCovers: () -> Void = {}
     var setHiddenMessages: (Bool) -> Void = { _ in }
     var openPage: (AlkuGramSettingsPage) -> Void = { _ in }
+    var openOrganizer: () -> Void = {}
+    var openBookmarks: () -> Void = {}
 
-    init(toggle: @escaping (WritableKeyPath<AlkuGramSettings, Bool>, Bool) -> Void, setIslandStyle: @escaping (Int) -> Void) {
+    init(toggle: @escaping (WritableKeyPath<AlkuGramSettings, Bool>, Bool) -> Void) {
         self.toggle = toggle
-        self.setIslandStyle = setIslandStyle
     }
 }
 
@@ -101,7 +101,6 @@ private enum AlkuGramToggle: Int32, CaseIterable {
     case hideNewsAds
     #endif
     case disableBotWidgets
-    case islandCaption
     #if !ALKUGRAM_APPSTORE
     case keepAliveInBackground
     #endif
@@ -115,8 +114,15 @@ private enum AlkuGramToggle: Int32, CaseIterable {
     case showViewsGain
     case showMessageIds
     case showProfileIdRow
+    case showHeaderButton
     case voiceAsText
     case longRoundVideos
+    case confirmStickerSend
+    case confirmGifSend
+    case showCollectiblePrices
+    case showRatingSpent
+    case showForwardsCount
+    case confirmBotStart
     #if !ALKUGRAM_APPSTORE
     case shareRegistrationDates
     #endif
@@ -179,7 +185,6 @@ private enum AlkuGramToggle: Int32, CaseIterable {
         #endif
         case .hideAllChatsFolder: return \.hideAllChatsFolder
         case .disableBotWidgets: return \.disableBotWidgets
-        case .islandCaption: return \.islandCaption
         #if !ALKUGRAM_APPSTORE
         case .keepAliveInBackground: return \.keepAliveInBackground
         #endif
@@ -193,8 +198,15 @@ private enum AlkuGramToggle: Int32, CaseIterable {
         case .showViewsGain: return \.showViewsGain
         case .showMessageIds: return \.showMessageIds
         case .showProfileIdRow: return \.showProfileIdRow
+        case .showHeaderButton: return \.showHeaderButton
         case .voiceAsText: return \.voiceAsText
         case .longRoundVideos: return \.longRoundVideos
+        case .confirmStickerSend: return \.confirmStickerSend
+        case .confirmGifSend: return \.confirmGifSend
+        case .showCollectiblePrices: return \.showCollectiblePrices
+        case .showRatingSpent: return \.showRatingSpent
+        case .showForwardsCount: return \.showForwardsCount
+        case .confirmBotStart: return \.confirmBotStart
         #if !ALKUGRAM_APPSTORE
         case .shareRegistrationDates: return \.shareRegistrationDates
         #endif
@@ -217,17 +229,15 @@ private enum AlkuGramToggle: Int32, CaseIterable {
     var section: AlkuGramSettingsSection {
         #if ALKUGRAM_APPSTORE
         switch self {
-        case .islandCaption:
-            return .island
-        case .unreadCountOnAvatars, .buttonContextMenu, .disableBotWidgets, .showViewsGain:
+        case .showForwardsCount, .confirmBotStart, .confirmStickerSend, .confirmGifSend, .unreadCountOnAvatars, .buttonContextMenu, .disableBotWidgets, .showViewsGain:
             return .chats
         case .voiceAsText, .longRoundVideos:
             return .media
-        case .giftMarketPrices:
+        case .giftMarketPrices, .showCollectiblePrices, .showRatingSpent:
             return .ton
         case .massBlockSkipContacts, .massBlockSkipAdmins, .massBlockSkipBots:
             return .massBlock
-        case .showSecondsInTime, .showEditedMark, .hideGroupAvatars, .hideStories, .hideAllChatsFolder, .chatAvatarStories, .chatAvatarStoriesOpen, .hideExpiredSubscriptions, .showMessageIds, .showProfileIdRow:
+        case .showSecondsInTime, .showEditedMark, .hideGroupAvatars, .hideStories, .hideAllChatsFolder, .chatAvatarStories, .chatAvatarStoriesOpen, .hideExpiredSubscriptions, .showMessageIds, .showProfileIdRow, .showHeaderButton:
             return .appearance
         }
         #else
@@ -236,19 +246,17 @@ private enum AlkuGramToggle: Int32, CaseIterable {
             return .privacy
         case .keepAliveInBackground:
             return .island
-        case .unreadCountOnAvatars, .buttonContextMenu, .hideAds, .hideNewsAds, .disableBotWidgets, .showViewsGain, .ignoreCopyProtection:
+        case .showForwardsCount, .confirmBotStart, .confirmStickerSend, .confirmGifSend, .unreadCountOnAvatars, .buttonContextMenu, .hideAds, .hideNewsAds, .disableBotWidgets, .showViewsGain, .ignoreCopyProtection:
             return .chats
         case .voiceAsText, .longRoundVideos:
             return .media
-        case .hideWallet, .showNumberOwnerWallet, .giftMarketPrices:
+        case .hideWallet, .showNumberOwnerWallet, .giftMarketPrices, .showCollectiblePrices, .showRatingSpent:
             return .ton
         case .showDeletedMark, .dimDeletedMessages, .showEditedMark, .showEditHistory, .smartEditHistory, .trackBotMessages:
             return .editsAndDeletes
-        case .islandCaption:
-            return .island
         case .massBlockSkipContacts, .massBlockSkipAdmins, .massBlockSkipBots:
             return .massBlock
-        case .showSecondsInTime, .hideGroupAvatars, .hideStories, .hideAllChatsFolder, .chatAvatarStories, .chatAvatarStoriesOpen, .hideExpiredSubscriptions, .showMessageIds, .showProfileIdRow:
+        case .showSecondsInTime, .hideGroupAvatars, .hideStories, .hideAllChatsFolder, .chatAvatarStories, .chatAvatarStoriesOpen, .hideExpiredSubscriptions, .showMessageIds, .showProfileIdRow, .showHeaderButton:
             return .appearance
         }
         #endif
@@ -299,7 +307,6 @@ private enum AlkuGramToggle: Int32, CaseIterable {
         #endif
         case .hideAllChatsFolder: return alkuL("Скрыть папку «Все чаты»", "Hide “All Chats” Folder", "隐藏「所有聊天」文件夹", "إخفاء مجلد «كل الدردشات»")
         case .disableBotWidgets: return alkuL("Отключить виджеты ботов", "Disable Bot Widgets", "禁用机器人小组件", "تعطيل ويدجت البوتات")
-        case .islandCaption: return alkuL("Подпись под островком", "Caption Under the Island", "灵动岛下方说明", "التسمية تحت الجزيرة")
         #if !ALKUGRAM_APPSTORE
         case .keepAliveInBackground: return alkuL("Работа в фоне", "Background Work", "后台工作", "العمل في الخلفية")
         #endif
@@ -312,8 +319,15 @@ private enum AlkuGramToggle: Int32, CaseIterable {
         case .hideExpiredSubscriptions: return alkuL("Скрыть истёкшие подписки", "Hide Expired Subscriptions", "隐藏已过期的订阅", "إخفاء الاشتراكات المنتهية")
         case .showViewsGain: return alkuL("Просмотры за сегодня", "Views Today", "今日浏览", "المشاهدات اليوم")
         case .showMessageIds: return alkuL("ID сообщений", "Message IDs", "消息 ID", "مُعرّفات الرسائل")
+        case .showHeaderButton: return alkuL("Кнопка AlkuGram в чатах", "AlkuGram Button in Chats", "聊天列表中的 AlkuGram 按钮", "زر AlkuGram في الدردشات")
         case .showProfileIdRow: return alkuL("ID в профиле", "ID in Profiles", "资料中的 ID", "المُعرّف في الملف الشخصي")
         case .voiceAsText: return alkuL("Голосовые текстом", "Voice Messages as Text", "语音转文字", "الرسائل الصوتية كنص")
+        case .confirmStickerSend: return alkuL("Предпросмотр стикера", "Sticker Preview", "贴纸预览", "معاينة الملصق")
+        case .confirmGifSend: return alkuL("Предпросмотр GIF", "GIF Preview", "GIF 预览", "معاينة GIF")
+        case .showCollectiblePrices: return alkuL("Цена номера и юзернейма", "Number and Username Prices", "号码与用户名价格", "سعر الرقم واسم المستخدم")
+        case .showForwardsCount: return alkuL("Пересылки постов", "Post Forwards", "帖子转发数", "إعادات توجيه المنشورات")
+        case .confirmBotStart: return alkuL("Не запускать ботов по ссылке", "Don’t Start Bots from Links", "不通过链接自动启动机器人", "عدم تشغيل البوتات من الروابط")
+        case .showRatingSpent: return alkuL("Траты по рейтингу", "Spending by Rating", "按评级估算消费", "الإنفاق حسب التقييم")
         case .longRoundVideos: return alkuL("Длинные кружки", "Long Video Messages", "长视频消息", "رسائل فيديو طويلة")
         #if !ALKUGRAM_APPSTORE
         case .shareRegistrationDates: return alkuL("Уточнять даты регистрации", "Refine Registration Dates", "细化注册日期", "تحسين تواريخ التسجيل")
@@ -379,7 +393,6 @@ private enum AlkuGramToggle: Int32, CaseIterable {
         #endif
         case .hideAllChatsFolder: return alkuL("Над списком чатов остаются только ваши папки. Меню «Все чаты» (редактирование и порядок папок) переезжает на самую левую папку — оттуда «Все чаты» можно вернуть", "Only your own folders stay above the chat list. The “All Chats” menu (editing and reordering folders) moves to the leftmost folder — bring “All Chats” back from there", "聊天列表上方只保留你自己的文件夹。「所有聊天」的菜单（编辑与排序文件夹）移到最左侧的文件夹——可从那里恢复「所有聊天」", "تبقى مجلداتك فقط فوق قائمة الدردشات. تنتقل قائمة «كل الدردشات» (تعديل المجلدات وترتيبها) إلى المجلد الأيسر — ومنه يمكن إعادة «كل الدردشات»")
         case .disableBotWidgets: return alkuL("Виджеты в сообщениях ботов не запускаются — вместо них плашка. Защита от уязвимости в виджетах", "Widgets in bot messages do not run; a placeholder shows instead. Protects from the widget vulnerability", "机器人消息中的小组件不会运行，仅显示占位。用于防范小组件漏洞", "لا تعمل الودجات في رسائل البوت؛ يظهر بديل. يحمي من ثغرة الودجات")
-        case .islandCaption: return alkuL("Надпись AlkuGram видна и на экране, а не только на скриншотах", "The AlkuGram caption is visible on screen too, not only on screenshots", "AlkuGram 水印在屏幕上可见，不仅出现在截图中", "تعليق AlkuGram مرئي على الشاشة أيضًا، وليس في لقطات الشاشة فقط")
         #if !ALKUGRAM_APPSTORE
         case .keepAliveInBackground: return alkuL("Не засыпать в фоне, пока отправляются файлы, работает вечная активность или «всегда в сети». Немного расходует батарею", "Don’t sleep in background while files upload, endless activity or “always online” is on. Uses a little battery", "文件上传、持续活动或「始终在线」开启时不在后台休眠。会略微增加耗电", "لا ينام في الخلفية أثناء رفع الملفات أو النشاط الدائم أو «متصل دائمًا». يستهلك قليلًا من البطارية")
         #endif
@@ -396,7 +409,14 @@ private enum AlkuGramToggle: Int32, CaseIterable {
         case .shareRegistrationDates: return alkuL("Анонимно отправлять пары «ID, округлённый до 100 000 → месяц регистрации», которые показывает Telegram. Без вашего ID, имён и номеров. Так оценка даты в профилях становится точнее у всех", "Anonymously send the (ID rounded to 100,000 → registration month) pairs Telegram shows. No ID of yours, names or numbers. This makes the date estimate in profiles more accurate for everyone", "匿名发送 Telegram 显示的（ID 四舍五入到 100,000 → 注册月份）配对。不含你的 ID、姓名或号码。这会让大家的资料日期估计更准确", "إرسال مجهول لأزواج (المعرّف مقرّب إلى 100,000 ← شهر التسجيل) التي يعرضها Telegram. بلا معرّفك أو أسمائك أو أرقامك. يجعل تقدير التاريخ في الملفات أدق للجميع")
         #endif
         case .voiceAsText: return alkuL("Входящие голосовые сразу расшифровываются на устройстве и показываются текстом. Послушать можно как обычно", "Incoming voice messages are transcribed on the device right away and shown as text. You can still listen as usual", "收到的语音消息会立即在设备上转写并以文字显示。仍可照常收听", "تُنسَخ رسائل الصوت الواردة على الجهاز فورًا وتُعرض كنص. يمكنك الاستماع كالمعتاد")
+        case .confirmStickerSend: return alkuL("Нажатие на стикер сначала показывает его крупно, а отправляет кнопка", "Tapping a sticker shows it large first; a button sends it", "点按贴纸先放大预览，再由按钮发送", "الضغط على الملصق يعرضه مكبرًا أولاً، ثم يرسله زر")
+        case .confirmGifSend: return alkuL("Перед отправкой GIF AlkuGram переспросит", "AlkuGram asks before sending a GIF", "发送 GIF 前先确认", "يسأل AlkuGram قبل إرسال GIF")
+        case .showCollectiblePrices: return alkuL("За сколько куплены номер +888 и NFT-юзернейм в профиле", "What the +888 number and the NFT username in a profile were bought for", "资料中 +888 号码与 NFT 用户名的购买价格", "بكم اشتُري رقم ‎+888 واسم المستخدم NFT في الملف الشخصي")
+        case .showForwardsCount: return alkuL("Сколько раз переслали пост канала, рядом с просмотрами: «8.120 ↗\u{FE0E}37»", "How many times a channel post was forwarded, next to its views: “8.120 ↗\u{FE0E}37”", "频道帖子的转发次数，显示在浏览量旁：“8.120 ↗\u{FE0E}37”", "عدد مرات إعادة توجيه منشور القناة بجانب المشاهدات: «8.120 ↗\u{FE0E}37»")
+        case .confirmBotStart: return alkuL("Бот ждёт кнопку «Начать», и на ней виден параметр ссылки", "The bot waits for the Start button, which shows the link’s parameter", "机器人会等待您点按“开始”按钮，按钮上显示链接参数", "ينتظر البوت زر «ابدأ» الذي يعرض معامل الرابط")
+        case .showRatingSpent: return alkuL("Примерная сумма в окне рейтинга", "An approximate sum in the rating window", "在评级窗口中显示大致金额", "مبلغ تقريبي في نافذة التقييم")
         case .longRoundVideos: return alkuL("Кружок пишется сколько угодно, а при отправке делится на кружки длиной, как в настройках камеры (до 59 с), и остаток", "A video message records as long as you like and is sent as several, each as long as the camera settings allow (up to 59 s), plus the rest", "视频消息可任意时长录制，发送时按相机设置的时长（最长 59 秒）拆分为多条，外加剩余部分", "تُسجَّل رسالة الفيديو بأي طول وتُرسل كعدة رسائل بطول إعدادات الكاميرا (حتى 59 ث) والباقي")
+        case .showHeaderButton: return alkuL("Если выключить, вход сюда останется в настройках Telegram: строка «AlkuGram»", "When off, this menu opens from the “AlkuGram” row in Telegram’s Settings", "关闭后，可从 Telegram 设置中的「AlkuGram」进入此菜单", "عند الإيقاف تُفتح هذه القائمة من صف «AlkuGram» في إعدادات Telegram")
         case .showProfileIdRow: return alkuL("Строка «ID · DC · дата регистрации» в профиле пользователя", "The “ID · DC · registration date” row in user profiles", "用户资料中的「ID · DC · 注册日期」一行", "سطر «المُعرّف · DC · تاريخ التسجيل» في ملف المستخدم")
         case .showMessageIds: return alkuL("Номер сообщения рядом со временем, например «#1234 · 21:08»", "Message number next to the time, e.g. “#1234 · 21:08”", "时间旁的消息编号，例如「#1234 · 21:08」", "رقم الرسالة بجانب الوقت، مثل «#1234 · 21:08»")
         case .showViewsGain: return alkuL("В своих каналах рядом с просмотрами поста — сколько прибавилось за сегодня (с 00:00 по вашему времени), например «1.234 (+340)»", "In your own channels, next to a post’s views — how many it gained today (since 00:00 your time), e.g. “1,234 (+340)”", "在你自己的频道中，帖子浏览量旁显示今日增量（自你时区 00:00 起），例如「1,234 (+340)」", "في قنواتك، بجانب مشاهدات المنشور — ما أُضيف اليوم (من 00:00 بتوقيتك)، مثل «1,234 (+340)»")
@@ -505,7 +525,6 @@ private enum AlkuGramSettingsEntry: ItemListNodeEntry {
     case header(AlkuGramSettingsSection, String)
     case toggle(AlkuGramToggle, Bool)
     case footer(AlkuGramSettingsSection, String)
-    case islandStyle(Int, String, String, Bool)
     case mentionBotsLimit(Int)
     case deleteUnread(Int)
     case longText(Int)
@@ -554,6 +573,8 @@ private enum AlkuGramSettingsEntry: ItemListNodeEntry {
     #if !ALKUGRAM_APPSTORE
     case hiddenCovers(Bool)
     #endif
+    case bookmarks(Int)
+    case organizer
     case category(AlkuGramSettingsPage)
 
     /// The section an entry other than a header, toggle or footer sits in, and its place there (after the toggles,
@@ -604,8 +625,6 @@ private enum AlkuGramSettingsEntry: ItemListNodeEntry {
             return section.rawValue
         case let .toggle(toggle, _):
             return toggle.section.rawValue
-        case .islandStyle:
-            return AlkuGramSettingsSection.island.rawValue
         #if ALKUGRAM_APPSTORE
         case .resetHints:
             return 100
@@ -613,7 +632,7 @@ private enum AlkuGramSettingsEntry: ItemListNodeEntry {
         case .plugins, .resetHints, .notificationDiagnostics, .admin, .update:
             return 100
         #endif
-        case .category:
+        case .category, .bookmarks, .organizer:
             return 101
         case .reportProblem:
             return 102
@@ -630,8 +649,6 @@ private enum AlkuGramSettingsEntry: ItemListNodeEntry {
             return toggle.section.rawValue * 100 + 1 + toggle.rawValue
         case let .footer(section, _):
             return section.rawValue * 100 + 99
-        case let .islandStyle(value, _, _, _):
-            return AlkuGramSettingsSection.island.rawValue * 100 + 1 + Int32(value)
         #if !ALKUGRAM_APPSTORE
         case .plugins:
             return -1
@@ -650,6 +667,10 @@ private enum AlkuGramSettingsEntry: ItemListNodeEntry {
         case .update:
             return -4
         #endif
+        case .bookmarks:
+            return 9_998
+        case .organizer:
+            return 9_999
         case let .category(page):
             return 10_000 + page.rawValue
         case .reportProblem:
@@ -677,10 +698,6 @@ private enum AlkuGramSettingsEntry: ItemListNodeEntry {
             })
         case let .footer(_, text):
             return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
-        case let .islandStyle(value, title, subtitle, checked):
-            return ItemListCheckboxItem(presentationData: presentationData, systemStyle: .glass, title: title, subtitle: subtitle, style: .left, checked: checked, zeroSeparatorInsets: false, sectionId: self.section, action: {
-                arguments.setIslandStyle(value)
-            })
         case .reportProblem:
             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Сообщить о проблеме", "Report a Problem", "报告问题", "الإبلاغ عن مشكلة"), kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
                 arguments.reportProblem()
@@ -735,6 +752,14 @@ private enum AlkuGramSettingsEntry: ItemListNodeEntry {
                 arguments.openPlugins()
             })
         #endif
+        case let .bookmarks(count):
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Закладки", "Bookmarks", "书签", "الإشارات المرجعية"), label: count > 0 ? "\(count)" : "", additionalDetailLabel: alkuL("Сообщения, к которым хочется вернуться", "Messages to come back to", "想要回看的消息", "رسائل للعودة إليها"), sectionId: self.section, style: .blocks, action: {
+                arguments.openBookmarks()
+            })
+        case .organizer:
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: alkuL("Метки и вкладки", "Labels and Tabs", "标签与分类", "الوسوم وعلامات التبويب"), label: "", additionalDetailLabel: alkuL("Цветные метки чатов и автосортировка", "Colored chat labels and automatic sorting", "彩色聊天标签与自动分类", "وسوم ملوّنة للدردشات وفرز تلقائي"), sectionId: self.section, style: .blocks, action: {
+                arguments.openOrganizer()
+            })
         case let .category(page):
             return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: page.title, label: "", additionalDetailLabel: page.summary, sectionId: self.section, style: .blocks, action: {
                 arguments.openPage(page)
@@ -809,7 +834,7 @@ private enum AlkuGramSettingsEntry: ItemListNodeEntry {
     }
 }
 
-private func alkuGramSettingsEntries(settings: AlkuGramSettings, isAdmin: Bool, page: AlkuGramSettingsPage) -> [AlkuGramSettingsEntry] {
+private func alkuGramSettingsEntries(settings: AlkuGramSettings, bookmarkCount: Int, isAdmin: Bool, page: AlkuGramSettingsPage) -> [AlkuGramSettingsEntry] {
     var entries: [AlkuGramSettingsEntry] = []
     guard let pageSection = page.section else {
         // Notification diagnostics (delivered notifications' routing fields) is kept wired but not listed; append
@@ -841,20 +866,12 @@ private func alkuGramSettingsEntries(settings: AlkuGramSettings, isAdmin: Bool, 
         #if !ALKUGRAM_APPSTORE
         entries.append(.restoreChats)
         #endif
+        entries.append(.bookmarks(bookmarkCount))
+        entries.append(.organizer)
         for category in AlkuGramSettingsPage.allCases where category != .main {
             entries.append(.category(category))
         }
         entries.append(.reportProblem)
-        return entries
-    }
-
-    if pageSection == .island {
-        entries.append(.header(.island, alkuL("ДИНАМИЧЕСКИЙ ОСТРОВОК", "DYNAMIC ISLAND", "灵动岛", "الجزيرة الديناميكية")))
-        for style in alkuGramIslandStyles {
-            entries.append(.islandStyle(style.value, style.title, style.subtitle, alkuGramEffectiveIslandStyle(settings) == style.value))
-        }
-        entries.append(.toggle(.islandCaption, settings.islandCaption))
-        entries.append(.footer(.island, alkuGramIslandFooterText))
         return entries
     }
 
@@ -1068,25 +1085,27 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
             settings[keyPath: keyPath] = value
             return settings
         }
-    }, setIslandStyle: { value in
-        alkuGramSetIslandStyle(value)
     })
 
     func makeController(page: AlkuGramSettingsPage) -> ItemListController {
-        func makeState(presentationData: PresentationData, settings: AlkuGramSettings, isAdmin: Bool) -> (ItemListControllerState, (ItemListNodeState, Any)) {
+        func makeState(presentationData: PresentationData, settings: AlkuGramSettings, bookmarkCount: Int, isAdmin: Bool) -> (ItemListControllerState, (ItemListNodeState, Any)) {
             let headerItem: ItemListControllerHeaderItem? = page == .main ? AlkuGramSettingsHeaderItem(theme: presentationData.theme, title: "AlkuGram", text: alkuGramVersionString()) : nil
             let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(page.title), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: true)
-            let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: alkuGramSettingsEntries(settings: settings, isAdmin: isAdmin, page: page), style: .blocks, headerItem: headerItem)
+            let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: alkuGramSettingsEntries(settings: settings, bookmarkCount: bookmarkCount, isAdmin: isAdmin, page: page), style: .blocks, headerItem: headerItem)
             return (controllerState, (listState, arguments))
         }
+        let bookmarkCount = AlkuGramOrganizer.shared(accountPeerId: context.account.peerId).state
+        |> map { $0.bookmarks.count }
+        |> distinctUntilChanged
         #if ALKUGRAM_APPSTORE
         let signal = combineLatest(queue: .mainQueue(),
             context.sharedContext.presentationData,
             AlkuGramSettingsStore.shared.settings,
+            bookmarkCount,
             alkuGramSettingsRefresh.get()
         )
-        |> map { presentationData, settings, _ -> (ItemListControllerState, (ItemListNodeState, Any)) in
-            return makeState(presentationData: presentationData, settings: settings, isAdmin: false)
+        |> map { presentationData, settings, bookmarkCount, _ -> (ItemListControllerState, (ItemListNodeState, Any)) in
+            return makeState(presentationData: presentationData, settings: settings, bookmarkCount: bookmarkCount, isAdmin: false)
         }
         #else
         let signal = combineLatest(queue: .mainQueue(),
@@ -1094,21 +1113,28 @@ public func alkuGramSettingsController(context: AccountContext) -> ViewControlle
             AlkuGramSettingsStore.shared.settings,
             context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)),
             AlkuGramChatRules.shared.rules,
+            bookmarkCount,
             alkuGramSettingsRefresh.get()
         )
-        |> map { presentationData, settings, accountPeer, _, _ -> (ItemListControllerState, (ItemListNodeState, Any)) in
+        |> map { presentationData, settings, accountPeer, _, bookmarkCount, _ -> (ItemListControllerState, (ItemListNodeState, Any)) in
             let isAdmin = accountPeer.flatMap { peer in
                 peer.usernames.contains(where: { alkuGramAdminUsernames.contains($0.username.lowercased()) }) || peer.addressName.map { alkuGramAdminUsernames.contains($0.lowercased()) } == true
             } ?? false
-            return makeState(presentationData: presentationData, settings: settings, isAdmin: isAdmin)
+            return makeState(presentationData: presentationData, settings: settings, bookmarkCount: bookmarkCount, isAdmin: isAdmin)
         }
         #endif
         return ItemListController(context: context, state: signal)
     }
 
     let controller = makeController(page: .main)
+    arguments.openOrganizer = { [weak controller] in
+        controller?.push(alkuGramOrganizerController(context: context))
+    }
+    arguments.openBookmarks = { [weak controller] in
+        controller?.push(alkuGramBookmarksController(context: context))
+    }
     arguments.openPage = { [weak controller] page in
-        controller?.push(makeController(page: page))
+        controller?.push(page == .island ? alkuGramIslandSettingsController(context: context) : makeController(page: page))
     }
     _ = alkuGramEqualizerRefreshObserver
     // Push notifications always come directly from Telegram (APNs certificate on my.telegram.org); the relay

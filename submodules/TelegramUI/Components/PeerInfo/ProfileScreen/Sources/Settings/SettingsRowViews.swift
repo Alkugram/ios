@@ -237,6 +237,9 @@ enum SettingsRowBuilder {
                 case .business:
                     cardRows.append(disclosure("business", icon: PresentationResourcesSettings.business, title: strings.Settings_Business, destination: .businessSetup))
                 case .sendGift:
+                    if GiftMarketConfiguration(appConfiguration: context.currentAppConfiguration.with { $0 }).isEnabled {
+                        cardRows.append(disclosure("giftMarket", icon: PresentationResourcesSettings.giftMarket, title: strings.Gift_Market_Title, destination: .giftMarket))
+                    }
                     cardRows.append(disclosure("sendGift", icon: PresentationResourcesSettings.premiumGift, title: strings.Settings_SendGift, destination: .premiumGift))
                 case .passport:
                     cardRows.append(disclosure("passport", icon: PresentationResourcesSettings.passport, title: strings.Settings_Passport, destination: .passport))

@@ -26,8 +26,10 @@ public enum AutomaticSaveIncomingPeerType {
 private final class DataAndStorageControllerArguments {
     let openStorageUsage: () -> Void
     let openNetworkUsage: () -> Void
+    #if !ALKUGRAM_APPSTORE
     /// AlkuGram: "Deleted Messages", the kept deleted messages by kind.
     var openAlkuGramDeleted: () -> Void = {}
+    #endif
     let openProxy: () -> Void
     let openAutomaticDownloadConnectionType: (AutomaticDownloadConnectionType) -> Void
     let resetAutomaticDownload: () -> Void
@@ -102,7 +104,9 @@ public enum DataAndStorageEntryTag: ItemListItemTag, Equatable {
 private enum DataAndStorageEntry: ItemListNodeEntry {
     case storageUsage(PresentationTheme, String, String)
     case networkUsage(PresentationTheme, String, String)
+    #if !ALKUGRAM_APPSTORE
     case alkuGramDeleted(String)
+    #endif
     case automaticDownloadHeader(PresentationTheme, String)
     case automaticDownloadCellular(PresentationTheme, String, String)
     case automaticDownloadWifi(PresentationTheme, String, String)
@@ -133,8 +137,12 @@ private enum DataAndStorageEntry: ItemListNodeEntry {
     
     var section: ItemListSectionId {
         switch self {
-            case .storageUsage, .networkUsage, .alkuGramDeleted:
+            case .storageUsage, .networkUsage:
                 return DataAndStorageSection.usage.rawValue
+            #if !ALKUGRAM_APPSTORE
+            case .alkuGramDeleted:
+                return DataAndStorageSection.usage.rawValue
+            #endif
             case .automaticDownloadHeader, .automaticDownloadCellular, .automaticDownloadWifi, .automaticDownloadReset:
                 return DataAndStorageSection.autoDownload.rawValue
             case .autoSaveHeader, .autoSaveItem, .autoSaveInfo:
@@ -156,8 +164,10 @@ private enum DataAndStorageEntry: ItemListNodeEntry {
                 return 0
             case .networkUsage:
                 return 1
+            #if !ALKUGRAM_APPSTORE
             case .alkuGramDeleted:
                 return 1000
+            #endif
             case .automaticDownloadHeader:
                 return 2
             case .automaticDownloadCellular:
@@ -215,12 +225,14 @@ private enum DataAndStorageEntry: ItemListNodeEntry {
                 } else {
                     return false
                 }
+            #if !ALKUGRAM_APPSTORE
             case let .alkuGramDeleted(text):
                 if case .alkuGramDeleted(text) = rhs {
                     return true
                 } else {
                     return false
                 }
+            #endif
             case let .automaticDownloadHeader(lhsTheme, lhsText):
                 if case let .automaticDownloadHeader(rhsTheme, rhsText) = rhs, lhsTheme === rhsTheme, lhsText == rhsText {
                     return true
@@ -346,9 +358,11 @@ private enum DataAndStorageEntry: ItemListNodeEntry {
     
     /// The order: `stableId` doubled, with AlkuGram's row right after network usage.
     private var sortIndex: Int32 {
+        #if !ALKUGRAM_APPSTORE
         if case .alkuGramDeleted = self {
             return 3
         }
+        #endif
         return self.stableId * 2
     }
     
@@ -367,10 +381,12 @@ private enum DataAndStorageEntry: ItemListNodeEntry {
                 return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: PresentationResourcesSettings.dataUsage, title: text, label: value, sectionId: self.section, style: .blocks, minimumLabelSpacing: 6.0, action: {
                     arguments.openNetworkUsage()
                 })
+            #if !ALKUGRAM_APPSTORE
             case let .alkuGramDeleted(text):
                 return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: PresentationResourcesSettings.clock, title: text, label: "", sectionId: self.section, style: .blocks, action: {
                     arguments.openAlkuGramDeleted()
                 })
+            #endif
             case let .automaticDownloadHeader(_, text):
                 return ItemListSectionHeaderItem(presentationData: presentationData, text: text, sectionId: self.section)
             case let .automaticDownloadCellular(_, text, value):
@@ -606,9 +622,9 @@ private func dataAndStorageControllerEntries(context: AccountContext, state: Dat
     
     entries.append(.storageUsage(presentationData.theme, presentationData.strings.ChatSettings_Cache, dataSizeString(storageUsage, compact: true, formatting: DataSizeStringFormatting(presentationData: presentationData))))
     entries.append(.networkUsage(presentationData.theme, presentationData.strings.NetworkUsageSettings_Title, dataSizeString(networkUsage, compact: true, formatting: DataSizeStringFormatting(presentationData: presentationData))))
-    if alkuGramDeletedStorageAvailable {
-        entries.append(.alkuGramDeleted(alkuL("Удалённые сообщения", "Deleted Messages", "已删除的消息", "الرسائل المحذوفة")))
-    }
+    #if !ALKUGRAM_APPSTORE
+    entries.append(.alkuGramDeleted(alkuL("Удалённые сообщения", "Deleted Messages", "已删除的消息", "الرسائل المحذوفة")))
+    #endif
     
     entries.append(.automaticDownloadHeader(presentationData.theme, presentationData.strings.ChatSettings_AutoDownloadTitle.uppercased()))
     for connectionType in automaticDownloadConnectionTypes(hasCellular: hasCellular) {
@@ -958,9 +974,11 @@ public func dataAndStorageController(context: AccountContext, focusOnItemTag: Da
         actionsDisposable.dispose()
     }
     
+    #if !ALKUGRAM_APPSTORE
     arguments.openAlkuGramDeleted = {
         pushControllerImpl?(alkuGramDeletedStorageController(context: context))
     }
+    #endif
     
     let controller = ItemListController(context: context, state: signal)
     pushControllerImpl = { [weak controller] c in

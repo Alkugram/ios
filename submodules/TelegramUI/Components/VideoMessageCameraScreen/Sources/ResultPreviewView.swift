@@ -1,12 +1,36 @@
 import Foundation
 import UIKit
 import AVFoundation
+import Display
+import RoundVideoShape
 
 final class ResultPreviewView: UIView {
     let composition: AVComposition
     
     let player: AVPlayer
     let playerLayer: AVPlayerLayer
+    
+    /// AlkuGram: a recording with a look of its own is shown as its receivers will see it.
+    private final class ShapedContent {
+        let playback: RoundVideoResultPlayback
+        let stage: RoundVideoStage
+        let secondaryPlayerLayer: AVPlayerLayer
+        var link: SharedDisplayLinkDriver.Link?
+        var readyObservation: NSKeyValueObservation?
+        
+        init(playback: RoundVideoResultPlayback, stage: RoundVideoStage, secondaryPlayerLayer: AVPlayerLayer) {
+            self.playback = playback
+            self.stage = stage
+            self.secondaryPlayerLayer = secondaryPlayerLayer
+        }
+        
+        deinit {
+            self.link?.invalidate()
+        }
+    }
+    private var display: ShapedContent?
+    /// Its picture is there: what it covers can go. Only for a recording with a look of its own.
+    var onReady: () -> Void = {}
     
     var didPlayToEndTimeObserver: NSObjectProtocol?
     
@@ -27,17 +51,24 @@ final class ResultPreviewView: UIView {
         }
     }
     
-    init(composition: AVComposition) {
+    init(composition: AVComposition, playback: RoundVideoResultPlayback?) {
         self.composition = composition
         
-        self.player = AVPlayer(playerItem: AVPlayerItem(asset: composition))
+        let item = AVPlayerItem(asset: composition)
+        item.videoComposition = playback?.videoComposition
+        self.player = AVPlayer(playerItem: item)
         self.player.isMuted = true
         
         self.playerLayer = AVPlayerLayer(player: self.player)
         
         super.init(frame: .zero)
         
-        self.layer.addSublayer(self.playerLayer)
+        if let playback {
+            self.setupDisplay(playback: playback)
+        } else {
+            self.clipsToBounds = true
+            self.layer.addSublayer(self.playerLayer)
+        }
         
         self.didPlayToEndTimeObserver = NotificationCenter.default.addObserver(forName: NSNotification.Name.AVPlayerItemDidPlayToEndTime, object: self.player.currentItem, queue: nil, using: { [weak self] notification in
             guard let self else {
@@ -122,7 +153,56 @@ final class ResultPreviewView: UIView {
         })
     }
     
+    private func setupDisplay(playback: RoundVideoResultPlayback) {
+        let layers = (0 ..< 4).map { _ in SimpleLayer() }
+        for contentLayer in [layers[1], layers[3]] {
+            contentLayer.anchorPoint = CGPoint()
+        }
+        let secondaryPlayerLayer = AVPlayerLayer(player: self.player)
+        for playerLayer in [self.playerLayer, secondaryPlayerLayer] {
+            playerLayer.videoGravity = .resize
+        }
+        layers[0].addSublayer(layers[1])
+        layers[1].addSublayer(self.playerLayer)
+        layers[2].addSublayer(layers[3])
+        layers[3].addSublayer(secondaryPlayerLayer)
+        let stage = RoundVideoStage(primaryLayer: layers[0], primaryContentLayer: layers[1], secondaryLayer: layers[2], secondaryContentLayer: layers[3])
+        for layer in [layers[0], layers[2]] + stage.decorationLayers {
+            self.layer.addSublayer(layer)
+        }
+        
+        let display = ShapedContent(playback: playback, stage: stage, secondaryPlayerLayer: secondaryPlayerLayer)
+        self.display = display
+        display.link = SharedDisplayLinkDriver.shared.add(framesPerSecond: .max, { [weak self] _ in
+            self?.updateDisplay()
+        })
+        display.readyObservation = self.playerLayer.observe(\.isReadyForDisplay, options: [.initial, .new], changeHandler: { [weak self] layer, _ in
+            if layer.isReadyForDisplay {
+                DispatchQueue.main.async {
+                    self?.onReady()
+                }
+            }
+        })
+    }
+    
+    private func updateDisplay() {
+        guard let display = self.display else {
+            return
+        }
+        let time = self.player.currentTime().seconds
+        let state = display.playback.timeline.state(at: time.isFinite ? time : 0.0)
+        display.stage.update(state: state, frameSize: display.playback.frameSize, side: self.bounds.width, contentSizeUpdated: { contentSize in
+            self.playerLayer.frame = CGRect(origin: CGPoint(), size: contentSize)
+            display.secondaryPlayerLayer.frame = CGRect(origin: CGPoint(), size: contentSize)
+        })
+    }
+    
     override func layoutSubviews() {
-        self.playerLayer.frame = self.bounds
+        if self.display != nil {
+            self.updateDisplay()
+        } else {
+            self.playerLayer.frame = self.bounds
+            self.layer.cornerRadius = self.bounds.width * 0.5
+        }
     }
 }

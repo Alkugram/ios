@@ -82,6 +82,9 @@ public final class MediaPlayerNode: ASDisplayNode {
     private var videoNode: MediaPlayerNodeDisplayNode
     
     public private(set) var videoLayer: AVSampleBufferDisplayLayer?
+    /// A second layer that shows the same frames at the same time, for a caller that shows two parts of the picture
+    /// apart. It is not in this node's hierarchy: the caller adds it to its own.
+    public private(set) var mirrorVideoLayer: AVSampleBufferDisplayLayer?
     private var videoLayerReadyForDisplayObserver: NSObjectProtocol?
     private var didNotifyVideoLayerReadyForDisplay: Bool = false
     
@@ -132,6 +135,12 @@ public final class MediaPlayerNode: ASDisplayNode {
                         videoLayer.controlTimebase = timebase
                     }
                 }
+                if let mirrorVideoLayer = self.mirrorVideoLayer {
+                    if mirrorVideoLayer.controlTimebase !== timebase || mirrorVideoLayer.status == .failed {
+                        mirrorVideoLayer.flush()
+                        mirrorVideoLayer.controlTimebase = timebase
+                    }
+                }
                 
                 if self.externalVideoRotationAngle != nil || !self.currentRotationAngle.isEqual(to: rotationAngle) || !self.currentAspect.isEqual(to: aspect) {
                     self.externalVideoRotationAngle = nil
@@ -143,6 +152,7 @@ public final class MediaPlayerNode: ASDisplayNode {
                     }
                     if videoLayer.affineTransform() != transform {
                         videoLayer.setAffineTransform(transform)
+                        self.mirrorVideoLayer?.setAffineTransform(transform)
                     }
                 }
                 
@@ -214,6 +224,7 @@ public final class MediaPlayerNode: ASDisplayNode {
                             return
                         }
                         videoLayer.flush()
+                        strongSelf.mirrorVideoLayer?.flush()
                     }
                 }
                 for i in 0 ..< frames.count {
@@ -239,6 +250,7 @@ public final class MediaPlayerNode: ASDisplayNode {
                             return
                         }
                         videoLayer.enqueue(frame.sampleBuffer)
+                        strongSelf.mirrorVideoLayer?.enqueue(frame.sampleBuffer)
                         if #available(iOS 17.4, *) {
                         } else {
                             if !strongSelf.didNotifyVideoLayerReadyForDisplay {
@@ -263,6 +275,7 @@ public final class MediaPlayerNode: ASDisplayNode {
                             return
                         }
                         videoLayer.flush()
+                        strongSelf.mirrorVideoLayer?.flush()
                     }
                 }
                 
@@ -280,6 +293,7 @@ public final class MediaPlayerNode: ASDisplayNode {
                             return
                         }
                         videoLayer.enqueue(frame.sampleBuffer)
+                        strongSelf.mirrorVideoLayer?.enqueue(frame.sampleBuffer)
                         if !strongSelf.didNotifyVideoLayerReadyForDisplay {
                             strongSelf.didNotifyVideoLayerReadyForDisplay = true
                             strongSelf.hasSentFramesToDisplay?()
@@ -344,8 +358,15 @@ public final class MediaPlayerNode: ASDisplayNode {
         }
     }
     
-    public init(backgroundThread: Bool = false, captureProtected: Bool = false) {
+    public init(backgroundThread: Bool = false, captureProtected: Bool = false, mirrorsVideo: Bool = false) {
         self.videoNode = MediaPlayerNodeDisplayNode()
+        
+        if mirrorsVideo {
+            let mirrorVideoLayer = MediaPlayerNodeLayer()
+            mirrorVideoLayer.videoGravity = .resize
+            mirrorVideoLayer.preventsCapture = captureProtected
+            self.mirrorVideoLayer = mirrorVideoLayer
+        }
         
         if false && backgroundThread {
             self.videoQueue = Queue()
@@ -402,8 +423,16 @@ public final class MediaPlayerNode: ASDisplayNode {
     deinit {
         assert(Queue.mainQueue().isCurrent())
         self.videoLayer?.removeFromSuperlayer()
+        self.mirrorVideoLayer?.removeFromSuperlayer()
         
         if let _ = self.takeFrameAndQueue {
+            if let mirrorVideoLayer = self.mirrorVideoLayer {
+                mirrorVideoLayer.flushAndRemoveImage()
+                
+                Queue.mainQueue().after(1.0, {
+                    mirrorVideoLayer.flushAndRemoveImage()
+                })
+            }
             if let videoLayer = self.videoLayer {
                 videoLayer.flushAndRemoveImage()
                 
@@ -449,6 +478,7 @@ public final class MediaPlayerNode: ASDisplayNode {
             videoLayer.bounds = CGRect(origin: CGPoint(), size: fittedRect.size)
             if let rotationAngle = self.externalVideoRotationAngle {
                 videoLayer.setAffineTransform(mediaPlayerVideoRotationTransform(size: fittedRect.size, rotationAngle: rotationAngle))
+                self.mirrorVideoLayer?.setAffineTransform(mediaPlayerVideoRotationTransform(size: fittedRect.size, rotationAngle: rotationAngle))
             }
         }
         self.snapshotNode?.frame = fittedRect
@@ -456,6 +486,7 @@ public final class MediaPlayerNode: ASDisplayNode {
     
     public func reset() {
         self.videoLayer?.flush()
+        self.mirrorVideoLayer?.flush()
     }
 
     public func setCanPlaybackWithoutHierarchy(_ canPlaybackWithoutHierarchy: Bool) {

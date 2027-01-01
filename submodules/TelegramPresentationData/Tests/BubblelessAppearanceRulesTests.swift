@@ -22,8 +22,9 @@ final class BubblelessAppearanceRulesTests: XCTestCase {
         XCTAssertEqual(bubblelessAutomaticTheme(afterSelecting: .builtin(.night), current: .builtin(.neutralNight)), .builtin(.night))
     }
 
+    // AlkuGram: its black-and-white theme is the third.
     func testTheCarouselStartsWithNeutralAndClassic() {
-        XCTAssertEqual(bubblelessCarouselThemes(chatThemes: []), [.builtin(.neutral), .builtin(.dayClassic)])
+        XCTAssertEqual(bubblelessCarouselThemes(chatThemes: []), [.builtin(.neutral), .builtin(.dayClassic), .builtin(.monochrome)])
     }
 
     func testNeutralKeepsItsCardDuringAutoNight() {

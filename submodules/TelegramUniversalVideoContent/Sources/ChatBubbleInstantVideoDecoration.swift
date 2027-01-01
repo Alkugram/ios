@@ -52,8 +52,12 @@ public final class ChatBubbleInstantVideoDecoration: UniversalVideoDecoration {
                 if contentNode.supernode !== self.contentContainerNode {
                     self.contentContainerNode.addSubnode(contentNode)
                     if let validLayout = self.validLayout {
-                        contentNode.frame = CGRect(origin: CGPoint(), size: validLayout.size)
-                        contentNode.updateLayout(size: validLayout.size, actualSize: validLayout.actualSize, transition: .immediate)
+                        if let contentNode = contentNode as? UniversalVideoShapedContentNode, contentNode.drawsOwnShape {
+                            self.updateLayout(size: validLayout.size, actualSize: validLayout.actualSize, transition: .immediate)
+                        } else {
+                            contentNode.frame = CGRect(origin: CGPoint(), size: validLayout.size)
+                            contentNode.updateLayout(size: validLayout.size, actualSize: validLayout.actualSize, transition: .immediate)
+                        }
                     }
                 }
             }
@@ -66,8 +70,10 @@ public final class ChatBubbleInstantVideoDecoration: UniversalVideoDecoration {
     public func updateLayout(size: CGSize, actualSize: CGSize, transition: ContainedViewLayoutTransition) {
         self.validLayout = (size, actualSize)
         
+        let drawsOwnShape = (self.contentNode as? UniversalVideoShapedContentNode)?.drawsOwnShape ?? false
         let diameter = size.width + inset
-        self.contentContainerNode.cornerRadius = (diameter - 3.0) / 2.0
+        self.contentContainerNode.cornerRadius = drawsOwnShape ? 0.0 : (diameter - 3.0) / 2.0
+        self.contentContainerNode.clipsToBounds = !drawsOwnShape
         
         if let backgroundNode = self.backgroundNode {
             transition.updateFrame(node: backgroundNode, frame: CGRect(origin: CGPoint(), size: size))
@@ -77,6 +83,14 @@ public final class ChatBubbleInstantVideoDecoration: UniversalVideoDecoration {
         }
         let contentFrame = CGRect(origin: CGPoint(x: 1.5, y: 1.5), size: CGSize(width: size.width - 3.0, height: size.height - 3.0))
         transition.updateFrame(node: self.contentContainerNode, frame: contentFrame)
+        if drawsOwnShape {
+            self.contentContainerNode.subnodeTransform = CATransform3DIdentity
+            if let contentNode = self.contentNode {
+                transition.updateFrame(node: contentNode, frame: CGRect(origin: CGPoint(), size: contentFrame.size))
+                contentNode.updateLayout(size: contentFrame.size, actualSize: actualSize, transition: transition)
+            }
+            return
+        }
         self.contentContainerNode.subnodeTransform = CATransform3DMakeScale((contentFrame.width + 2.0) / contentFrame.width, (contentFrame.width + 2.0) / contentFrame.width, 1.0)
         if let contentNode = self.contentNode {
             transition.updateFrame(node: contentNode, frame: CGRect(origin: CGPoint(), size: size))

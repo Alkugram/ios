@@ -48,6 +48,12 @@ public protocol UniversalVideoContentNode: AnyObject {
     func setNativePictureInPictureIsActive(_ value: Bool)
 }
 
+/// A content node that can draw its own silhouette, such as a heart-shaped video message with a second camera's window
+/// over its edge. A decoration must then not clip it to a circle.
+public protocol UniversalVideoShapedContentNode: AnyObject {
+    var drawsOwnShape: Bool { get }
+}
+
 public protocol UniversalVideoContent {
     var id: AnyHashable { get }
     var dimensions: CGSize { get }

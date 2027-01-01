@@ -57,6 +57,7 @@ let package = Package(
                 .unsafeFlags(["-warnings-as-errors"]),
                 .define("TELEGRAM_NEWS_FEED_API"),
                 .define("TELEGRAM_BOT_PROFILE_WIDGET_API"),
+                .define("TELEGRAM_AGENT_API"),
             ]),
         .testTarget(
             name: "TelegramCoreTests",
@@ -65,6 +66,7 @@ let package = Package(
             swiftSettings: [
                 .define("TELEGRAM_NEWS_FEED_API"),
                 .define("TELEGRAM_BOT_PROFILE_WIDGET_API"),
+                .define("TELEGRAM_AGENT_API"),
             ]
         ),
     ]

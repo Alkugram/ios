@@ -40,8 +40,20 @@ private final class WalletCardTransformView: WalletCardContentView {
 }
 
 public final class WalletCardComponent: Component {
+    /// The chip over the balance: "1,000 staked", then "+6.34 / month" when the forecast is known.
+    public struct Staking: Equatable {
+        public let stakedText: String
+        public let profitText: String?
+        
+        public init(stakedText: String, profitText: String?) {
+            self.stakedText = stakedText
+            self.profitText = profitText
+        }
+    }
+    
     public let theme: PresentationTheme
     public let balance: Int64?
+    public let staking: Staking?
     public let fiatCurrency: WalletContext.FiatCurrency
     public let fiatRate: WalletContext.FiatRate?
     public let dateTimeFormat: PresentationDateTimeFormat
@@ -59,6 +71,7 @@ public final class WalletCardComponent: Component {
     public init(
         theme: PresentationTheme = defaultDarkPresentationTheme,
         balance: Int64?,
+        staking: Staking? = nil,
         fiatCurrency: WalletContext.FiatCurrency,
         fiatRate: WalletContext.FiatRate?,
         dateTimeFormat: PresentationDateTimeFormat,
@@ -75,6 +88,7 @@ public final class WalletCardComponent: Component {
         self.alkuGramArtOverride = alkuGramArtOverride
         self.theme = theme
         self.balance = balance
+        self.staking = staking
         self.fiatCurrency = fiatCurrency
         self.fiatRate = fiatRate
         self.dateTimeFormat = dateTimeFormat
@@ -90,7 +104,7 @@ public final class WalletCardComponent: Component {
         if lhs.theme !== rhs.theme {
             return false
         }
-        if lhs.balance != rhs.balance {
+        if lhs.balance != rhs.balance || lhs.staking != rhs.staking {
             return false
         }
         if lhs.fiatCurrency != rhs.fiatCurrency || lhs.fiatRate != rhs.fiatRate {
@@ -156,6 +170,9 @@ public final class WalletCardComponent: Component {
                     balanceText = formatTonAmountText(balance, dateTimeFormat: component.dateTimeFormat, maxDecimalPositions: 2)
                 }
                 var value = "\(balanceText) GRAM"
+                if let staking = component.staking {
+                    value += ", " + staking.stakedText
+                }
                 if let balance = component.balance, let fiatRate = component.fiatRate {
                     value += ", " + formatTonFiatValue(balance, divide: true, rate: fiatRate.unitsPerGram, currencySymbol: component.fiatCurrency.symbol, maxDecimalPositions: balance == 0 ? 0 : 2, dateTimeFormat: component.dateTimeFormat)
                 }
@@ -452,7 +469,7 @@ public final class WalletCardComponent: Component {
         }
         public var stickerObstacles: [CGRect] {
             let views = [self.integralBalance.view, self.fractionalBalance.view, self.secondaryBalance.view,
-                         self.name.view, self.address.view, self.qrButton.view]
+                         self.name.view, self.address.view, self.qrButton.view, self.stakingChipView.superview == nil ? nil : self.stakingChipView]
             var result = views.compactMap { view -> CGRect? in
                 guard let view, !view.isHidden else { return nil }
                 return view.convert(view.bounds, to: self.foregroundView).insetBy(dx: -3, dy: -3)
@@ -646,7 +663,7 @@ public final class WalletCardComponent: Component {
                         UIBezierPath(roundedRect: qrView.frame, cornerRadius: 8 * scale).fill(with: .clear, alpha: 1)
                     }
                     guard !self.stickerPlacements.isEmpty else { return }
-                    let views = [self.integralBalance.view, self.fractionalBalance.view, self.currency.view, self.secondaryBalance.view, self.name.view, self.address.view]
+                    let views = [self.integralBalance.view, self.fractionalBalance.view, self.currency.view, self.secondaryBalance.view, self.name.view, self.address.view, self.stakingChipView.superview == nil ? nil : self.stakingChipView]
                     // Keep card labels legible by masking stickers beneath them.
                     for case let view? in views where !view.isHidden {
                         let origin = view.convert(CGPoint.zero, to: self.foregroundView)
@@ -725,6 +742,8 @@ public final class WalletCardComponent: Component {
         private let fractionalBalance = ComponentView<Empty>()
         private let currency = ComponentView<Empty>()
         private let secondaryBalance = ComponentView<Empty>()
+        private let stakingChipView = UIView()
+        private let stakingText = ComponentView<Empty>()
         private let name = ComponentView<Empty>()
         private let addressOutline = ComponentView<Empty>()
         private let address = ComponentView<Empty>()
@@ -897,7 +916,8 @@ public final class WalletCardComponent: Component {
                 self.secondaryBalance.view,
                 self.name.view,
                 self.address.view,
-                self.qrButton.view
+                self.qrButton.view,
+                self.stakingChipView
             ]
             var result: [CGRect] = []
             for case let view? in views where view.window != nil && !view.isHidden && view.alpha > 0.01 {
@@ -1375,6 +1395,36 @@ public final class WalletCardComponent: Component {
                 transition.setScale(view: secondaryView, scale: secondaryScale)
             }
 
+            if let staking = component.staking {
+                let chipText = NSMutableAttributedString(string: staking.stakedText, font: Font.with(size: 11.5 * scale, design: .round, weight: .semibold), textColor: mainColor)
+                if let profitText = staking.profitText {
+                    chipText.append(NSAttributedString(string: "  \(profitText)", font: Font.with(size: 11.5 * scale, design: .round, weight: .regular), textColor: mainColor.withAlphaComponent(0.85)))
+                }
+                let chipTextSize = self.stakingText.update(
+                    transition: .immediate,
+                    component: AnyComponent(MultilineTextComponent(text: .plain(chipText), maximumNumberOfLines: 1)),
+                    environment: {},
+                    containerSize: CGSize(width: width - 64.0 * scale, height: 50.0)
+                )
+                let chipHeight = 19.0 * scale
+                self.stakingChipView.isUserInteractionEnabled = false
+                self.stakingChipView.backgroundColor = mainColor.withAlphaComponent(darkInk ? 0.1 : 0.18)
+                self.stakingChipView.layer.cornerRadius = chipHeight * 0.5
+                if self.stakingChipView.superview !== self.foregroundView {
+                    self.foregroundView.addSubview(self.stakingChipView)
+                }
+                if let chipTextView = self.stakingText.view {
+                    if chipTextView.superview == nil {
+                        self.stakingChipView.addSubview(chipTextView)
+                    }
+                    chipTextView.frame = CGRect(origin: CGPoint(x: 8.0 * scale, y: floorToScreenPixels((chipHeight - chipTextSize.height) * 0.5)), size: chipTextSize)
+                }
+                self.stakingChipView.frame = CGRect(x: 22.0 * scale, y: integralOriginY - chipHeight - 5.0 * scale, width: chipTextSize.width + 16.0 * scale, height: chipHeight)
+                self.stakingChipView.alpha = 1.0 - self.balanceTransitionFraction
+            } else if self.stakingChipView.superview != nil {
+                self.stakingChipView.removeFromSuperview()
+            }
+            
             let nameSize = self.name.update(
                 transition: transition,
                 component: AnyComponent(MultilineTextComponent(
@@ -1754,6 +1804,7 @@ public final class WalletCardComponent: Component {
         ) {
             let fraction = max(0.0, min(1.0, fraction))
             self.balanceTransitionFraction = fraction
+            self.stakingChipView.alpha = 1.0 - fraction
             self.updateDiamondInteraction()
             self.balanceCollapseFraction = collapseFraction
             self.balanceScrollTransform = scrollTransform

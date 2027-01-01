@@ -138,6 +138,16 @@ final class ProfileSelection: ProfileActionHandler {
     /// Today's `presentSelectionDiscardAlert`: with something selected, leaving asks first. Returns whether the
     /// navigation may go ahead now.
     func attemptNavigation(_ action: @escaping () -> Void) -> Bool {
+        if self.environment.paneContainer?.currentPane?.node.hasUnsavedOrder == true {
+            let strings = self.environment.presentationData.strings
+            self.environment.present(textAlertController(context: self.context, updatedPresentationData: self.environment.updatedPresentationData, title: strings.PeerInfo_ReorderDiscard_Title, text: strings.PeerInfo_ReorderDiscard_Text, actions: [
+                TextAlertAction(type: .genericAction, title: strings.Common_Cancel, action: {}),
+                TextAlertAction(type: .destructiveAction, title: strings.PeerInfo_ReorderDiscard_Discard, action: {
+                    action()
+                })
+            ]))
+            return false
+        }
         guard let selectedIds = self.selectedIds, !selectedIds.isEmpty else {
             return true
         }

@@ -24,7 +24,11 @@ final class NewsFeedAdsModel {
     private var stateDisposable: Disposable?
     /// AlkuGram "No Ads in News" (`hideNewsAds`, on by default): no ad is placed and the context is never released,
     /// so the feed asks the server for none. Turned off, the context is released at the next refresh.
+    #if ALKUGRAM_APPSTORE
+    private var adsHidden: Bool = false
+    #else
     private var adsHidden: Bool = AlkuGramSettingsStore.shared.current.hideNewsAds
+    #endif
     private var hiddenDisposable: Disposable?
     /// News was shown (`releaseRequests()`), and whether the context itself was released.
     private var requestsReleased = false
@@ -49,6 +53,7 @@ final class NewsFeedAdsModel {
             }
             self.updated?()
         })
+        #if !ALKUGRAM_APPSTORE
         self.hiddenDisposable = (AlkuGramSettingsStore.shared.settings
         |> map { $0.hideNewsAds }
         |> distinctUntilChanged
@@ -63,6 +68,7 @@ final class NewsFeedAdsModel {
             // Placed ads leave (or come back) in a pass, as a reported ad does.
             self.updated?()
         })
+        #endif
     }
 
     deinit {

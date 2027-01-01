@@ -120,7 +120,8 @@ final class ChatListShortFirstPageTests: StateSyncTestCase {
         self.fixture.seedAccount(state: self.state(pts: 100))
         let users = (0 ..< self.chatCount).map { i in StateSyncApi.user(id: 200 + Int64(i), firstName: "U\(i)") }
         self.startAccountReset(dialogs: StateSyncApi.dialogsSlice(count: 500,
-            dialogs: (0 ..< self.chatCount).map { i in StateSyncApi.dialog(peer: StateSyncApi.peerUser(200 + Int64(i)), topMessage: 10) },
+            // Newest first, as the server sorts them: AlkuGram takes the page's end from its last dialog.
+            dialogs: (0 ..< self.chatCount).reversed().map { i in StateSyncApi.dialog(peer: StateSyncApi.peerUser(200 + Int64(i)), topMessage: 10) },
             messages: (0 ..< self.chatCount).map { i in self.incomingMessage(10, from: 200 + Int64(i), date: self.baseDate + Int32(100 * (i + 1))) },
             users: users))
         self.isUpdating.wait(timeout: 10.0) { $0.last == false && $0.count >= 2 }

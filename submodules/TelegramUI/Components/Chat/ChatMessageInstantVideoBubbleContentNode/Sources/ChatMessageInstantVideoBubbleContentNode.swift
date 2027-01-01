@@ -5,6 +5,7 @@ import Display
 import SwiftSignalKit
 import TelegramCore
 import TelegramUIPreferences
+import TelegramUniversalVideoContent
 import ComponentFlow
 import AudioTranscriptionButtonComponent
 import ChatMessageDateAndStatusNode
@@ -277,6 +278,8 @@ public class ChatMessageInstantVideoBubbleContentNode: ChatMessageBubbleContentN
                 }
             }
             
+            let drawsOwnShape = item.message.media.contains(where: { ($0 as? TelegramMediaFile)?.roundVideoDisplay != nil })
+            
             let leftInset: CGFloat = 0.0
             let rightInset: CGFloat = 0.0
         
@@ -341,6 +344,11 @@ public class ChatMessageInstantVideoBubbleContentNode: ChatMessageBubbleContentN
                             let maskFrame = CGRect(origin: CGPoint(x: isExpanded ? 1.0 : (incoming ? 7.0 : 1.0), y: isExpanded ? 0.0 : 1.0), size: isExpanded ? bubbleSize : CGSize(width: radius * 2.0, height: radius * 2.0))
                             animation.animator.updateCornerRadius(layer: strongSelf.maskForeground, cornerRadius: maskCornerRadius, completion: nil)
                             animation.animator.updateFrame(layer: strongSelf.maskForeground, frame: maskFrame, completion: nil)
+                            
+                            // A video with a shape of its own (a heart, two cameras) does not cover the round bubble under it.
+                            let bubbleAlpha: CGFloat = drawsOwnShape && !isExpanded ? 0.0 : 1.0
+                            animation.animator.updateAlpha(layer: strongSelf.maskForeground, alpha: bubbleAlpha, completion: nil)
+                            animation.animator.updateAlpha(layer: strongSelf.backdropMaskForeground, alpha: bubbleAlpha, completion: nil)
                             
                             let backdropMaskFrame = CGRect(origin: CGPoint(x: isExpanded ? (incoming ? 8.0 : 2.0) : (incoming ? 8.0 : 2.0), y: isExpanded ? 2.0 : 2.0), size: isExpanded ? CGSize(width: bubbleSize.width - 8.0, height: bubbleSize.height - 3.0) : CGSize(width: radius * 2.0, height: radius * 2.0))
                            

@@ -425,10 +425,14 @@ public final class PeerInfoScreenData {
     public internal(set) var alkuGramNumberOwnership: AlkuGramNumberOwnership?
     /// AlkuGram: who holds each of the user's collectible usernames.
     public internal(set) var alkuGramUsernameOwnership: AlkuGramUsernameOwnership?
+    /// AlkuGram: what the user's +888 number and collectible usernames were bought for.
+    public internal(set) var alkuGramCollectiblePrices: [TelegramCollectibleItemInfo] = []
     /// AlkuGram: the "Мои чаты" tab's source (users and bots only, not your own profile).
     public internal(set) var alkuGramAdminChats: AlkuGramAdminChatsContext?
+    #if !ALKUGRAM_APPSTORE
     /// AlkuGram: the "Expired" stories tab's source (other users only).
     public internal(set) var alkuGramExpiredStories: AlkuGramExpiredStoryListContext?
+    #endif
     public let firstWelcomeMessageText: String?
     public let status: PeerInfoStatusData?
     public let peerNotificationSettings: TelegramPeerNotificationSettings?
@@ -1235,10 +1239,14 @@ public func peerInfoScreenData(
             let alkuGramHasAdminChats: Signal<Bool, NoError> = alkuGramAdminChats.flatMap { adminChats in
                 adminChats.state |> map { !$0.peers.isEmpty } |> distinctUntilChanged
             } ?? .single(false)
+            #if ALKUGRAM_APPSTORE
+            let alkuGramHasExtraStories: Signal<Bool, NoError> = .single(false)
+            #else
             let alkuGramExpiredStories: AlkuGramExpiredStoryListContext? = (groupsInCommon != nil && userPeerId != context.account.peerId) ? AlkuGramExpiredStoryListContext(account: context.account, peerId: userPeerId) : nil
-            let alkuGramHasExpiredStories: Signal<Bool, NoError> = alkuGramExpiredStories.flatMap { expired in
+            let alkuGramHasExtraStories: Signal<Bool, NoError> = alkuGramExpiredStories.flatMap { expired in
                 expired.state |> map { !$0.items.isEmpty } |> distinctUntilChanged
             } ?? .single(false)
+            #endif
                         
             let premiumGiftOptions: Signal<[PremiumGiftCodeOption], NoError>
             let profileGiftsContext: ProfileGiftsContext?
@@ -1808,14 +1816,32 @@ public func peerInfoScreenData(
                     alkuGramUsernames = .single(nil)
                 }
                 
-                return combineLatest(linkedCommunityData, sharedMediaPeer, alkuGramWallet, alkuGramOwnership, alkuGramUsernames, alkuGramHasAdminChats, alkuGramHasExpiredStories)
-                |> map { linkedCommunityData, sharedMediaPeer, alkuGramWallet, alkuGramOwnership, alkuGramUsernames, alkuGramHasAdminChats, alkuGramHasExpiredStories -> PeerInfoScreenData in
+                // AlkuGram: the server names the last purchase of a number or a username sold on Fragment.
+                var alkuGramPriceSignals: [Signal<TelegramCollectibleItemInfo?, NoError>] = []
+                if let user = peer as? TelegramUser, AlkuGramSettingsStore.shared.current.showCollectiblePrices {
+                    if let phone = user.phone, phone.hasPrefix("888") {
+                        alkuGramPriceSignals.append(alkuGramCollectiblePrice(context: context, subject: .phoneNumber(phone)))
+                    }
+                    for username in user.usernames.filter({ $0.isActive && !$0.flags.contains(.isEditable) }).prefix(8) {
+                        alkuGramPriceSignals.append(alkuGramCollectiblePrice(context: context, subject: .username(username.username)))
+                    }
+                }
+                let alkuGramPrices: Signal<[TelegramCollectibleItemInfo], NoError>
+                if alkuGramPriceSignals.isEmpty {
+                    alkuGramPrices = .single([])
+                } else {
+                    alkuGramPrices = .single([]) |> then(combineLatest(alkuGramPriceSignals) |> map { infos in infos.compactMap { $0 } })
+                }
+                
+                return combineLatest(linkedCommunityData, sharedMediaPeer, alkuGramWallet, alkuGramOwnership, alkuGramUsernames, alkuGramHasAdminChats, alkuGramHasExtraStories, alkuGramPrices)
+                |> map { linkedCommunityData, sharedMediaPeer, alkuGramWallet, alkuGramOwnership, alkuGramUsernames, alkuGramHasAdminChats, alkuGramHasExtraStories, alkuGramPrices -> PeerInfoScreenData in
                     let alkuGramWalletAddress = alkuGramWallet.address
                     var availablePanes = availablePanes
                     if availablePanes != nil, alkuGramHasAdminChats {
                         availablePanes?.append(.alkuGramAdminChats)
                     }
-                    if availablePanes != nil, alkuGramHasExpiredStories {
+                    #if !ALKUGRAM_APPSTORE
+                    if availablePanes != nil, alkuGramHasExtraStories {
                         // Right after the stories tab, or first.
                         if let index = availablePanes?.firstIndex(of: .stories) {
                             availablePanes?.insert(.alkuGramExpiredStories, at: index + 1)
@@ -1823,6 +1849,9 @@ public func peerInfoScreenData(
                             availablePanes?.insert(.alkuGramExpiredStories, at: 0)
                         }
                     }
+                    #else
+                    let _ = alkuGramHasExtraStories
+                    #endif
                     var effectiveStatus = status
                     if let linkedPeer = linkedCommunityData?.cachedData?.linkedPeers.first(where: { $0.peerId == userPeerId }), linkedPeer.visible == false, let status = effectiveStatus {
                         effectiveStatus = peerInfoStatusWithHiddenCommunityPrefix(status, strings: strings)
@@ -1884,8 +1913,11 @@ public func peerInfoScreenData(
                     screenData.alkuGramWalletBalance = alkuGramWallet.balance
                     screenData.alkuGramNumberOwnership = alkuGramOwnership
                     screenData.alkuGramUsernameOwnership = alkuGramUsernames
+                    screenData.alkuGramCollectiblePrices = alkuGramPrices
                     screenData.alkuGramAdminChats = alkuGramAdminChats
+                    #if !ALKUGRAM_APPSTORE
                     screenData.alkuGramExpiredStories = alkuGramExpiredStories
+                    #endif
                     return screenData
                 }
             }
@@ -3117,13 +3149,6 @@ public func alkuGramLarpData(accountPeerId: EnginePeer.Id) -> (Signal<PeerInfoSc
         |> map { data, _ -> PeerInfoScreenData in
             return alkuGramApplyLarp(data, accountPeerId: accountPeerId)
         }
-    }
-}
-#else
-/// LARP is not part of App Store builds: the profile is shown as it is.
-public func alkuGramLarpData(accountPeerId: EnginePeer.Id) -> (Signal<PeerInfoScreenData, NoError>) -> Signal<PeerInfoScreenData, NoError> {
-    return { signal in
-        return signal
     }
 }
 #endif

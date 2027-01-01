@@ -1950,6 +1950,11 @@ extension ChatControllerImpl {
 
                 if let opaqueState = (combinedInitialData.initialData?.storedInterfaceState).flatMap(_internal_decodeStoredChatInterfaceState) {
                     var interfaceState = ChatInterfaceState.parse(opaqueState)
+                    if case .video = interfaceState.mediaDraftState {
+                        // AlkuGram: a paused round video lives in its recording screen. When the app was closed over it, only an
+                        // empty trimming bar would come back.
+                        interfaceState = interfaceState.withUpdatedMediaDraftState(nil)
+                    }
 
                     var pinnedMessageId: MessageId?
                     var peerIsBlocked: Bool = false

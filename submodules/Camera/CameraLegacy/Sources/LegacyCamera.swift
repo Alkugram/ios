@@ -7,6 +7,7 @@ import TelegramCore
 import DeviceModel
 import Camera
 import TelegramUIPreferences
+import RoundVideoRecording
 
 final class CameraSession {
     private let singleSession: AVCaptureSession?
@@ -159,6 +160,11 @@ private final class CameraContext {
     private var lastAdditionalSnapshotTimestamp: Double = CACurrentMediaTime()
     private var savedAdditionalSnapshot = false
     
+    var roundVideoDisplaySource: RoundVideoDisplaySource?
+#if targetEnvironment(simulator)
+    private var simulatorFeed: SimulatorRoundVideoFeed?
+#endif
+    
     private func savePreviewSnapshot(pixelBuffer: CVPixelBuffer, front: Bool) {
         Queue.concurrentDefaultQueue().async {
             var ciImage = CIImage(cvImageBuffer: pixelBuffer)
@@ -198,6 +204,15 @@ private final class CameraContext {
         self._positionPromise = ValuePromise<Camera.Position>(configuration.position)
         
 #if targetEnvironment(simulator)
+        if configuration.isRoundVideo {
+            let main = CameraDeviceContext(session: self.session, exclusive: false, additional: false, ciContext: self.ciContext, colorSpace: self.colorSpace, isRoundVideo: true)
+            let additional = CameraDeviceContext(session: self.session, exclusive: false, additional: true, ciContext: self.ciContext, colorSpace: self.colorSpace, isRoundVideo: true)
+            main.output.setRoundVideoInitialPosition(configuration.position)
+            self.mainDeviceContext = main
+            self.additionalDeviceContext = additional
+            self.isDualCameraEnabled = true
+            self.simulatorFeed = SimulatorRoundVideoFeed(mainOutput: main.output, additionalOutput: additional.output, mainPreview: previewView, additionalPreview: secondaryPreviewView, ciContext: self.ciContext)
+        }
 #else
         self.setDualCameraEnabled(configuration.isDualEnabled, change: false)
 #endif
@@ -746,6 +761,7 @@ private final class CameraContext {
         
         let previewOrientation = self.simplePreviewView?.videoPreviewLayer.connection?.videoOrientation ?? .portrait
         if self.initialConfiguration.isRoundVideo {
+            mainDeviceContext.output.roundVideoDisplaySource = self.roundVideoDisplaySource
             return mainDeviceContext.output.startRecording(mode: .roundVideo, orientation: cameraRecordsRoundVideoInPreviewOrientation ? previewOrientation : .portrait, additionalOutput: self.additionalDeviceContext?.output)
         } else {
             let orientation = captureOrientation?.avCaptureVideoOrientation ?? previewOrientation
@@ -864,7 +880,7 @@ private final class CameraContext {
     }
 }
 
-final class LegacyCamera: CameraProtocol, AlkuGramZoomableCamera {
+final class LegacyCamera: CameraProtocol, AlkuGramZoomableCamera, RoundVideoDisplayCamera {
     private let queue = Queue()
     private var contextRef: Unmanaged<CameraContext>?
 
@@ -977,6 +993,14 @@ final class LegacyCamera: CameraProtocol, AlkuGramZoomableCamera {
         self.queue.async {
             if let context = self.contextRef?.takeUnretainedValue() {
                 context.setPosition(position)
+            }
+        }
+    }
+    
+    func setRoundVideoDisplaySource(_ source: RoundVideoDisplaySource?) {
+        self.queue.async {
+            if let context = self.contextRef?.takeUnretainedValue() {
+                context.roundVideoDisplaySource = source
             }
         }
     }

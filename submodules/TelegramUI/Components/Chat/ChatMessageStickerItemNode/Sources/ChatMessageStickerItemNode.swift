@@ -685,10 +685,20 @@ public class ChatMessageStickerItemNode: ChatMessageItemView {
             // profiles, never in a secret chat) with the header text messages have: the name, just the time and a post's
             // views; who signed a post is in its context menu.
             var bubblelessHeader: (size: CGSize, nameHeight: CGFloat, apply: () -> ChatMessageBubblelessHeaderNode)?
+            // AlkuGram: a later sticker of a run with a mark gets the time's line without the name.
+            let alkuGramHeaderMessages = item.content.map { EngineMessage($0.0) }
+            var alkuGramTimeLineOnly = false
+            var bubblelessHeaderAuthor: EnginePeer?
             if isBubbleless && chatMessageBubblelessHeadsRow(isMergedWithPrevious: mergedTop.merged, isChannelPostWithoutProfiles: chatMessageBubblelessIsChannelPostWithoutProfiles(chatPeer: item.message.peers[item.message.id.peerId].flatMap({ EnginePeer($0) })), chatPeerId: item.message.id.peerId), let author = item.message.author ?? item.message.peers[item.message.id.peerId] {
+                bubblelessHeaderAuthor = EnginePeer(author)
+            } else if isBubbleless && alkuGramBubblelessNeedsTimeLine(context: item.context, presentationData: item.presentationData, messages: alkuGramHeaderMessages) {
+                alkuGramTimeLineOnly = true
+            }
+            if bubblelessHeaderAuthor != nil || alkuGramTimeLineOnly {
                 let headerDateText = stringForMessageTimestampStatus(context: item.context, message: EngineMessage(item.message), dateTimeFormat: item.presentationData.dateTimeFormat, nameDisplayOrder: item.presentationData.nameDisplayOrder, strings: item.presentationData.strings, format: .regular, associatedData: item.associatedData, ignoreAuthor: true)
+                let headerText = alkuGramBubblelessHeaderText(context: item.context, presentationData: item.presentationData, messages: alkuGramHeaderMessages, dateText: headerDateText)
                 let column = chatMessageBubblelessColumn(baseWidth: params.width - params.leftInset - params.rightInset, leftInset: params.leftInset, hasAvatarColumn: hasAvatar, inSelection: false, deliveryFailedInset: 0.0, hasSideButtons: false, widthFill: layoutConstants.bubble.maximumWidthFill)
-                bubblelessHeader = (bubblelessHeaderLayout ?? ChatMessageBubblelessHeaderNode.asyncLayout(nil))(item, EnginePeer(author), headerDateText, (item.message.attributes.first(where: { $0 is ViewCountMessageAttribute }) as? ViewCountMessageAttribute)?.count, column.width)
+                bubblelessHeader = (bubblelessHeaderLayout ?? ChatMessageBubblelessHeaderNode.asyncLayout(nil))(item, bubblelessHeaderAuthor, headerText.date, headerText.isDateMarked, headerText.views.flatMap { views in headerText.shortViews.map { (views, $0) } }, column.width)
             }
             
             var isReplyThread = false
@@ -1135,7 +1145,7 @@ public class ChatMessageStickerItemNode: ChatMessageItemView {
                     }
                     // The run's avatar header starts where the avatar, centred on the lead, has its top.
                     var bubblelessAvatarBandTrim: CGFloat = 0.0
-                    if let bubblelessHeader, hasAvatar {
+                    if let bubblelessHeader, hasAvatar, !alkuGramTimeLineOnly {
                         bubblelessAvatarBandTrim = bubblelessHeaderOriginY + chatMessageBubblelessLeadCenterY(nameFont: ChatMessageBubblelessHeaderNode.nameFont(presentationData: item.presentationData), firstLineFont: item.presentationData.bubblelessIncomingBodyFont, nameHeight: bubblelessHeader.nameHeight) - chatMessageAvatarHeaderSize * 0.5
                     }
                     if strongSelf.stickyHeaderBandTrim != bubblelessAvatarBandTrim {
@@ -1144,7 +1154,7 @@ public class ChatMessageStickerItemNode: ChatMessageItemView {
                     // Without bubbles the selection checkmark centres on the lead, or on the sticker's first 35pt (spec 5.8).
                     var bubblelessSelectionCheckCenterY: CGFloat?
                     if !item.presentationData.chatBubbleCorners.bubbleMode {
-                        if let bubblelessHeader {
+                        if let bubblelessHeader, !alkuGramTimeLineOnly {
                             bubblelessSelectionCheckCenterY = chatMessageBubblelessCheckCenterY(.lead(centerY: bubblelessHeaderOriginY + chatMessageBubblelessLeadCenterY(nameFont: ChatMessageBubblelessHeaderNode.nameFont(presentationData: item.presentationData), firstLineFont: item.presentationData.bubblelessIncomingBodyFont, nameHeight: bubblelessHeader.nameHeight)))
                         } else {
                             bubblelessSelectionCheckCenterY = chatMessageBubblelessCheckCenterY(.bubble(updatedImageFrame))
@@ -1158,7 +1168,7 @@ public class ChatMessageStickerItemNode: ChatMessageItemView {
                     var bubblelessRowBandInputs: ChatMessageBubblelessRowBandInputs?
                     if !item.presentationData.chatBubbleCorners.bubbleMode {
                         let selectedNeighbors = chatMessageBubblelessBandSelectedNeighbors(inSelection: item.content.isInSelection, above: dateHeaderAtBottom.selectedAbove, below: dateHeaderAtBottom.selectedBelow, previous: strongSelf.bubblelessRowBandInputs)
-                        bubblelessRowBandInputs = ChatMessageBubblelessRowBandInputs(nameTop: bubblelessHeader != nil ? bubblelessHeaderOriginY : nil, selectedAbove: selectedNeighbors.above, selectedBelow: selectedNeighbors.below, hasSelectionBand: true, hasHighlightBand: false)
+                        bubblelessRowBandInputs = ChatMessageBubblelessRowBandInputs(nameTop: bubblelessHeader != nil && !alkuGramTimeLineOnly ? bubblelessHeaderOriginY : nil, selectedAbove: selectedNeighbors.above, selectedBelow: selectedNeighbors.below, hasSelectionBand: true, hasHighlightBand: false)
                     }
                     if strongSelf.bubblelessRowBandInputs != bubblelessRowBandInputs {
                         strongSelf.bubblelessRowBandInputs = bubblelessRowBandInputs

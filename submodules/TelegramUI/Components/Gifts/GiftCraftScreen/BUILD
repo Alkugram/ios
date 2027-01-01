@@ -43,6 +43,7 @@ swift_library(
         "//submodules/TelegramUI/Components/PeerInfo/PeerInfoCoverComponent",
         "//submodules/Components/MultilineTextWithEntitiesComponent",
         "//submodules/TooltipUI",
+        "//submodules/UndoUI",
         "//submodules/TextFormat",
         "//submodules/TelegramUI/Components/Gifts/GiftStoreScreen",
         "//submodules/ConfettiEffect",

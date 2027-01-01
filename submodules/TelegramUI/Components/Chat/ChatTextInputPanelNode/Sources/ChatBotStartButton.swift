@@ -1,6 +1,7 @@
 import Foundation
 import TelegramCore
 import ChatPresentationInterfaceState
+import TelegramUIPreferences
 
 /// Whether the composer shows the bot's Start button in place of its input: in a bot chat with no messages yet (outside
 /// a thread) and in a blocked bot's chat, never among scheduled messages. The input it replaces is hidden while it
@@ -17,6 +18,9 @@ public func chatDisplaysBotStartButton(isBot: Bool, isScheduledMessages: Bool, h
 }
 
 public func chatDisplaysBotStartButton(_ interfaceState: ChatPresentationInterfaceState) -> Bool {
+    if alkuGramPendingBotStartParameter(interfaceState) != nil {
+        return true
+    }
     var isScheduledMessages = false
     if case .scheduledMessages = interfaceState.subject {
         isScheduledMessages = true
@@ -30,4 +34,19 @@ public func chatDisplaysBotStartButton(_ interfaceState: ChatPresentationInterfa
         historyIsEmpty = true
     }
     return chatDisplaysBotStartButton(isBot: isBot, isScheduledMessages: isScheduledMessages, historyIsEmpty: historyIsEmpty, isThread: interfaceState.chatLocation.threadId != nil, peerIsBlocked: interfaceState.peerIsBlocked)
+}
+
+/// AlkuGram: the parameter of the link that opened this bot's chat, while the bot waits for the Start button
+/// (Settings ▸ AlkuGram ▸ Chats ▸ "Don't Start Bots from Links").
+func alkuGramPendingBotStartParameter(_ interfaceState: ChatPresentationInterfaceState) -> String? {
+    guard AlkuGramSettingsStore.shared.current.confirmBotStart, let payload = interfaceState.botStartPayload else {
+        return nil
+    }
+    guard interfaceState.chatLocation.threadId == nil, let user = interfaceState.renderedPeer?.peer as? TelegramUser, user.botInfo != nil else {
+        return nil
+    }
+    if case .scheduledMessages = interfaceState.subject {
+        return nil
+    }
+    return payload
 }

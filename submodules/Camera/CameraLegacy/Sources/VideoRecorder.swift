@@ -386,6 +386,13 @@ private final class VideoRecorderImpl {
         return !self.stopped
     }
     
+    /// The time of the file's first frame, once it is written.
+    var startSampleTime: CMTime {
+        return self.queue.sync {
+            return self.recordingStartSampleTime
+        }
+    }
+
     func stopRecording() {
         self.queue.async {
             var stopTime = CMTime(seconds: CACurrentMediaTime(), preferredTimescale: CMTimeScale(NSEC_PER_SEC))
@@ -599,6 +606,10 @@ final class VideoRecorder {
         self.impl.stopRecording()
     }
         
+    var startSampleTime: CMTime {
+        return self.impl.startSampleTime
+    }
+
     func markPositionChange(position: Camera.Position, time: CMTime? = nil) {
         self.impl.markPositionChange(position: position, time: time)
     }

@@ -67,7 +67,7 @@ swift_library(
     module_name = "TelegramUI",
     srcs = glob([
         "Sources/**/*.swift",
-    ], exclude = alkugram_appstore_exclude(['Sources/AlkuGramPlugins.swift', 'Sources/AlkuGramPythonPlugins.swift', 'Sources/AlkuGramPythonSources.swift', 'Sources/AlkuGramPythonRuntime.swift', 'Sources/AlkuGramPythonPluginSettingsController.swift', 'Sources/AlkuGramPluginScanner.swift', 'Sources/AlkuGramPluginsController.swift', 'Sources/AlkuGramUpdateChecker.swift', 'Sources/AlkuGramBackgroundKeepAlive.swift', 'Sources/AlkuGramApi.swift', 'Sources/AlkuGramTL.swift', 'Sources/AlkuGramTLScheme.swift', 'Sources/AlkuGramLoom.swift', 'Sources/AlkuGramFakeActivity.swift', 'Sources/Chat/AlkuGramHiddenSend.swift', 'Sources/AlkuGramRegistrationCollector.swift', 'Sources/AlkuGramPluginMusic.swift', 'Sources/AlkuGramPluginMusicSearch.swift', 'Sources/AlkuGramSnowOverlay.swift', 'Sources/Chat/AlkuGramSendAsAccount.swift'])),
+    ], exclude = alkugram_appstore_exclude(['Sources/AlkuGramPlugins.swift', 'Sources/AlkuGramPluginPhotos.swift', 'Sources/AlkuGramPhotoEdits.swift', 'Sources/AlkuGramPythonPlugins.swift', 'Sources/AlkuGramPythonSources.swift', 'Sources/AlkuGramPythonRuntime.swift', 'Sources/AlkuGramPythonPluginSettingsController.swift', 'Sources/AlkuGramPluginScanner.swift', 'Sources/AlkuGramPluginsController.swift', 'Sources/AlkuGramUpdateChecker.swift', 'Sources/AlkuGramBackgroundKeepAlive.swift', 'Sources/AlkuGramApi.swift', 'Sources/AlkuGramTL.swift', 'Sources/AlkuGramTLScheme.swift', 'Sources/AlkuGramLoom.swift', 'Sources/AlkuGramFakeActivity.swift', 'Sources/Chat/AlkuGramHiddenSend.swift', 'Sources/AlkuGramRegistrationCollector.swift', 'Sources/AlkuGramPluginMusic.swift', 'Sources/AlkuGramPluginMusicSearch.swift', 'Sources/AlkuGramSnowOverlay.swift', 'Sources/Chat/AlkuGramSendAsAccount.swift', 'Sources/AlkuGramStats.swift', 'Sources/AlkuGramCrashReporter.swift', 'Sources/AlkuGramServiceRequest.swift'])),
     copts = [
         "-warnings-as-errors",
     ] + ALKUGRAM_APPSTORE_COPTS,
@@ -144,6 +144,7 @@ swift_library(
         "//submodules/StickerResources:StickerResources",
         "//submodules/SelectablePeerNode:SelectablePeerNode",
         "//submodules/SaveToCameraRoll:SaveToCameraRoll",
+        "//submodules/TelegramUI/Components/SaveProgressScreen",
         "//submodules/LocalizedPeerData:LocalizedPeerData",
         "//submodules/ListSectionHeaderNode:ListSectionHeaderNode",
         "//submodules/HorizontalPeerItem:HorizontalPeerItem",
@@ -417,6 +418,7 @@ swift_library(
         "//submodules/TelegramUI/Components/Chat/ChatMessageCallBubbleContentNode",
         "//submodules/TelegramUI/Components/Chat/ChatMessageInteractiveInstantVideoNode",
         "//submodules/TelegramUI/Components/Chat/InstantVideoRadialStatusNode",
+        "//submodules/TelegramUI/Components/Chat/RoundVideoShape",
         "//submodules/TelegramUI/Components/Chat/ChatMessageInteractiveFileNode",
         "//submodules/TelegramUI/Components/Chat/ChatMessageFileBubbleContentNode",
         "//submodules/TelegramUI/Components/Chat/ChatMessageInteractiveMediaNode",

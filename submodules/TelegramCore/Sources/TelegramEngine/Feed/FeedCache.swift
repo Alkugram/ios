@@ -9,6 +9,7 @@ private enum FeedCacheKind: UInt8 {
     case interestCategories = 2
     case readState = 3
     case sponsoredMessages = 4
+    case settings = 5
 }
 
 private func feedCacheEntryId(_ kind: FeedCacheKind, filterId: Int32? = nil) -> ItemCacheEntryId {
@@ -42,6 +43,10 @@ func feedSponsoredMessagesEntryId(_ feed: EngineFeedSponsoredMessagesFeed) -> It
 
 func feedInterestCategoriesEntryId() -> ItemCacheEntryId {
     return feedCacheEntryId(.interestCategories)
+}
+
+func feedSettingsEntryId() -> ItemCacheEntryId {
+    return feedCacheEntryId(.settings)
 }
 
 struct CachedAddedFeed: Codable, Equatable {

@@ -106,6 +106,10 @@ public final class LocalMessageTranscription {
     /// (or a secret chat) says now (`LocalTranscriptionWay.remakes`; the server's way needs `serverAllowed`).
     /// Main queue (`failedRemakes`).
     public static func makesAnew(_ message: EngineMessage, context: AccountContext, serverAllowed: @autoclosure () -> Bool) -> Bool {
+        // The sender's own text stays: a recognizer would only guess at it.
+        if message.attributes.contains(where: { ($0 as? AudioTranscriptionMessageAttribute)?.isFromSender == true }) {
+            return false
+        }
         let switchSaysDevice = ChatInputDictationModels.speechSettings.transcribesLocally(isPremium: context.isPremium) || message.id.peerId.namespace == Namespaces.Peer.SecretChat
         return LocalTranscriptionWay.remakes(madeOnDevice: LocalMessageTranscription.isMadeOnDevice(message), switchSaysDevice: switchSaysDevice, deviceRuns: LocalMessageTranscription.isEnabled(context: context, peerId: message.id.peerId), fitsOnDevice: LocalMessageTranscription.fitsOnDevice(message), failedOnDeviceBefore: LocalMessageTranscription.shared.failedRemakes.contains(message.id), serverAllowed: serverAllowed())
     }
@@ -167,9 +171,23 @@ public final class LocalMessageTranscription {
         return nil
     }
 
-    /// The word times of the message's on-device transcription; nil for a server one, or none.
+    /// The text as it is shown: in paragraphs, when the setting is on and the text is long.
+    public static func displayText(_ text: String, message: EngineMessage) -> String {
+        guard ChatInputDictationModels.speechSettings.paragraphs else {
+            return text
+        }
+        return transcriptionParagraphs(text, timings: LocalMessageTranscription.wordTimings(message))
+    }
+
+    /// The word times of the message's transcription: the device's own, or those the server or the sender gave with the
+    /// text; nil when there are none.
     public static func wordTimings(_ message: EngineMessage) -> TranscriptionWordTimings? {
         guard LocalMessageTranscription.isMadeOnDevice(message) else {
+            for attribute in message.attributes {
+                if let attribute = attribute as? AudioTranscriptionMessageAttribute, !attribute.timestamps.isEmpty {
+                    return TranscriptionWordTimings(text: attribute.text, timestamps: attribute.timestamps.map { (Int($0.offset), Int($0.milliseconds)) })
+                }
+            }
             return nil
         }
         for attribute in message.attributes {

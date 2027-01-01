@@ -72,9 +72,13 @@ public final class AnimatedStickerFrame {
     public let height: Int
     public let bytesPerRow: Int
     let index: Int
-    let isLastFrame: Bool
+    public let isLastFrame: Bool
     let totalFrames: Int
     let multiplyAlpha: Bool
+    /// AlkuGram: the frame's color is not premultiplied by its alpha yet.
+    public var multiplyAlphaIsNeeded: Bool {
+        return self.multiplyAlpha
+    }
     
     init(data: Data, type: AnimationRendererFrameType, width: Int, height: Int, bytesPerRow: Int, index: Int, isLastFrame: Bool, totalFrames: Int, multiplyAlpha: Bool = false) {
         self.data = data

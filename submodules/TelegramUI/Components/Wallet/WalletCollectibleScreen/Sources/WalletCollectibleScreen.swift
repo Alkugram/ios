@@ -67,19 +67,23 @@ private func walletCollectibleExplorerUrl(explorerUrl: String, address: String) 
     return "\(baseUrl)\(encodedAddress)"
 }
 
+private func walletCollectibleUsername(_ collectible: WalletContext.Collectible) -> String {
+    var username = collectible.name
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+        .trimmingCharacters(in: CharacterSet(charactersIn: "@"))
+    if username.lowercased().hasSuffix(".t.me") {
+        username.removeLast(".t.me".count)
+    }
+    return username
+}
+
 private func walletCollectibleFragmentUrl(collectible: WalletContext.Collectible) -> String? {
     let path: String
     let value: String
     switch collectible.kind {
     case .username:
         path = "username"
-        var username = collectible.name
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .trimmingCharacters(in: CharacterSet(charactersIn: "@"))
-        if username.lowercased().hasSuffix(".t.me") {
-            username.removeLast(".t.me".count)
-        }
-        value = username
+        value = walletCollectibleUsername(collectible)
     case .anonymousNumber:
         path = "number"
         value = collectible.name.filter { $0.isNumber }
@@ -807,6 +811,32 @@ private final class WalletCollectibleContentComponent: Component {
             return nil
         }
 
+        private func openUsernameCard() {
+            guard let component = self.component, component.collectible.kind == .username, !self.isOpeningUsernameCard else {
+                return
+            }
+            self.isOpeningUsernameCard = true
+            let context = component.context
+            let _ = (context.sharedContext.makeCollectibleItemInfoScreenInitialData(context: context, peerId: context.account.peerId, subject: .username(walletCollectibleUsername(component.collectible)))
+            |> deliverOnMainQueue).start(next: { [weak self] initialData in
+                guard let self else {
+                    return
+                }
+                self.isOpeningUsernameCard = false
+                guard let controller = self.environment?.controller() else {
+                    return
+                }
+                if let initialData {
+                    controller.push(context.sharedContext.makeCollectibleItemInfoScreen(context: context, initialData: initialData))
+                } else {
+                    let strings = context.sharedContext.currentPresentationData.with { $0 }.strings
+                    controller.present(textAlertController(context: context, title: nil, text: strings.Username_Link_ErrorNotFound, actions: [TextAlertAction(type: .defaultAction, title: strings.Common_OK, action: {})]), in: .window(.root))
+                }
+            })
+        }
+        
+        private var isOpeningUsernameCard = false
+        
         /// Transfer: a listed lot sits in the sale contract, so it must be unlisted first (as on the gift page).
         private func openTransfer() {
             guard let component = self.component else {
@@ -1692,7 +1722,7 @@ private final class WalletCollectibleContentComponent: Component {
 
                 contentHeight += 28.0
                 let buttonSpacing: CGFloat = 10.0
-                let buttonCount: CGFloat = component.collectible.kind == .gift && !"".isEmpty ? 3.0 : 2.0
+                let buttonCount: CGFloat = component.collectible.kind == .username ? 3.0 : 2.0
                 let buttonWidth = floor((availableSize.width - sideInset * 2.0 - buttonSpacing * (buttonCount - 1.0)) / buttonCount)
                 var buttonX = sideInset
                 let transferSize = self.transferButton.update(
@@ -1716,14 +1746,16 @@ private final class WalletCollectibleContentComponent: Component {
                 }
                 buttonX += buttonWidth + buttonSpacing
 
-                if !"".isEmpty, component.collectible.kind == .gift {
+                // AlkuGram: a username's card has where it is linked and lets it be linked elsewhere.
+                if component.collectible.kind == .username {
                     let wearSize = self.wearButton.update(
                         transition: transition,
                         component: AnyComponent(WalletCollectibleActionComponent(
                             theme: theme,
-                            title: environment.strings.Gift_View_Header_Wear,
-                            iconName: "Premium/Collectible/Wear",
-                            action: {
+                            title: environment.strings.Username_Link_Button,
+                            iconName: "Chat/Context Menu/Link",
+                            action: { [weak self] in
+                                self?.openUsernameCard()
                             }
                         )),
                         environment: {},

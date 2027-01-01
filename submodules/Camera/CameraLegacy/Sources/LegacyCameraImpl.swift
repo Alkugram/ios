@@ -26,7 +26,12 @@ public final class LegacyCameraImpl: CameraImpl {
     }
 
     public func isDualCameraSupported(forRoundVideo: Bool) -> Bool {
+#if targetEnvironment(simulator)
+        // Round videos are recorded from drawn cameras there.
+        return forRoundVideo
+#else
         return legacyIsDualCameraSupported(forRoundVideo: forRoundVideo)
+#endif
     }
 
     public func makeCamera(

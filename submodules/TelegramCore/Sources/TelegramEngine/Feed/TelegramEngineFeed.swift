@@ -123,6 +123,49 @@ public extension TelegramEngine {
             return _internal_setFeedInterestCategories(account: self.account, ids: ids)
         }
 
+        /// The account's News settings, stored and synced; nil before the server's first answer.
+        public func settings() -> Signal<EngineFeedSettings?, NoError> {
+            return _internal_feedSettings(postbox: self.account.postbox)
+        }
+
+        public func refreshSettings() -> Signal<Never, NoError> {
+            return _internal_refreshFeedSettings(account: self.account)
+        }
+
+        /// The tab News opens on. False when the server did not take it.
+        public func setOpensAdded(_ value: Bool) -> Signal<Bool, NoError> {
+            return _internal_setFeedOpensAdded(account: self.account, value: value)
+        }
+
+        public func setIsExpanded(_ value: Bool) -> Signal<Bool, NoError> {
+            return _internal_setFeedIsExpanded(account: self.account, value: value)
+        }
+
+        /// `toLang`: nil turns the translation of For You off.
+        public func setForYouTranslation(toLang: String?, doNotTranslateLangs: [String]) -> Signal<Bool, NoError> {
+            return _internal_setForYouFeedTranslation(account: self.account, toLang: toLang, doNotTranslateLangs: doNotTranslateLangs)
+        }
+
+        /// Which channels the Added feed takes; an empty `filterIds` means every channel.
+        public func setAddedSources(includesArchive: Bool, filterIds: [Int32]) -> Signal<Bool, NoError> {
+            return _internal_setAddedFeedSources(account: self.account, includesArchive: includesArchive, filterIds: filterIds)
+        }
+
+        /// Hides a channel's posts from For You, or shows them again.
+        public func setChannelHidden(peerId: EnginePeer.Id, isHidden: Bool) -> Signal<Never, EngineFeedHideChannelError> {
+            return _internal_setFeedChannelHidden(account: self.account, peerId: peerId, isHidden: isHidden)
+        }
+
+        /// One page of the hidden channels, newest first; nil on a network error.
+        public func hiddenChannels(query: String?, offset: String, limit: Int32) -> Signal<EngineFeedHiddenChannels?, NoError> {
+            return _internal_feedHiddenChannels(account: self.account, query: query, offset: offset, limit: limit)
+        }
+
+        /// Translates stored posts and keeps the translations with them; the value is the posts that got one.
+        public func translatePosts(ids: [EngineMessage.Id], toLang: String) -> Signal<Set<EngineMessage.Id>, EngineFeedTranslationError> {
+            return _internal_translateFeedPosts(account: self.account, ids: ids, toLang: toLang)
+        }
+
         /// Server-side search over the For you feed (`feed.getForYou` with a query): one page of posts, nil on a
         /// network error.
         public func searchForYouPosts(query: String, limit: Int32) -> Signal<[EngineFeedEntry]?, NoError> {

@@ -14,6 +14,7 @@ swift_library(
         "//submodules/AccountContext",
         "//submodules/SSignalKit/SwiftSignalKit",
         "//submodules/WalletContext",
+        "//submodules/TelegramUI/Components/Wallet/WalletCardComponent",
         "//submodules/TelegramPresentationData",
         "//submodules/TelegramStringFormatting",
         "//submodules/ComponentFlow",

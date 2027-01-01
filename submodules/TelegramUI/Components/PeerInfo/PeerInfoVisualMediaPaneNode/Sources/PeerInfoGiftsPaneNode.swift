@@ -344,6 +344,16 @@ public final class PeerInfoGiftsPaneNode: ASDisplayNode, PeerInfoPaneNode, PeerI
         self.giftsListView.endReordering()
     }
     
+    public var hasUnsavedOrder: Bool {
+        guard self.isReordering else {
+            return false
+        }
+        if let reorderedCollectionIds = self.reorderedCollectionIds, let collections = self.collections, reorderedCollectionIds != collections.map(\.id) {
+            return true
+        }
+        return self.giftsListView.hasUnsavedOrder
+    }
+    
     public func updateIsReordering(isReordering: Bool, animated: Bool) {
         if self.isReordering != isReordering {
             self.isReordering = isReordering

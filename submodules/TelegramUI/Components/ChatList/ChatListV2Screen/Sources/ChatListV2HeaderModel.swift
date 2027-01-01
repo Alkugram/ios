@@ -185,7 +185,7 @@ final class ChatListV2HeaderModel {
                     isReorderingTabs,
                     peerStatus,
                     presentationDataSignal,
-                    storyPostingAvailable
+                    alkuGramHeaderButtonUpdates(with: storyPostingAvailable)
                 ).startStrict(next: { [weak self] networkState, proxy, passcode, stateAndFilterId, isReorderingTabs, peerStatus, presentationData, storyPostingAvailable in
                     guard let self else {
                         return
@@ -783,7 +783,7 @@ final class ChatListV2HeaderModel {
                     alkuGramOpenHiddenChats(context: context, navigationController: screen.navigationController as? NavigationController)
                 }
                 #endif
-                self.alkuGramButton = NavigationBarComponent.Button(id: "alkugram",
+                self.alkuGramButton = !alkuGramShowsHeaderButton(context: context) ? nil : NavigationBarComponent.Button(id: "alkugram",
                     content: .image(alkuGramNavigationLogoImage),
                     action: { [weak self] _ in
                         guard let self, let screen = self.screen else {

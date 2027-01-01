@@ -419,6 +419,8 @@ final class ReplayContext {
                     self.applyDeleteMessagesWithGlobalIds(ids)
                 case let .DeleteMessages(ids):
                     self.applyDeleteMessages(ids)
+                case let .DeleteMessagesUpTo(peerId, threadId, maxId):
+                    self.applyDeleteMessagesUpTo(peerId: peerId, threadId: threadId, maxId: maxId)
                 case let .UpdateMinAvailableMessage(id):
                     self.applyUpdateMinAvailableMessage(id)
                 case let .UpdatePeerChatInclusion(peerId, groupId, changedGroup):
@@ -553,8 +555,8 @@ final class ReplayContext {
                     // batchContentAndDeferStateOperations). The core path's refresh machine takes the update where the
                     // host receives it (`syncCoreRefreshTriggers`).
                     break
-                case let .UpdateAudioTranscription(messageId, id, isPending, text):
-                    self.applyUpdateAudioTranscription(messageId, id, isPending, text)
+                case let .UpdateAudioTranscription(messageId, id, isPending, text, timestamps):
+                    self.applyUpdateAudioTranscription(messageId, id, isPending, text, timestamps)
                 case .UpdateConfig:
                     self.applyUpdateConfig()
                 case let .UpdateExtendedMedia(messageId, apiExtendedMedia):
@@ -600,6 +602,8 @@ final class ReplayContext {
                     self.applyUpdateMonoForumNoPaidException(peerId, threadId, isFree)
                 case let .UpdateReadFeed(filterId, maxPosition):
                     self.applyUpdateReadFeed(filterId, maxPosition)
+                case let .UpdateFeedSettings(settings):
+                    storeFeedSettings(transaction: self.transaction, settings: settings)
                 case let .UpdateStarGiftAuctionState(giftId, state):
                     self.applyUpdateStarGiftAuctionState(giftId, state)
                 case let .UpdateStarGiftAuctionMyState(giftId, state):

@@ -221,6 +221,27 @@ public final class Transaction {
         self.postbox?.deleteMessagesInRange(peerId: peerId, namespace: namespace, minId: minId, maxId: maxId, forEachMedia: forEachMedia)
     }
     
+    /// Records `range` of `peerId` as deleted (`wasMessageDeletedRecently`) and removes nothing: for a deletion that names a
+    /// range while some of its stored messages are kept, so a fetch asked before it stores none of them again.
+    public func recordMessagesDeletedInRange(peerId: PeerId, namespace: MessageId.Namespace, range: ClosedRange<MessageId.Id>) {
+        assert(!self.disposed)
+        self.postbox?.messageHistoryTable.recentlyDeletedMessages.add(peerId: peerId, namespace: namespace, range: range)
+    }
+    
+    /// Records `ids` as deleted and removes nothing: for messages the server deleted that are kept here, so a fetch asked
+    /// before the deletion does not store them again as they were.
+    public func recordMessagesDeleted(ids: [MessageId]) {
+        assert(!self.disposed)
+        self.postbox?.messageHistoryTable.recentlyDeletedMessages.add(ids: ids)
+    }
+    
+    /// Records every global id as deleted, stored or not, and removes nothing: what `deleteMessagesWithGlobalIds` records,
+    /// for a caller that decides by itself what happens to the stored ones.
+    public func recordMessagesDeleted(globalIds: [Int32]) {
+        assert(!self.disposed)
+        self.postbox?.messageHistoryTable.recentlyDeletedMessages.add(globalIds: globalIds)
+    }
+    
     public func withAllMessages(peerId: PeerId, namespace: MessageId.Namespace? = nil, _ f: (Message) -> Bool) {
         self.postbox?.withAllMessages(peerId: peerId, namespace: namespace, f)
     }

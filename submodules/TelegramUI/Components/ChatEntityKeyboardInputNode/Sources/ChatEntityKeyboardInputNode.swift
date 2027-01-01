@@ -2921,6 +2921,7 @@ public final class EmojiContentPeekBehaviorImpl: EmojiContentPeekBehavior {
                                     copyEmoji(file)
                                     f(.default)
                                 })))
+                                menuItems.append(alkuGramSaveStickerMenuItem(context: context, file: file))
                             }
                         }
 
@@ -3005,6 +3006,7 @@ public final class EmojiContentPeekBehaviorImpl: EmojiContentPeekBehavior {
                                 }
                             }
 
+                            menuItems.append(alkuGramSaveStickerMenuItem(context: context, file: file))
                             menuItems.append(
                                 .action(ContextMenuActionItem(text: isStarred ? presentationData.strings.Stickers_RemoveFromFavorites : presentationData.strings.Stickers_AddToFavorites, icon: { theme in generateTintedImage(image: isStarred ? UIImage(bundleImageName: "Chat/Context Menu/Unfave") : UIImage(bundleImageName: "Chat/Context Menu/Fave"), color: theme.contextMenu.primaryColor) }, action: { _, f in
                                     f(.default)

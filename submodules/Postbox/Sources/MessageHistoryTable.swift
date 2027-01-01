@@ -1861,6 +1861,17 @@ final class MessageHistoryTable: Table {
                 }
             }
             
+            // The media this update takes away, for `mergeMessageTextAttributes`: read before its references are removed.
+            var removedMedia: [Media] = []
+            if index.id == message.index.id && !message.media.isEmpty && previousMediaIds.keys.contains(where: { updatedMediaIds[$0] == nil }) {
+                removedMedia = self.renderMessageMedia(referencedMedia: previousMessage.referencedMedia, embeddedMediaData: previousMessage.embeddedMediaData).filter { media in
+                    if let id = media.id {
+                        return updatedMediaIds[id] == nil
+                    }
+                    return false
+                }
+            }
+            
             // With the same media at the same index the references this message already
             // holds are kept, so they must not be added again below: `set` on a shared
             // `Direct` row increments its count, and nothing would ever decrement it.
@@ -1895,7 +1906,7 @@ final class MessageHistoryTable: Table {
             var updatedAttributes = message.attributes
             self.seedConfiguration.mergeMessageAttributes(previousAttributes, &updatedAttributes)
             if index.id == message.index.id {
-                self.seedConfiguration.mergeMessageTextAttributes(previousMessage.text, message.text, previousAttributes, &updatedAttributes)
+                self.seedConfiguration.mergeMessageTextAttributes(previousMessage.text, message.text, removedMedia, message.media, previousAttributes, &updatedAttributes)
             }
             
             self.valueBox.remove(self.table, key: self.key(index), secure: true)

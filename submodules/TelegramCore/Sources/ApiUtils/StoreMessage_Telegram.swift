@@ -510,6 +510,12 @@ extension StoreMessage {
                 }
             }
 
+            var messageText = text
+            if let transcription = senderAudioTranscription(isTranscribed: (flags & (1 << 13)) != 0, text: text, timestamps: messageData.transcriptionTimestamps, media: medias) {
+                attributes.append(transcription)
+                messageText = ""
+            }
+
             let parsedEntities = messageTextEntitiesFromApiEntities(entities ?? [])
             attributes.append(TextEntitiesMessageAttribute(entities: parsedEntities))
 
@@ -554,7 +560,7 @@ extension StoreMessage {
                 localTags: [],
                 forwardInfo: nil,
                 authorId: authorId,
-                text: text,
+                text: messageText,
                 attributes: attributes,
                 media: medias
             )
@@ -1210,7 +1216,7 @@ extension StoreMessage {
                     threadId = Int64(quickReplyShortcutId)
                 }
                 
-                let messageText = message
+                var messageText = message
                 var medias: [Media] = []
                 
                 var consumableContent: (Bool, Bool)? = nil
@@ -1251,6 +1257,11 @@ extension StoreMessage {
                         }
                         
                     }
+                }
+                
+                if let transcription = senderAudioTranscription(isTranscribed: (flags2 & (1 << 14)) != 0, text: message, timestamps: messageData.transcriptionTimestamps, media: medias) {
+                    attributes.append(transcription)
+                    messageText = ""
                 }
                 
                 if let ttlPeriod = ttlPeriod {

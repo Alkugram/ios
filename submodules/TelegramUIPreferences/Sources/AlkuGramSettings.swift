@@ -5,30 +5,36 @@ import TelegramCore
 /// Client-only toggles of the AlkuGram build. Persisted in UserDefaults (they are per-device and
 /// never synced), exposed as a signal so the chat screen and the presence manager react live.
 public struct AlkuGramSettings: Equatable {
+    #if !ALKUGRAM_APPSTORE
     /// Open chats without marking incoming messages as read.
-    public var spyMode: Bool
+    public var spyMode: Bool = false
     /// Before someone else's stories open with Spy Mode off, ask whether to turn it on, so the author does not see the
     /// view (TelegramCore reads Spy Mode straight from UserDefaults, see `AlkuGramStorySpy`).
-    public var askSpyStories: Bool
+    public var askSpyStories: Bool = false
     /// Never report "online" to the server, so others keep seeing "last seen … ago".
-    public var ghostMode: Bool
+    public var ghostMode: Bool = false
     /// Keep reporting "online" while the app is running, even in the background (ignored in ghost mode).
-    public var alwaysOnline: Bool
+    public var alwaysOnline: Bool = false
+    #endif
     /// In group chats, show a badge on the sender's avatar with the number of unread messages in our private chat with them.
     public var unreadCountOnAvatars: Bool
 
     /// Message times include seconds.
     public var showSecondsInTime: Bool
+    #if !ALKUGRAM_APPSTORE
     /// Messages deleted by the other side (kept locally) get a 🗑 mark next to the time.
-    public var showDeletedMark: Bool
+    public var showDeletedMark: Bool = false
     /// Messages deleted by the other side are drawn with a translucent bubble.
-    public var dimDeletedMessages: Bool
+    public var dimDeletedMessages: Bool = false
+    #endif
     /// Edited messages get a ✏️ mark before the "edited" label.
     public var showEditedMark: Bool
+    #if !ALKUGRAM_APPSTORE
     /// Earlier versions of edited messages are shown struck through below the current text.
-    public var showEditHistory: Bool
+    public var showEditHistory: Bool = false
     /// Edit history as a word diff of the latest edit (removed words crossed out in place, new ones highlighted).
-    public var smartEditHistory: Bool
+    public var smartEditHistory: Bool = false
+    #endif
     /// Group chats show no sender avatars next to incoming messages.
     public var hideGroupAvatars: Bool
     /// A story ring (seen ones grey) around a sender's avatar next to their messages.
@@ -39,32 +45,38 @@ public struct AlkuGramSettings: Equatable {
     public var hideStories: Bool
     /// Long-pressing an inline button opens a context menu (value, copy, open) instead of the classic action sheet.
     public var buttonContextMenu: Bool
+    #if !ALKUGRAM_APPSTORE
     /// Hide sponsored content: channel ads, ads in media viewer and sponsored results in search.
-    public var hideAds: Bool
-    /// Dynamic Island decoration: 0 off, 1 picture, 2 black, 3 neon, 4 gradient.
+    public var hideAds: Bool = false
+    #endif
+    /// Dynamic Island decoration: 1 picture (0 in old builds), 2 black, 3 neon, 4 gradient, 5 own photo, 6 none.
     public var islandStyle: Int
     /// Also show an "AlkuGram" caption strip below the island (visible live, not only in screenshots).
     public var islandCaption: Bool
+    #if !ALKUGRAM_APPSTORE
     /// Keep the app running in the background while messages are being sent, a chat activity is kept
     /// alive, or "always online" is on.
-    public var keepAliveInBackground: Bool
+    public var keepAliveInBackground: Bool = false
     /// Hide the @wallet mini app entry from the main Settings list.
-    public var hideWallet: Bool
+    public var hideWallet: Bool = false
     /// Triple tap on a message sets `tripleTapReactions` (encoded with `alkuGramEncodeReaction`).
-    public var tripleTapEnabled: Bool
-    public var tripleTapReactions: [String]
+    public var tripleTapEnabled: Bool = false
+    public var tripleTapReactions: [String] = []
+    #endif
     /// How many recent inline bots are suggested for a bare "@" in the message field.
     public var mentionInlineBotsLimit: Int
+    #if !ALKUGRAM_APPSTORE
     /// Keep edit history and deleted messages for bots too (bots edit their messages all the time).
-    public var trackBotMessages: Bool
+    public var trackBotMessages: Bool = false
     /// LARP (visual only, own profile on this device): official Telegram badge.
-    public var larpOfficialBadge: Bool
+    public var larpOfficialBadge: Bool = false
     /// LARP: custom-emoji file id of a bot/organization verification badge (0 = none) and its footer text.
-    public var larpBotBadgeFileId: Int64
-    public var larpBotBadgeOrganization: String
+    public var larpBotBadgeFileId: Int64 = 0
+    public var larpBotBadgeOrganization: String = ""
     /// LARP: phone number display — 0 real, 1 hidden, 2 custom (`larpPhone`).
-    public var larpPhoneMode: Int
-    public var larpPhone: String
+    public var larpPhoneMode: Int = 0
+    public var larpPhone: String = ""
+    #endif
     /// Master switch for everything AlkuGram and Telegram do in the background (uploads, keep-alive, Live Activity).
     public var backgroundActivityEnabled: Bool
     /// Show the Live Activity (Dynamic Island / lock screen) with the blocks below.
@@ -73,10 +85,12 @@ public struct AlkuGramSettings: Equatable {
     public var liveActivityAlways: Bool
     /// Live Activity block: sending files (progress, speed, remaining time).
     public var liveActivityUploads: Bool
+    #if !ALKUGRAM_APPSTORE
     /// Live Activity block: kept-alive chat activity.
-    public var liveActivityChatActivity: Bool
+    public var liveActivityChatActivity: Bool = false
     /// Live Activity block: quick toggles (spy, ghost, always online).
-    public var liveActivityToggles: Bool
+    public var liveActivityToggles: Bool = false
+    #endif
     /// Live Activity block: connection state and time in background.
     public var liveActivityConnection: Bool
     /// Live Activity block: unread messages.
@@ -87,12 +101,14 @@ public struct AlkuGramSettings: Equatable {
     /// in this build); keeps the app awake in the background.
     public var liveActivityMessages: Bool
 
+    #if !ALKUGRAM_APPSTORE
     /// Last values used in the "send several times" dialog.
-    public var repeatSendCount: Int
+    public var repeatSendCount: Int = 0
     /// Interval between repeated sends, in milliseconds.
-    public var repeatSendIntervalMs: Int
+    public var repeatSendIntervalMs: Int = 0
     /// Whether the repeat interval is entered in milliseconds (otherwise seconds).
-    public var repeatSendIntervalInMs: Bool
+    public var repeatSendIntervalInMs: Bool = false
+    #endif
 
     /// Camera: resolution of the back camera (0 — 4K, 1 — 1080p, 2 — 720p).
     public var cameraBackResolution: Int
@@ -118,10 +134,12 @@ public struct AlkuGramSettings: Equatable {
     public var showProfileIdRow: Bool
     /// Voice messages arrive as text: incoming ones are transcribed (on the device without Premium) and shown expanded.
     public var voiceAsText: Bool
+    #if !ALKUGRAM_APPSTORE
     /// Anonymously report (user ID rounded to 100 000 → registration month) pairs Telegram shows, to refine the estimate.
-    public var shareRegistrationDates: Bool
+    public var shareRegistrationDates: Bool = false
     /// Save files and take screenshots in groups and channels that restrict saving content.
-    public var ignoreCopyProtection: Bool
+    public var ignoreCopyProtection: Bool = false
+    #endif
     /// Delete my messages in private chats if they stay unread for this many seconds (0 — off).
     public var deleteUnreadAfter: Int
     /// Stop staying awake in the background after this many minutes without work (0 — never stop).
@@ -134,13 +152,15 @@ public struct AlkuGramSettings: Equatable {
     public var massBlockSkipBots: Bool
     /// "Back to unread" button: 0 — everywhere, 1 — private chats only, 2 — groups and channels only, 3 — nowhere.
     public var unreadButtonMode: Int
+    #if !ALKUGRAM_APPSTORE
     /// Let other AlkuGram users see that this account uses AlkuGram (an Argon2id hash of the user id in AlkuGram's registry).
-    public var showAlkuGramPresence: Bool
+    public var showAlkuGramPresence: Bool = false
     /// Blockchain explorer for wallet and transaction links: 0 — Tonviewer, 1 — Tonscan, 2 — gram.org (as linked).
     /// Read by `alkuGramTonviewerUrl` in UrlWhitelist straight from UserDefaults under the same key.
-    public var explorer: Int
+    public var explorer: Int = 0
     /// Show the row with the wallet holding an anonymous +888 number under it in profiles. Off by default.
-    public var showNumberOwnerWallet: Bool
+    public var showNumberOwnerWallet: Bool = false
+    #endif
     /// Gift sheets show floor prices, backdrop colours and listings from Portals and MRKT. AlkuGram opens those
     /// mini apps the way it opens @tonapibot for the toncenter key (no UI) and reads their APIs with that sign-in.
     /// Off by default. Read by `AlkuGramGiftMarket`.
@@ -159,14 +179,38 @@ public struct AlkuGramSettings: Equatable {
     /// Translate on the device with Apple's translator (iOS 18+) in Telegram's own translation sheet: the Translate
     /// button always shows, whatever the server allows, and no text goes to Telegram's servers.
     public var localTranslation: Bool
+    #if !ALKUGRAM_APPSTORE
     /// News: no sponsored posts in For you and Added, and the feeds never ask the server for them.
-    public var hideNewsAds: Bool
+    public var hideNewsAds: Bool = false
+    #endif
     /// The chat list's folder bar has no "All Chats" tab; its menu (edit folders, reorder) moves to the leftmost
     /// folder so the tab can always be brought back. Only while the user has folders of their own.
     public var hideAllChatsFolder: Bool
+    public var confirmStickerSend: Bool
+    public var confirmGifSend: Bool
+    public var showCollectiblePrices: Bool
+    public var showRatingSpent: Bool
+    /// Channel posts show how many times they were forwarded, next to their views.
+    public var showForwardsCount: Bool
+    /// A bot link waits for the Start button, which names the link's parameter, instead of starting the bot at once.
+    public var confirmBotStart: Bool
+    /// The AlkuGram button in the chat list's header. Hidden, its place is a row in Settings.
+    public var showHeaderButton: Bool
+    /// "AlkuGram" on the island decoration itself (screenshots show it).
+    public var islandLabel: Bool
+    /// The label's color as RGB; -1 picks a readable one by the decoration.
+    public var islandTextColor: Int
+    /// The user's own island photo: 0 while there is none, then one more with every new photo.
+    public var islandPhotoVersion: Int
+    /// Its crop, in thousandths: the zoom (1000 fills the island) and the point of the photo at the island's center.
+    public var islandPhotoZoom: Int
+    public var islandPhotoX: Int
+    public var islandPhotoY: Int
+    #if !ALKUGRAM_APPSTORE
     /// Minimized, the account stays offline as in ghost mode (offline restated every minute and after each message
     /// sent), unless "Always Online" is on. Typing and the other chat actions still work.
-    public var offlineInBackground: Bool
+    public var offlineInBackground: Bool = false
+    #endif
     /// A round video records past its length limit; on send it is cut into round videos of that length and the rest.
     public var longRoundVideos: Bool
 }
@@ -457,6 +501,19 @@ public final class AlkuGramSettingsStore {
         case disableBotWidgets = "alkugram.disableBotWidgets"
         case localTranslation = "alkugram.localTranslation"
         case hideAllChatsFolder = "alkugram.hideAllChatsFolder"
+        case confirmStickerSend = "alkugram.confirmStickerSend"
+        case confirmGifSend = "alkugram.confirmGifSend"
+        case showCollectiblePrices = "alkugram.showCollectiblePrices"
+        case showRatingSpent = "alkugram.showRatingSpent"
+        case showForwardsCount = "alkugram.showForwardsCount"
+        case confirmBotStart = "alkugram.confirmBotStart"
+        case showHeaderButton = "alkugram.showHeaderButton"
+        case islandLabel = "alkugram.islandLabel"
+        case islandTextColor = "alkugram.islandTextColor"
+        case islandPhotoVersion = "alkugram.islandPhotoVersion"
+        case islandPhotoZoom = "alkugram.islandPhotoZoom"
+        case islandPhotoX = "alkugram.islandPhotoX"
+        case islandPhotoY = "alkugram.islandPhotoY"
         case longRoundVideos = "alkugram.longRoundVideos"
         #if !ALKUGRAM_APPSTORE
         case spyMode = "alkugram.spyMode"
@@ -529,6 +586,17 @@ public final class AlkuGramSettingsStore {
             Key.hideExpiredSubscriptions.rawValue: true,
             Key.showViewsGain.rawValue: true,
             Key.showProfileIdRow.rawValue: true,
+            Key.confirmStickerSend.rawValue: false,
+            Key.confirmGifSend.rawValue: false,
+            Key.showCollectiblePrices.rawValue: true,
+            Key.showRatingSpent.rawValue: true,
+            Key.showForwardsCount.rawValue: true,
+            Key.showHeaderButton.rawValue: true,
+            Key.islandLabel.rawValue: true,
+            Key.islandTextColor.rawValue: -1,
+            Key.islandPhotoZoom.rawValue: 1000,
+            Key.islandPhotoX.rawValue: 500,
+            Key.islandPhotoY.rawValue: 500,
             Key.massBlockSkipContacts.rawValue: true,
             Key.massBlockSkipAdmins.rawValue: true,
             Key.massBlockSkipBots.rawValue: true,
@@ -580,50 +648,26 @@ public final class AlkuGramSettingsStore {
         func int(_ key: Key) -> Int {
             return defaults.integer(forKey: key.rawValue)
         }
-        var result = AlkuGramSettings(
-            spyMode: false,
-            askSpyStories: false,
-            ghostMode: false,
-            alwaysOnline: false,
+        let base = AlkuGramSettings(
             unreadCountOnAvatars: bool(.unreadCountOnAvatars),
             showSecondsInTime: bool(.showSecondsInTime),
-            showDeletedMark: false,
-            dimDeletedMessages: false,
             showEditedMark: bool(.showEditedMark),
-            showEditHistory: false,
-            smartEditHistory: false,
             hideGroupAvatars: bool(.hideGroupAvatars),
             chatAvatarStories: bool(.chatAvatarStories),
             chatAvatarStoriesOpen: bool(.chatAvatarStoriesOpen),
             hideStories: bool(.hideStories),
             buttonContextMenu: bool(.buttonContextMenu),
-            hideAds: false,
             islandStyle: int(.islandStyle),
             islandCaption: bool(.islandCaption),
-            keepAliveInBackground: false,
-            hideWallet: false,
-            tripleTapEnabled: false,
-            tripleTapReactions: [],
             mentionInlineBotsLimit: int(.mentionInlineBotsLimit),
-            trackBotMessages: false,
-            larpOfficialBadge: false,
-            larpBotBadgeFileId: 0,
-            larpBotBadgeOrganization: "",
-            larpPhoneMode: 0,
-            larpPhone: "",
             backgroundActivityEnabled: bool(.backgroundActivityEnabled),
             liveActivityEnabled: bool(.liveActivityEnabled),
             liveActivityAlways: bool(.liveActivityAlways),
             liveActivityUploads: bool(.liveActivityUploads),
-            liveActivityChatActivity: false,
-            liveActivityToggles: false,
             liveActivityConnection: bool(.liveActivityConnection),
             liveActivityUnread: bool(.liveActivityUnread),
             liveActivityDownloads: bool(.liveActivityDownloads),
             liveActivityMessages: bool(.liveActivityMessages),
-            repeatSendCount: 0,
-            repeatSendIntervalMs: 0,
-            repeatSendIntervalInMs: false,
             cameraBackResolution: int(.cameraBackResolution),
             cameraBackFps: int(.cameraBackFps),
             cameraFrontResolution: int(.cameraFrontResolution),
@@ -636,8 +680,6 @@ public final class AlkuGramSettingsStore {
             showMessageIds: bool(.showMessageIds),
             showProfileIdRow: bool(.showProfileIdRow),
             voiceAsText: bool(.voiceAsText),
-            shareRegistrationDates: false,
-            ignoreCopyProtection: false,
             deleteUnreadAfter: int(.deleteUnreadAfter),
             backgroundLimitMinutes: int(.backgroundLimitMinutes),
             longTextMode: int(.longTextMode),
@@ -645,9 +687,6 @@ public final class AlkuGramSettingsStore {
             massBlockSkipAdmins: bool(.massBlockSkipAdmins),
             massBlockSkipBots: bool(.massBlockSkipBots),
             unreadButtonMode: int(.unreadButtonMode),
-            showAlkuGramPresence: false,
-            explorer: 0,
-            showNumberOwnerWallet: false,
             giftMarketPrices: bool(.giftMarketPrices),
             transferSpeed: int(.transferSpeed),
             tabBarItems: (defaults.string(forKey: Key.tabBarItems.rawValue) ?? "").split(separator: ",").map(String.init).filter { !$0.isEmpty },
@@ -655,12 +694,26 @@ public final class AlkuGramSettingsStore {
             hideTabBarSearch: bool(.hideTabBarSearch),
             disableBotWidgets: bool(.disableBotWidgets),
             localTranslation: bool(.localTranslation),
-            hideNewsAds: false,
             hideAllChatsFolder: bool(.hideAllChatsFolder),
-            offlineInBackground: false,
+            confirmStickerSend: bool(.confirmStickerSend),
+            confirmGifSend: bool(.confirmGifSend),
+            showCollectiblePrices: bool(.showCollectiblePrices),
+            showRatingSpent: bool(.showRatingSpent),
+            showForwardsCount: bool(.showForwardsCount),
+            confirmBotStart: bool(.confirmBotStart),
+            showHeaderButton: bool(.showHeaderButton),
+            islandLabel: bool(.islandLabel),
+            islandTextColor: int(.islandTextColor),
+            islandPhotoVersion: int(.islandPhotoVersion),
+            islandPhotoZoom: int(.islandPhotoZoom),
+            islandPhotoX: int(.islandPhotoX),
+            islandPhotoY: int(.islandPhotoY),
             longRoundVideos: bool(.longRoundVideos)
         )
-        #if !ALKUGRAM_APPSTORE
+        #if ALKUGRAM_APPSTORE
+        return base
+        #else
+        var result = base
         result.spyMode = bool(.spyMode)
         result.askSpyStories = bool(.askSpyStories)
         result.ghostMode = bool(.ghostMode)
@@ -692,10 +745,8 @@ public final class AlkuGramSettingsStore {
         result.showNumberOwnerWallet = bool(.showNumberOwnerWallet)
         result.hideNewsAds = bool(.hideNewsAds)
         result.offlineInBackground = bool(.offlineInBackground)
-        #else
-        result = AlkuGramSettingsStore.appStoreRestricted(result)
-        #endif
         return result
+        #endif
     }
 
     /// Cached in memory: safe to read from message layout on any thread.
@@ -773,69 +824,8 @@ public final class AlkuGramSettingsStore {
         return self.valuePromise.get()
     }
 
-    /// App Store builds: features App Review rejects are forced off — keeping the app alive in the background with
-    /// silent audio (2.5.4) and the visual-only "official" badges and phone number on the own profile (LARP).
-    /// Set from the app delegate before the first screen; setting it re-applies the restriction to the stored values.
-    public static var isAppStoreBuild: Bool = false {
-        didSet {
-            if isAppStoreBuild {
-                AlkuGramSettingsStore.shared.update { $0 }
-            }
-        }
-    }
-    
-    private static func appStoreRestricted(_ settings: AlkuGramSettings) -> AlkuGramSettings {
-        #if ALKUGRAM_APPSTORE
-        // The App Store build has none of these features (their code is compiled out and no screen can turn them
-        // on); the values are pinned so the code that still reads them behaves as stock Telegram.
-        var settings = settings
-        settings.spyMode = false
-        settings.askSpyStories = false
-        settings.ghostMode = false
-        settings.alwaysOnline = false
-        settings.offlineInBackground = false
-        settings.ignoreCopyProtection = false
-        settings.hideAds = false
-        settings.hideNewsAds = false
-        settings.showDeletedMark = false
-        settings.dimDeletedMessages = false
-        settings.showEditHistory = false
-        settings.smartEditHistory = false
-        settings.trackBotMessages = false
-        settings.showAlkuGramPresence = false
-        settings.shareRegistrationDates = false
-        settings.tripleTapEnabled = false
-        settings.tripleTapReactions = []
-        settings.showNumberOwnerWallet = false
-        settings.liveActivityToggles = false
-        settings.liveActivityChatActivity = false
-        settings.keepAliveInBackground = false
-        settings.hideWallet = false
-        settings.explorer = 0
-        settings.larpOfficialBadge = false
-        settings.larpBotBadgeFileId = 0
-        settings.larpBotBadgeOrganization = ""
-        settings.larpPhoneMode = 0
-        settings.larpPhone = ""
-        settings.repeatSendCount = 0
-        settings.repeatSendIntervalMs = 0
-        settings.repeatSendIntervalInMs = false
-        return settings
-        #else
-        guard isAppStoreBuild else {
-            return settings
-        }
-        var settings = settings
-        settings.keepAliveInBackground = false
-        settings.larpOfficialBadge = false
-        settings.larpBotBadgeFileId = 0
-        settings.larpPhoneMode = 0
-        return settings
-        #endif
-    }
-    
     public func update(_ f: (AlkuGramSettings) -> AlkuGramSettings) {
-        let updated = AlkuGramSettingsStore.appStoreRestricted(f(self.cached.with { $0 }))
+        let updated = f(self.cached.with { $0 })
         let _ = self.cached.swap(updated)
         let defaults = self.defaults
         #if !ALKUGRAM_APPSTORE
@@ -977,6 +967,19 @@ public final class AlkuGramSettingsStore {
         defaults.set(updated.hideNewsAds, forKey: Key.hideNewsAds.rawValue)
         #endif
         defaults.set(updated.hideAllChatsFolder, forKey: Key.hideAllChatsFolder.rawValue)
+        defaults.set(updated.confirmStickerSend, forKey: Key.confirmStickerSend.rawValue)
+        defaults.set(updated.confirmGifSend, forKey: Key.confirmGifSend.rawValue)
+        defaults.set(updated.showCollectiblePrices, forKey: Key.showCollectiblePrices.rawValue)
+        defaults.set(updated.showRatingSpent, forKey: Key.showRatingSpent.rawValue)
+        defaults.set(updated.showForwardsCount, forKey: Key.showForwardsCount.rawValue)
+        defaults.set(updated.confirmBotStart, forKey: Key.confirmBotStart.rawValue)
+        defaults.set(updated.showHeaderButton, forKey: Key.showHeaderButton.rawValue)
+        defaults.set(updated.islandLabel, forKey: Key.islandLabel.rawValue)
+        defaults.set(updated.islandTextColor, forKey: Key.islandTextColor.rawValue)
+        defaults.set(updated.islandPhotoVersion, forKey: Key.islandPhotoVersion.rawValue)
+        defaults.set(updated.islandPhotoZoom, forKey: Key.islandPhotoZoom.rawValue)
+        defaults.set(updated.islandPhotoX, forKey: Key.islandPhotoX.rawValue)
+        defaults.set(updated.islandPhotoY, forKey: Key.islandPhotoY.rawValue)
         #if !ALKUGRAM_APPSTORE
         defaults.set(updated.offlineInBackground, forKey: Key.offlineInBackground.rawValue)
         #endif

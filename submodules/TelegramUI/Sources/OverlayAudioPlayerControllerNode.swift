@@ -97,7 +97,7 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
     private var alkuGramAutoOpened = false
     private var alkuGramOpenMessage: ((EngineMessage.Id) -> Bool)?
     private var alkuGramCoverTintColor: UIColor?
-    private var alkuGramPluginObservers: [NSObjectProtocol] = []
+    private var alkuGramPlayerObservers: [NSObjectProtocol] = []
     
     private var saveMediaDisposable: MetaDisposable?
     
@@ -171,13 +171,7 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
             // handling, which saved music also uses and which is correct for it today.
             self.source = .custom(messages: .single((queueMessages, Int32(queueMessages.count), false)), messageId: initialMessageId, quote: nil, isSavedMusic: false, canReorder: false, richMessageId: richMessageId, loadMore: nil)
             self.isGlobalSearch = false
-        } else if let pluginLocation = playlistLocation as? AlkuGramPluginPlaylistLocation, case let .peer(peerId) = chatLocation, !pluginLocation.tracks.isEmpty {
-            // AlkuGram: a plugin's music-service playlist has no messages; its queue is built like the rich
-            // message's above, one display-only Local row per track whose id is the track's index + 1.
-            var queueMessages: [EngineRawMessage] = []
-            for (index, file) in pluginLocation.tracks.enumerated() {
-                queueMessages.append(EngineRawMessage(stableId: UInt32(clamping: index + 1), stableVersion: 0, id: EngineMessage.Id(peerId: peerId, namespace: Namespaces.Message.Local, id: Int32(clamping: index + 1)), globallyUniqueId: nil, groupingKey: nil, groupInfo: nil, threadId: nil, timestamp: 0, flags: [], tags: [.music], globalTags: [], localTags: [], customTags: [], forwardInfo: nil, author: nil, text: "", attributes: [], media: [file], peers: EngineSimpleDictionary(), associatedMessages: EngineSimpleDictionary(), associatedMessageIds: [], associatedMedia: [:], associatedThreadInfo: nil, associatedStories: [:]))
-            }
+        } else if let queueMessages = alkuGramExternalQueueMessages(playlistLocation: playlistLocation, chatLocation: chatLocation) {
             self.source = .custom(messages: .single((queueMessages, Int32(queueMessages.count), false)), messageId: initialMessageId, quote: nil, isSavedMusic: false, canReorder: false, richMessageId: nil, loadMore: nil)
             self.isGlobalSearch = false
         } else {
@@ -602,10 +596,12 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
             return openMessageImpl?(id) ?? false
         }
         openMessageImpl = { [weak self] id in
+            #if !ALKUGRAM_APPSTORE
             if let strongSelf = self, let pluginLocation = strongSelf.playlistLocation as? AlkuGramPluginPlaylistLocation, id.namespace == Namespaces.Message.Local {
                 pluginLocation.play(Int(id.id) - 1)
                 return false
             }
+            #endif
             if let strongSelf = self, let instantPageLocation = strongSelf.playlistLocation as? InstantPagePlaylistLocation, instantPageLocation.messageId != nil, id.namespace == Namespaces.Message.Local {
                 // Re-seed the SAME playlist at the tapped track. Letting openChatMessage build a
                 // PeerMessagesMediaPlaylist over these rows would be wrong twice: they are
@@ -717,7 +713,7 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
         if let alkuGramEqualizerObserver = self.alkuGramEqualizerObserver {
             NotificationCenter.default.removeObserver(alkuGramEqualizerObserver)
         }
-        for observer in self.alkuGramPluginObservers {
+        for observer in self.alkuGramPlayerObservers {
             NotificationCenter.default.removeObserver(observer)
         }
         self.alkuGramLyricsDisposable.dispose()
@@ -1424,17 +1420,17 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
                 return
             }
             self.alkuGramCoverTintColor = alkuGramCoverTint(image)
-            self.alkuGramApplyPluginStyle(animated: true)
+            self.alkuGramApplyPlayerStyle(animated: true)
         }
-        self.alkuGramPluginObservers.append(NotificationCenter.default.addObserver(forName: AlkuGramPlayerStyleStore.didChangeNotification, object: nil, queue: .main, using: { [weak self] _ in
-            self?.alkuGramApplyPluginStyle(animated: true, relayout: true)
+        self.alkuGramPlayerObservers.append(NotificationCenter.default.addObserver(forName: AlkuGramPlayerStyleStore.didChangeNotification, object: nil, queue: .main, using: { [weak self] _ in
+            self?.alkuGramApplyPlayerStyle(animated: true, relayout: true)
         }))
         #if !ALKUGRAM_APPSTORE
-        self.alkuGramPluginObservers.append(NotificationCenter.default.addObserver(forName: AlkuGramPluginMusic.didChangeNotification, object: nil, queue: .main, using: { [weak self] _ in
+        self.alkuGramPlayerObservers.append(NotificationCenter.default.addObserver(forName: AlkuGramPluginMusic.didChangeNotification, object: nil, queue: .main, using: { [weak self] _ in
             self?.alkuGramUpdateChips()
         }))
         #endif
-        self.alkuGramApplyPluginStyle(animated: false)
+        self.alkuGramApplyPlayerStyle(animated: false)
         self.alkuGramChipsView.action = { [weak self] chip in
             self?.alkuGramChipPressed(chip)
         }
@@ -1592,11 +1588,13 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
     /// Plays message `id` in this player's list the way a tap in the list does, as a closure that does not need this
     /// screen to stay open (for "play next").
     private func alkuGramPlayClosure(_ id: EngineMessage.Id) -> (() -> Void)? {
+        #if !ALKUGRAM_APPSTORE
         if let pluginLocation = self.playlistLocation as? AlkuGramPluginPlaylistLocation, id.namespace == Namespaces.Message.Local {
             return {
                 pluginLocation.play(Int(id.id) - 1)
             }
         }
+        #endif
         if let instantPageLocation = self.playlistLocation as? InstantPagePlaylistLocation, instantPageLocation.messageId != nil, id.namespace == Namespaces.Message.Local {
             return nil
         }
@@ -1774,7 +1772,7 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
 
     /// AlkuGram: a plugin's look for the player (`AlkuGramPlayerStyleStore`): the backdrop's colour, the cover's
     /// corners, the colours of the controls.
-    private func alkuGramApplyPluginStyle(animated: Bool, relayout: Bool = false) {
+    private func alkuGramApplyPlayerStyle(animated: Bool, relayout: Bool = false) {
         let style = AlkuGramPlayerStyleStore.shared.current
         let tint: UIColor?
         let alpha: CGFloat
@@ -1821,7 +1819,7 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
             self.alkuGramFlowView.isHidden = true
         }
         self.alkuGramUpdateCoverAnimation()
-        self.controlsNode.alkuGramApplyPluginStyle(style)
+        self.controlsNode.alkuGramApplyPlayerStyle(style)
         self.alkuGramCollapseButton.tintColor = style?.textColor ?? self.presentationData.theme.list.itemPrimaryTextColor
         self.alkuGramUpdateChips()
         if relayout, let layout = self.validLayout, self.currentAlbumArt != nil {
@@ -2569,4 +2567,21 @@ private func generateCornersImage(theme: PresentationTheme) -> UIImage? {
         context.addPath(path.cgPath)
         context.fillPath()
     })?.stretchableImage(withLeftCapWidth: 28, topCapHeight: 28)
+}
+
+/// AlkuGram: a plugin's music-service playlist has no messages; its queue is built like a rich message's, one
+/// display-only Local row per track whose id is the track's index + 1. nil for any other playlist.
+private func alkuGramExternalQueueMessages(playlistLocation: SharedMediaPlaylistLocation?, chatLocation: ChatLocation) -> [EngineRawMessage]? {
+    #if ALKUGRAM_APPSTORE
+    return nil
+    #else
+    guard let pluginLocation = playlistLocation as? AlkuGramPluginPlaylistLocation, case let .peer(peerId) = chatLocation, !pluginLocation.tracks.isEmpty else {
+        return nil
+    }
+    var queueMessages: [EngineRawMessage] = []
+    for (index, file) in pluginLocation.tracks.enumerated() {
+        queueMessages.append(EngineRawMessage(stableId: UInt32(clamping: index + 1), stableVersion: 0, id: EngineMessage.Id(peerId: peerId, namespace: Namespaces.Message.Local, id: Int32(clamping: index + 1)), globallyUniqueId: nil, groupingKey: nil, groupInfo: nil, threadId: nil, timestamp: 0, flags: [], tags: [.music], globalTags: [], localTags: [], customTags: [], forwardInfo: nil, author: nil, text: "", attributes: [], media: [file], peers: EngineSimpleDictionary(), associatedMessages: EngineSimpleDictionary(), associatedMessageIds: [], associatedMedia: [:], associatedThreadInfo: nil, associatedStories: [:]))
+    }
+    return queueMessages
+    #endif
 }

@@ -462,7 +462,7 @@ final class ChatListV2PageInteractionHost {
                     
                     let isPremium = peer?.isPremium ?? false
                     let location: TogglePeerChatPinnedLocation
-                    if let chatListFilter = chatListFilter {
+                    if let chatListFilter = chatListFilter, !alkuGramIsLocalFolderId(chatListFilter.id) {
                         location = .filter(chatListFilter.id)
                     } else {
                         location = .group(groupId._asGroup())

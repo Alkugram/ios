@@ -597,6 +597,10 @@ private func alkuGramStartChatExport(context: AccountContext, peerId: EnginePeer
                 report(historyShare * Double(loaded) / Double(max(1, total)), alkuL("Сообщения: \(loaded) из \(total)", "Messages: \(loaded) of \(total)", "消息：\(loaded) / \(total)", "الرسائل: \(loaded) من \(total)"))
             })
             |> mapToSignal { messages -> Signal<(EnginePeer, String)?, NoError> in
+                #if ALKUGRAM_APPSTORE
+                // A message whose author restricted saving stays out of the file.
+                let messages = messages.filter { !$0._asMessage().isCopyProtected() }
+                #endif
                 let photos: Signal<[EngineMessage.Id: String], NoError> = includePhotos ? alkuGramExportPhotos(context: context, messages: messages, progress: { done, total in
                     report(historyShare + 0.45 * Double(done) / Double(max(1, total)), alkuL("Фото: \(done) из \(total)", "Photos: \(done) of \(total)", "照片：\(done) / \(total)", "الصور: \(done) من \(total)"))
                 }) : .single([:])

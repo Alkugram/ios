@@ -614,6 +614,9 @@ final class NewsExpandedPostContentView: UIView {
     /// A bubble's size changes with what it asked for: the row lays itself out again (its height is the list's).
     var requestRowLayout: (() -> Void)?
     private let showMoreView = ComponentView<Empty>()
+    /// AlkuGram: "Translated from …. Show Original" over the text.
+    private let translationView = ComponentView<Empty>()
+    private var appliedTranslation: NewsPostTranslationLabel?
     private let galleryView = NewsHorizontalStripView()
     private var galleryItemViews: [NewsGalleryItemView] = []
     /// The first layout places the subviews without animating them from their empty frames: a row morphing from
@@ -756,6 +759,9 @@ final class NewsExpandedPostContentView: UIView {
         if let showMoreView = self.showMoreView.view, showMoreView.superview != nil, showMoreView.frame.contains(point) {
             return true
         }
+        if let translationView = self.translationView.view, translationView.superview != nil, translationView.frame.insetBy(dx: -4.0, dy: -4.0).contains(point), self.appliedTranslation?.linkText != nil {
+            return true
+        }
         return false
     }
 
@@ -894,6 +900,48 @@ final class NewsExpandedPostContentView: UIView {
         let parts = newsExpandedPostParts(messages: component.messages)
         var nextY = metrics.textTop
 
+        // AlkuGram: what is said about the translation. The text under it is the translation, or the original.
+        let translationChanged = isRelayout && !transition.animation.isImmediate && self.appliedTranslation != component.translation
+        self.appliedTranslation = component.translation
+        if let translation = component.translation, translation.text != nil || translation.linkText != nil {
+            let string = NSMutableAttributedString()
+            if let text = translation.text {
+                string.append(NSAttributedString(string: translation.linkText == nil ? text : text + " ", font: Font.regular(13.0), textColor: secondaryColor))
+            }
+            if let linkText = translation.linkText {
+                string.append(NSAttributedString(string: linkText, font: Font.regular(13.0), textColor: theme.list.itemAccentColor))
+            }
+            let toggleTranslation = component.toggleTranslation
+            let translationSize = self.translationView.update(
+                transition: .immediate,
+                component: AnyComponent(PlainButtonComponent(
+                    content: AnyComponent(MultilineTextComponent(text: .plain(string), maximumNumberOfLines: 2)),
+                    effectAlignment: .left,
+                    action: {
+                        toggleTranslation?()
+                    },
+                    isEnabled: toggleTranslation != nil,
+                    animateScale: false
+                )),
+                environment: {},
+                containerSize: CGSize(width: contentWidth, height: 100.0)
+            )
+            if let view = self.translationView.view {
+                let translationFrame = CGRect(origin: CGPoint(x: contentX, y: nextY), size: translationSize)
+                if view.superview == nil {
+                    self.addSubview(view)
+                    if translationChanged {
+                        transition.animateAlpha(view: view, from: 0.0, to: 1.0)
+                    }
+                }
+                view.frame = translationFrame
+                nextY += translationSize.height + 3.0
+            }
+        } else if let view = self.translationView.view {
+            view.removeFromSuperview()
+        }
+        let contentTop = nextY
+
         // The bubble: the text (its first lines while collapsed), the link preview and the other content. A
         // collapsed post's link preview moves to its own bubble after Show more.
         let textIndex = parts.bubble.firstIndex(where: { !$0.text.isEmpty })
@@ -941,7 +989,7 @@ final class NewsExpandedPostContentView: UIView {
         // what was there fades out as a snapshot over what is there now.
         let toggled = isRelayout && !transition.animation.isImmediate && wasShowMore != self.hasShowMore
         let reveals = toggled && wasShowMore && content.isTextExpanded && !self.appliedIsTextExpanded && self.appliedWidth == width && self.window != nil && !self.previewBubble.isShown && bubbleMessages.count == 1 && bubbleMessages.allSatisfy(newsBubbleEndsWithText)
-        let crossfades = toggled && !reveals
+        let crossfades = (toggled && !reveals) || translationChanged
         let oldHeight = self.bounds.height
         let oldBubbleBottom = self.bubbleBottom
         var showMoreSnapshot: (view: UIView, frame: CGRect)?
@@ -1026,7 +1074,7 @@ final class NewsExpandedPostContentView: UIView {
         var galleryFrame: CGRect?
         if !parts.gallery.isEmpty {
             let layout = newsExpandedGalleryLayout(dimensions: parts.gallery.map(\.dimensions), columnWidth: contentWidth)
-            if nextY > metrics.textTop {
+            if nextY > contentTop {
                 nextY += metrics.galleryTopSpacing
             }
             let frame = CGRect(x: 0.0, y: nextY, width: width, height: layout.contentSize.height)

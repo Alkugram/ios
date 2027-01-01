@@ -449,6 +449,10 @@ private func openCheckedExternalUrl(context: AccountContext, urlContext: OpenURL
         if let scheme = parsedUrl.scheme, (scheme == "tg" || scheme == context.sharedContext.applicationBindings.appSpecificScheme) {
             var convertedUrl: String?
             let host = parsedUrl.host?.lowercased() ?? ""
+            if host == "gifts", parsedUrl.path.isEmpty || parsedUrl.path == "/" {
+                navigationController?.pushViewController(context.sharedContext.makeGiftMarketController(context: context, link: parsedUrl))
+                return
+            }
             if host == "debug", parsedUrl.path == "/crash_reports" {
                 handleResolvedUrl(.settings(.path("debug/crash_reports")))
                 return

@@ -15,6 +15,7 @@ import _alku_compat
 
 _plugins = {}
 _send_hooks = []
+_photo_hooks = []
 _menu_items = {}
 _menu_counter = [0]
 _scheduled = {}
@@ -91,6 +92,12 @@ def register_send(plugin, priority):
         if entry[1] == plugin.id:
             return
     _send_hooks.append([priority, plugin.id])
+
+def register_photo(plugin, priority):
+    for entry in _photo_hooks:
+        if entry[1] == plugin.id:
+            return
+    _photo_hooks.append([priority, plugin.id])
 
 def add_menu_item(plugin, data):
     _menu_counter[0] += 1
@@ -205,6 +212,11 @@ def unload_plugin(pid):
         if _send_hooks[i][1] == pid:
             _send_hooks.pop(i)
         i -= 1
+    i = len(_photo_hooks) - 1
+    while i >= 0:
+        if _photo_hooks[i][1] == pid:
+            _photo_hooks.pop(i)
+        i -= 1
     for item_id in list(_menu_items.keys()):
         if _menu_items[item_id][0] == pid:
             del _menu_items[item_id]
@@ -218,6 +230,63 @@ def has_send_hooks(payload):
     if len(_send_hooks) > 0:
         return "1"
     return ""
+
+def has_photo_hooks(payload):
+    if len(_photo_hooks) > 0:
+        return "1"
+    return ""
+
+class SendPhotoParams:
+    def __init__(self, data):
+        self.peer = data["peer"]
+        self.caption = data["caption"]
+        self.width = data["width"]
+        self.height = data["height"]
+        self.index = data["index"]
+        self.count = data["count"]
+        self.edits = []
+
+    def edit(self, op, **kwargs):
+        item = {"op": op}
+        for key in kwargs:
+            item[key] = kwargs[key]
+        self.edits.append(item)
+
+def on_send_photo(payload):
+    import base_plugin
+    data = json.loads(payload)
+    _current_dialog[0] = data["peer"]
+    params = SendPhotoParams(data)
+    action = "keep"
+    name = ""
+    hooks = sorted(_photo_hooks, key=lambda entry: -entry[0])
+    for entry in hooks:
+        pid = entry[1]
+        if pid not in _plugins:
+            continue
+        name = pid
+        try:
+            result = _run_as(pid, _plugins[pid].on_send_photo_hook, data["account"], params)
+        except Exception as e:
+            log(pid, "error", "on_send_photo_hook: " + str(e))
+            return json.dumps({"action": "error", "plugin": pid, "error": str(e)})
+        if result is None:
+            continue
+        strategy = result.strategy
+        if strategy == base_plugin.HookStrategy.CANCEL:
+            return json.dumps({"action": "cancel"})
+        if strategy == base_plugin.HookStrategy.MODIFY or strategy == base_plugin.HookStrategy.MODIFY_FINAL:
+            if result.params is not None:
+                params = result.params
+            action = "modify"
+            if strategy == base_plugin.HookStrategy.MODIFY_FINAL:
+                break
+    if action != "modify":
+        return json.dumps({"action": "keep"})
+    caption = params.caption
+    if not isinstance(caption, str):
+        caption = data["caption"]
+    return json.dumps({"action": "modify", "plugin": name, "caption": caption, "edits": params.edits})
 
 class SendMessageParams:
     def __init__(self, data):
@@ -576,6 +645,10 @@ class BasePlugin:
     def add_on_send_message_hook(self, priority=0):
         _host.register_send(self, priority)
 
+    # AlkuGram only: exteraGram has no photo hook.
+    def add_on_send_photo_hook(self, priority=0):
+        _host.register_photo(self, priority)
+
     def add_hook(self, name, match_substring=False, priority=0):
         self.logger.warning("add_hook(" + str(name) + ") is not supported on iOS")
 
@@ -586,6 +659,9 @@ class BasePlugin:
         _host.remove_menu_item(item_id)
 
     def on_send_message_hook(self, account, params):
+        return HookResult()
+
+    def on_send_photo_hook(self, account, params):
         return HookResult()
 
     def pre_request_hook(self, request_name, account, request):
