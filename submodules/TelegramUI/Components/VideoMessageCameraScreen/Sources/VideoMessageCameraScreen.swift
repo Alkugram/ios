@@ -148,6 +148,8 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
     let isMuted: Bool
     let hasShape: Bool
     let totalDuration: Double
+    /// AlkuGram: the buttons' places on a plain phone; nil keeps them where they always were.
+    let controlRow: VideoMessageCameraControlRow?
     let effects: RoundVideoEffectsState
     let updateEffects: ((inout RoundVideoEffectsState) -> Void) -> Void
     let getController: () -> VideoMessageCameraScreen?
@@ -170,6 +172,7 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
         isMuted: Bool,
         hasShape: Bool,
         totalDuration: Double,
+        controlRow: VideoMessageCameraControlRow?,
         effects: RoundVideoEffectsState,
         updateEffects: @escaping ((inout RoundVideoEffectsState) -> Void) -> Void,
         getController: @escaping () -> VideoMessageCameraScreen?,
@@ -191,6 +194,7 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
         self.isMuted = isMuted
         self.hasShape = hasShape
         self.totalDuration = totalDuration
+        self.controlRow = controlRow
         self.effects = effects
         self.updateEffects = updateEffects
         self.getController = getController
@@ -236,6 +240,9 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
         if lhs.totalDuration != rhs.totalDuration {
             return false
         }
+        if lhs.controlRow != rhs.controlRow {
+            return false
+        }
         if lhs.effects != rhs.effects {
             return false
         }
@@ -245,6 +252,7 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
     final class State: ComponentState {
         enum ImageKey: Hashable {
             case flip
+            case flipArrows
             case flash
             case flashImage
         }
@@ -257,6 +265,8 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                 switch key {
                 case .flip:
                     image = UIImage(bundleImageName: "Camera/VideoMessageFlip")!.withRenderingMode(.alwaysTemplate)
+                case .flipArrows:
+                    image = UIImage(bundleImageName: "Camera/FlipIcon")!.withRenderingMode(.alwaysTemplate)
                 case .flash:
                     image = UIImage(bundleImageName: "Camera/VideoMessageFlash")!.withRenderingMode(.alwaysTemplate)
                 case .flashImage:
@@ -686,7 +696,12 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
             
             state.cameraState = component.cameraState
             
-            var viewOnceOffset: CGFloat = 102.0
+            // AlkuGram: one row of larger buttons where there is room for it.
+            let controlRow = component.controlRow
+            let buttonSide = controlRow != nil ? VideoMessageCameraControlRow.buttonSide : 40.0
+            let buttonSize = CGSize(width: buttonSide, height: buttonSide)
+            
+            var viewOnceOffset: CGFloat = controlRow.flatMap { availableSize.height - 8.0 - buttonSide * 0.5 - $0.viewOnceY } ?? 102.0
             
             var showViewOnce = false
             var showRecordMore = false
@@ -694,7 +709,7 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                 showViewOnce = true
                 if component.totalDuration < (AlkuGramSettingsStore.shared.current.longRoundVideos ? alkuGramLongRoundVideoLimit - 1.0 : 59.0) {
                     showRecordMore = true
-                    viewOnceOffset = 67.0
+                    viewOnceOffset = controlRow != nil ? 76.0 : 67.0
                 } else {
                     viewOnceOffset = 14.0
                 }
@@ -744,12 +759,12 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                 
                 let flipButtonBackground = flipButtonBackground.update(
                     component: GlassBackgroundComponent(
-                        size: CGSize(width: 40.0, height: 40.0),
-                        cornerRadius: 40.0 * 0.5,
+                        size: buttonSize,
+                        cornerRadius: buttonSide * 0.5,
                         isDark: environment.theme.overallDarkAppearance,
                         tintColor: .init(kind: .panel)
                     ),
-                    availableSize: CGSize(width: 40.0, height: 40.0),
+                    availableSize: buttonSize,
                     transition: .immediate
                 )
                 
@@ -759,13 +774,13 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                             id: "flip",
                             component: AnyComponent(
                                 Image(
-                                    image: state.image(.flip, theme: environment.theme),
+                                    image: state.image(controlRow != nil ? .flipArrows : .flip, theme: environment.theme),
                                     tintColor: environment.theme.chat.inputPanel.panelControlColor,
-                                    size: CGSize(width: 30.0, height: 30.0)
+                                    size: controlRow != nil ? CGSize(width: 44.0, height: 44.0) : CGSize(width: 30.0, height: 30.0)
                                 )
                             )
                         ),
-                        minSize: CGSize(width: 40.0, height: 40.0),
+                        minSize: buttonSize,
                         isExclusive: false,
                         action: { [weak state] in
                             if let state {
@@ -786,7 +801,10 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                 // On iPhone Duo's unfolded landscape, beside the chat list, the buttons keep to the chat's pane.
                 let leadingControlsWidth = sideInset + flipButton.size.width + (showFlash ? 11.0 + 40.0 : 0.0) + roundVideoEffectControlsWidth(component.effects)
                 let leadingInset = videoMessageCameraLeadingControlInset(deviceMetrics: environment.deviceMetrics, isRegularWidth: environment.metrics.isTablet, chatPaneMinX: component.chatPaneMinX, minY: availableSize.height - 8.0 - flipButton.size.height, maxY: availableSize.height - 8.0, containerWidth: availableSize.width, containerHeight: component.layoutHeight, safeInsets: component.safeInsets, reservedCorners: environment.reservedCorners, previewFrame: component.previewFrame, controlsWidth: leadingControlsWidth)
-                let flipFrame = videoMessageCameraLeadingControlFrames(containerHeight: availableSize.height, leadingInset: leadingInset, sideInset: sideInset, flipSize: flipButton.size, flashSize: flipButton.size).flip
+                var flipFrame = videoMessageCameraLeadingControlFrames(containerHeight: availableSize.height, leadingInset: leadingInset, sideInset: sideInset, flipSize: flipButton.size, flashSize: flipButton.size).flip
+                if let controlRow {
+                    flipFrame = CGRect(origin: CGPoint(x: controlRow.flip.x - buttonSide * 0.5, y: controlRow.flip.y - buttonSide * 0.5), size: buttonSize)
+                }
                 
                 context.add(flipButtonBackground
                     .position(flipFrame.center)
@@ -818,7 +836,7 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                                 content: LottieComponent.AppBundleContent(name: flashIconName),
                                 color: environment.theme.chat.inputPanel.panelControlColor,
                                 startingPosition: !component.cameraState.flashModeDidChange ? .end : .begin,
-                                size: CGSize(width: 40.0, height: 40.0),
+                                size: controlRow != nil ? CGSize(width: 37.0, height: 37.0) : buttonSize,
                                 loop: false,
                                 playOnce: flashAction
                             )
@@ -841,7 +859,7 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                     let flashButton = flashButton.update(
                         component: CameraButton(
                             content: flashContentComponent,
-                            minSize: CGSize(width: 40.0, height: 40.0),
+                            minSize: buttonSize,
                             isExclusive: false,
                             action: { [weak state] in
                                 if let state {
@@ -858,16 +876,19 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                     
                     let flashButtonBackground = flashButtonBackground.update(
                         component: GlassBackgroundComponent(
-                            size: CGSize(width: 40.0, height: 40.0),
-                            cornerRadius: 40.0 * 0.5,
+                            size: buttonSize,
+                            cornerRadius: buttonSide * 0.5,
                             isDark: environment.theme.overallDarkAppearance,
                             tintColor: .init(kind: .panel)
                         ),
-                        availableSize: CGSize(width: 40.0, height: 40.0),
+                        availableSize: buttonSize,
                         transition: .immediate
                     )
                     
-                    let flashFrame = videoMessageCameraLeadingControlFrames(containerHeight: availableSize.height, leadingInset: leadingInset, sideInset: sideInset, flipSize: flipButton.size, flashSize: flashButton.size).flash
+                    var flashFrame = videoMessageCameraLeadingControlFrames(containerHeight: availableSize.height, leadingInset: leadingInset, sideInset: sideInset, flipSize: flipButton.size, flashSize: flashButton.size).flash
+                    if let controlRow {
+                        flashFrame = CGRect(origin: CGPoint(x: controlRow.flash.x - buttonSide * 0.5, y: controlRow.flash.y - buttonSide * 0.5), size: buttonSize)
+                    }
                     
                     context.add(flashButtonBackground
                         .position(flashFrame.center)
@@ -892,6 +913,7 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                     let shapePicker = shapePicker.update(
                         component: RoundVideoShapePickerComponent(
                             theme: environment.theme,
+                            side: buttonSide,
                             shape: effects.shape,
                             isOpen: effects.isShapePickerOpen,
                             action: { shape in
@@ -908,21 +930,22 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                         transition: context.transition
                     )
                     context.add(shapePicker
-                        .position(CGPoint(x: effectsMinX + shapePicker.size.width * 0.5, y: flipFrame.midY))
+                        .position(controlRow?.shape.center ?? CGPoint(x: effectsMinX + shapePicker.size.width * 0.5, y: flipFrame.midY))
                         .appear(.default(scale: true, alpha: true))
                         .disappear(.default(scale: true, alpha: true))
                     )
                     
-                    if effects.hasSecondCamera && !effects.isShapePickerOpen {
+                    if effects.hasSecondCamera && (controlRow != nil || !effects.isShapePickerOpen) {
+                        let itemCheckColors = environment.theme.list.itemCheckColors
                         let dualButtonBackground = dualButtonBackground.update(
                             component: GlassBackgroundComponent(
-                                size: CGSize(width: 40.0, height: 40.0),
-                                cornerRadius: 40.0 * 0.5,
+                                size: buttonSize,
+                                cornerRadius: buttonSide * 0.5,
                                 isDark: environment.theme.overallDarkAppearance,
-                                tintColor: .init(kind: .panel)
+                                tintColor: effects.isDual ? .init(kind: .custom(style: .default, color: itemCheckColors.fillColor)) : .init(kind: .panel)
                             ),
-                            availableSize: CGSize(width: 40.0, height: 40.0),
-                            transition: .immediate
+                            availableSize: buttonSize,
+                            transition: context.transition
                         )
                         let dualButton = dualButton.update(
                             component: CameraButton(
@@ -930,13 +953,13 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                                     id: "dual",
                                     component: AnyComponent(
                                         RoundVideoDualIconComponent(
-                                            color: environment.theme.chat.inputPanel.panelControlColor,
-                                            accentColor: environment.theme.chat.inputPanel.panelControlAccentColor,
-                                            isOn: effects.isDual
+                                            color: effects.isDual ? itemCheckColors.foregroundColor : environment.theme.chat.inputPanel.panelControlColor,
+                                            shape: effects.shape,
+                                            side: buttonSide
                                         )
                                     )
                                 ),
-                                minSize: CGSize(width: 40.0, height: 40.0),
+                                minSize: buttonSize,
                                 isExclusive: false,
                                 action: {
                                     updateEffects { $0.isDual = !$0.isDual }
@@ -946,7 +969,7 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                             availableSize: availableSize,
                             transition: context.transition
                         )
-                        let dualCenter = CGPoint(x: effectsMinX + 40.0 + spacing + 20.0, y: flipFrame.midY)
+                        let dualCenter = controlRow?.dual ?? CGPoint(x: effectsMinX + 40.0 + spacing + 20.0, y: flipFrame.midY)
                         context.add(dualButtonBackground
                             .position(dualCenter)
                             .appear(.default(scale: true, alpha: true))
@@ -961,9 +984,9 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                 }
             }
             
-            // The view-once and record-more buttons (40pt circles) share one column, which keeps clear of a corner
+            // The view-once and record-more buttons share one column, which keeps clear of a corner
             // block that reaches either of them.
-            let trailingButtonSize: CGFloat = 40.0
+            let trailingButtonSize: CGFloat = buttonSide
             var trailingColumnRows: (minY: CGFloat, maxY: CGFloat)?
             if showViewOnce {
                 trailingColumnRows = (availableSize.height - 8.0 - viewOnceOffset - trailingButtonSize, availableSize.height - 8.0 - viewOnceOffset)
@@ -983,8 +1006,8 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                                     id: "background",
                                     component: AnyComponent(
                                         GlassBackgroundComponent(
-                                            size: CGSize(width: 40.0, height: 40.0),
-                                            cornerRadius: 40.0 * 0.5,
+                                            size: buttonSize,
+                                            cornerRadius: buttonSide * 0.5,
                                             isDark: environment.theme.overallDarkAppearance,
                                             tintColor: .init(kind: .panel)
                                         )
@@ -1028,8 +1051,8 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                                 AnyComponentWithIdentity(
                                     id: "background",
                                     component: AnyComponent(GlassBackgroundComponent(
-                                        size: CGSize(width: 40.0, height: 40.0),
-                                        cornerRadius: 40.0 * 0.5,
+                                        size: buttonSize,
+                                        cornerRadius: buttonSide * 0.5,
                                         isDark: environment.theme.overallDarkAppearance,
                                         tintColor: .init(kind: .panel)
                                     ))
@@ -1976,6 +1999,22 @@ public class VideoMessageCameraScreen: ViewController {
             let previewBounds = CGRect(origin: .zero, size: previewFrame.size)
             self.stageView.frame = previewBounds
             self.stageView.update(side: previewBounds.width)
+            
+            var controlRow: VideoMessageCameraControlRow?
+            if videoMessageCameraHasControlRow(isRegularWidth: layout.metrics.isTablet, safeInsets: layout.safeInsets, reservedCorners: layout.reservedCorners) {
+                controlRow = videoMessageCameraControlRow(
+                    size: backgroundFrame.size,
+                    sideInset: layout.safeInsets.bottom <= 32.0 && (layout.inputHeight ?? 0.0).isZero ? 26.0 : 8.0,
+                    previewFrame: previewFrame,
+                    hasSecondCamera: self.effects.hasSecondCamera,
+                    shapeWidth: RoundVideoShapePickerComponent.size(isOpen: self.effects.isShapePickerOpen, side: VideoMessageCameraControlRow.buttonSide).width
+                )
+            }
+            var isOverLight = !self.presentationData.theme.overallDarkAppearance
+            if case .on = self.cameraState.flashMode, case .front = self.cameraState.position {
+                isOverLight = true
+            }
+            self.stageView.updateProgress(style: controlRow?.hasProgressLine == true ? .line : .ring, isOverLight: isOverLight, isRecording: self.cameraState.recording != .none)
             self.coverView.frame = previewBounds
            
             let previewInnerSize: CGSize
@@ -2035,6 +2074,7 @@ public class VideoMessageCameraScreen: ViewController {
                         isMuted: self.previewState?.isMuted ?? true,
                         hasShape: self.previewState != nil ? self.resultPlayback?.timeline.hasOtherShapes == true : self.effects.shape != .circle,
                         totalDuration: self.previewState?.composition.duration.seconds ?? 0.0,
+                        controlRow: controlRow,
                         effects: self.effects,
                         updateEffects: { [weak self] f in
                             self?.updateEffects(f)

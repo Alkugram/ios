@@ -29,6 +29,7 @@ public final class ChatMessageItemImpl: ChatMessageItem, CustomStringConvertible
     public let effectiveAuthorId: EnginePeer.Id?
     public let additionalContent: ChatMessageItemAdditionalContent?
     public let bubbleStyle: ChatMessageBubbleStyle
+    public let hasReplyLine: Bool
     
     let dateHeader: ChatMessageDateHeader
     let topicHeader: ChatMessageDateHeader?
@@ -46,7 +47,8 @@ public final class ChatMessageItemImpl: ChatMessageItem, CustomStringConvertible
             topicHeaderId: self.topicHeader?.id,
             merge: ChatMessageMergeFingerprint(message: self.message,
                                                accountPeerId: self.context.account.peerId,
-                                               bubbleless: !self.presentationData.chatBubbleCorners.bubbleMode),
+                                               bubbleless: !self.presentationData.chatBubbleCorners.bubbleMode,
+                                               hasReplyLine: self.hasReplyLine),
             isSelected: self.presentationData.chatBubbleCorners.bubbleMode ? nil : chatMessageBubblelessNeighborSelection(bubbleMode: false, selected: self.selectedStates, drawsBand: self.drawsBubblelessSelectionBand)
         ))
     }
@@ -121,6 +123,25 @@ public final class ChatMessageItemImpl: ChatMessageItem, CustomStringConvertible
         }
         let bubbleStyle = chatMessageBubbleStyle(bubbleMode: presentationData.chatBubbleCorners.bubbleMode, isMessageOptions: isMessageOptions, incoming: content.effectivelyIncoming(context.account.peerId, associatedData: associatedData), message: content.firstMessage)
         self.bubbleStyle = bubbleStyle
+        
+        // AlkuGram: see `chatMessageBubblelessHasReplyLine`; the line needs the avatar it leads to.
+        var wantsReplyLine = false
+        if bubbleStyle == .bubbleless {
+            var threadRootId: EngineMessage.Id?
+            if case let .replyThread(replyThread) = chatLocation, replyThread.isChannelPost, let threadId = content.firstMessage.threadId {
+                threadRootId = EngineMessage.Id(peerId: content.firstMessage.id.peerId, namespace: content.firstMessage.id.namespace, id: Int32(clamping: threadId))
+            }
+            var isLargeEmoji = false
+            if presentationData.largeEmoji, content.firstMessage.media.isEmpty, case let .message(_, _, _, attributes, _) = content {
+                switch attributes.contentTypeHint {
+                case .largeEmoji, .animatedEmoji:
+                    isLargeEmoji = true
+                default:
+                    break
+                }
+            }
+            wantsReplyLine = chatMessageBubblelessHasReplyLine(style: bubbleStyle, message: content.firstMessage, threadRootId: threadRootId, isLargeEmoji: isLargeEmoji)
+        }
         
         var avatarHeader: ChatMessageAvatarHeader?
         let incoming = content.effectivelyIncoming(self.context.account.peerId)
@@ -299,11 +320,12 @@ public final class ChatMessageItemImpl: ChatMessageItem, CustomStringConvertible
                         storyStats = nil
                     }
                     
-                    avatarHeader = ChatMessageAvatarHeader(timestamp: content.index.timestamp, peerId: effectiveAuthor.id, peer: EnginePeer(effectiveAuthor), messageReference: MessageReference(message), message: EngineMessage(message), presentationData: presentationData, context: context, controllerInteraction: controllerInteraction, storyStats: storyStats)
+                    avatarHeader = ChatMessageAvatarHeader(timestamp: content.index.timestamp, peerId: effectiveAuthor.id, peer: EnginePeer(effectiveAuthor), messageReference: MessageReference(message), message: EngineMessage(message), presentationData: presentationData, context: context, controllerInteraction: controllerInteraction, storyStats: storyStats, startsRun: wantsReplyLine)
                 }
             }
         }
         self.avatarHeader = avatarHeader
+        self.hasReplyLine = wantsReplyLine && avatarHeader != nil
         
         var headers: [ListViewItemHeader] = []
         if !self.disableDate {
@@ -453,7 +475,8 @@ public final class ChatMessageItemImpl: ChatMessageItem, CustomStringConvertible
         let bubbleless = !self.presentationData.chatBubbleCorners.bubbleMode
         let selfFingerprint = ChatMessageMergeFingerprint(message: self.message,
                                                           accountPeerId: self.context.account.peerId,
-                                                          bubbleless: bubbleless)
+                                                          bubbleless: bubbleless,
+                                                          hasReplyLine: self.hasReplyLine)
         let isWelcomeMessage = Namespaces.Message.allWelcomeMessages.contains(self.message.id.namespace)
 
         var mergedTop: ChatMessageMerge = .none

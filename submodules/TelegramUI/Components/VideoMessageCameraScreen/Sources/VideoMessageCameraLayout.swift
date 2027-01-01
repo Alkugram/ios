@@ -153,3 +153,49 @@ func videoMessageCameraPreviewClaimsTouch(point: CGPoint, bounds: CGRect, overIn
 func videoMessageCameraInterfaceOrientation(windowScene: UIInterfaceOrientation?, layout: UIInterfaceOrientation?) -> UIInterfaceOrientation {
     return windowScene ?? layout ?? .portrait
 }
+
+/// AlkuGram: the buttons of a recording on a plain phone in portrait, as Telegram for iOS 13.6 has them: one row of five
+/// places across the screen, in line with the pause button over the recording circle, which takes the last one.
+struct VideoMessageCameraControlRow: Equatable {
+    static let buttonSide: CGFloat = 52.0
+    
+    var flash: CGPoint
+    var flip: CGPoint
+    /// Where a second camera's button goes, if there is one.
+    var dual: CGPoint
+    /// The shape button, or the capsule it opened into.
+    var shape: CGRect
+    /// The view-once button over the pause button.
+    var viewOnceY: CGFloat
+    /// The round video leaves room under it for the progress line.
+    var hasProgressLine: Bool
+}
+
+/// `size` is the screen above the chat's input panel. The open capsule keeps the shape button's right edge and moves the
+/// other buttons to the left, past the screen's edge if need be.
+func videoMessageCameraControlRow(size: CGSize, sideInset: CGFloat, previewFrame: CGRect, hasSecondCamera: Bool, shapeWidth: CGFloat) -> VideoMessageCameraControlRow {
+    let side = VideoMessageCameraControlRow.buttonSide
+    let first = sideInset + side * 0.5
+    let step = (size.width - first * 2.0) / 4.0
+    
+    // The pause button's row; above a keyboard the round video may reach it, and the buttons go under that row.
+    let raisedY = size.height - 79.0
+    let isRaised = previewFrame.maxY + 36.0 <= raisedY - side * 0.5
+    let y = isRaised ? raisedY : size.height - 32.0
+    
+    let shapeMaxX = first + step * (hasSecondCamera ? 3.0 : 2.0) + side * 0.5
+    let shift = shapeWidth - side
+    return VideoMessageCameraControlRow(
+        flash: CGPoint(x: first - shift, y: y),
+        flip: CGPoint(x: first + step - shift, y: y),
+        dual: CGPoint(x: first + step * 2.0 - shift, y: y),
+        shape: CGRect(x: shapeMaxX - shapeWidth, y: y - side * 0.5, width: shapeWidth, height: side),
+        viewOnceY: raisedY - (isRaised ? 72.0 : 62.0),
+        hasProgressLine: isRaised
+    )
+}
+
+/// Whether the recording's buttons stand in that row: not on tablets, nor beside a side inset or a corner block.
+func videoMessageCameraHasControlRow(isRegularWidth: Bool, safeInsets: UIEdgeInsets, reservedCorners: ContainerViewLayoutCorners) -> Bool {
+    return !isRegularWidth && safeInsets.left.isZero && safeInsets.right.isZero && reservedCorners == .none
+}

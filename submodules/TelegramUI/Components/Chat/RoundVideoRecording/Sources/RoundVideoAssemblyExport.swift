@@ -139,7 +139,7 @@ public final class RoundVideoAssemblyExport {
                     guard let output else {
                         throw fail(.writer(writer.error))
                     }
-                    RoundVideoFrameReader.copy(source.pixelBuffer, to: output, y: source.isWhole ? 0 : Int(format.bigSlot.minY))
+                    RoundVideoFrameReader.copy(source.pixelBuffer, to: output, margin: source.isWhole ? 0 : format.margin)
                     let time = CMTime(value: CMTimeValue(frameIndex) * CMTimeValue(RoundVideoAssembly.timescale / assembly.frameRate), timescale: RoundVideoAssembly.timescale)
                     if !adaptor.append(output, withPresentationTime: time) {
                         throw fail(.writer(writer.error))
@@ -248,7 +248,7 @@ public final class RoundVideoAssemblyExport {
         guard let output else {
             return nil
         }
-        RoundVideoFrameReader.copy(source.pixelBuffer, to: output, y: source.isWhole ? 0 : Int(format.bigSlot.minY))
+        RoundVideoFrameReader.copy(source.pixelBuffer, to: output, margin: source.isWhole ? 0 : format.margin)
         var image: CGImage?
         VTCreateCGImageFromCVPixelBuffer(output, options: nil, imageOut: &image)
         return image
@@ -350,8 +350,9 @@ final class RoundVideoFrameReader {
         return self.current
     }
 
-    /// Copies `source` to the left edge of `target`, `y` lines down, and makes the rest black.
-    static func copy(_ source: CVPixelBuffer, to target: CVPixelBuffer, y: Int) {
+    /// Copies `source` to the top left of `target`, `margin` from both edges; its edges go on around it for as far, and the
+    /// rest is white.
+    static func copy(_ source: CVPixelBuffer, to target: CVPixelBuffer, margin: Int) {
         CVPixelBufferLockBaseAddress(source, .readOnly)
         CVPixelBufferLockBaseAddress(target, [])
         defer {
@@ -359,31 +360,44 @@ final class RoundVideoFrameReader {
             CVPixelBufferUnlockBaseAddress(source, .readOnly)
         }
         for plane in 0 ..< 2 {
-            guard let from = CVPixelBufferGetBaseAddressOfPlane(source, plane), let to = CVPixelBufferGetBaseAddressOfPlane(target, plane) else {
+            guard let fromBase = CVPixelBufferGetBaseAddressOfPlane(source, plane), let toBase = CVPixelBufferGetBaseAddressOfPlane(target, plane) else {
                 continue
             }
             let fromStride = CVPixelBufferGetBytesPerRowOfPlane(source, plane)
             let toStride = CVPixelBufferGetBytesPerRowOfPlane(target, plane)
+            let from = fromBase.assumingMemoryBound(to: UInt8.self)
+            let to = toBase.assumingMemoryBound(to: UInt8.self)
+            // The chroma plane has half the lines, and two bytes per sample.
+            let pixelBytes = plane == 0 ? 1 : 2
+            let inset = plane == 0 ? margin : margin / 2
             let height = CVPixelBufferGetHeightOfPlane(target, plane)
-            let top = plane == 0 ? y : y / 2
-            let rows = min(CVPixelBufferGetHeightOfPlane(source, plane), height - top)
-            // The chroma plane holds two bytes per sample.
-            let width = min(CVPixelBufferGetWidthOfPlane(source, plane), CVPixelBufferGetWidthOfPlane(target, plane)) * (plane == 0 ? 1 : 2)
-            let black: Int32 = plane == 0 ? 16 : 128
-            if top > 0 {
-                memset(to, black, toStride * top)
+            let width = CVPixelBufferGetWidthOfPlane(target, plane)
+            let rows = min(CVPixelBufferGetHeightOfPlane(source, plane), height - inset)
+            let columns = min(CVPixelBufferGetWidthOfPlane(source, plane), width - inset)
+            let white: Int32 = plane == 0 ? 235 : 128
+            if rows <= 0 || columns <= 0 {
+                memset(to, white, toStride * height)
+                continue
             }
-            if rows > 0 {
-                for row in 0 ..< rows {
-                    let line = to + (top + row) * toStride
-                    memcpy(line, from + row * fromStride, width)
-                    if width < toStride {
-                        memset(line + width, black, toStride - width)
-                    }
+            let rightMargin = min(inset, width - inset - columns)
+            let filled = (inset + columns + rightMargin) * pixelBytes
+            for y in 0 ..< height {
+                let line = to + y * toStride
+                if y >= inset + rows + inset {
+                    memset(line, white, toStride)
+                    continue
                 }
-            }
-            if top + max(0, rows) < height {
-                memset(to + (top + max(0, rows)) * toStride, black, toStride * (height - top - max(0, rows)))
+                let sourceLine = from + min(rows - 1, max(0, y - inset)) * fromStride
+                memcpy(line + inset * pixelBytes, sourceLine, columns * pixelBytes)
+                for x in 0 ..< inset {
+                    memcpy(line + x * pixelBytes, sourceLine, pixelBytes)
+                }
+                for x in 0 ..< max(0, rightMargin) {
+                    memcpy(line + (inset + columns + x) * pixelBytes, sourceLine + (columns - 1) * pixelBytes, pixelBytes)
+                }
+                if filled < toStride {
+                    memset(line + filled, white, toStride - filled)
+                }
             }
         }
         CVBufferPropagateAttachments(source, target)

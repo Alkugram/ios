@@ -86,6 +86,91 @@ public enum RoundVideoShapes {
         return path
     }
 
+    public static func openPath(points: [CGPoint]) -> CGPath {
+        let path = CGMutablePath()
+        guard let first = points.first, let last = points.last else {
+            return path
+        }
+        path.move(to: first)
+        if points.count > 2 {
+            for i in 1 ..< points.count - 1 {
+                let next = points[i + 1]
+                path.addQuadCurve(to: CGPoint(x: (points[i].x + next.x) * 0.5, y: (points[i].y + next.y) * 0.5), control: points[i])
+            }
+        }
+        path.addLine(to: last)
+        return path
+    }
+
+    /// A line `gap` under the outline's lower edge, from left to right, as far as `halfAngle` to both sides of straight
+    /// down as seen from the center.
+    public static func lowerLinePoints(radii: [CGFloat], center: CGPoint, side: CGFloat, gap: CGFloat, halfAngle: CGFloat) -> [CGPoint] {
+        let count = radii.count
+        if side <= 0.0 || count < 8 {
+            return []
+        }
+        let edge = self.points(radii: radii, center: center, side: side)
+        // Rays run clockwise from the right, y down: from the lower left to the lower right is backwards.
+        let bottom = count / 4
+        let reach = count / 8
+        var moved: [(point: CGPoint, angle: CGFloat)] = []
+        for i in stride(from: bottom + reach, through: bottom - reach, by: -1) {
+            let previous = edge[i - 1]
+            let next = edge[i + 1]
+            let dx = next.x - previous.x
+            let dy = next.y - previous.y
+            let length = hypot(dx, dy)
+            if length <= 0.0 {
+                continue
+            }
+            let point = CGPoint(x: edge[i].x + dy / length * gap, y: edge[i].y - dx / length * gap)
+            moved.append((point, atan2(point.x - center.x, point.y - center.y)))
+        }
+        var result: [CGPoint] = []
+        for i in 0 ..< moved.count {
+            let current = moved[i]
+            if i > 0 {
+                let previous = moved[i - 1]
+                for limit in [-halfAngle, halfAngle] where (previous.angle < limit) != (current.angle < limit) {
+                    let t = (limit - previous.angle) / (current.angle - previous.angle)
+                    result.append(CGPoint(x: previous.point.x + (current.point.x - previous.point.x) * t, y: previous.point.y + (current.point.y - previous.point.y) * t))
+                }
+            }
+            if abs(current.angle) < halfAngle {
+                result.append(current.point)
+            }
+        }
+        return result
+    }
+
+    /// The outline with an opening where a circle with a margin lies over it, in `count` points.
+    public static func openOutlinePoints(radii: [CGFloat], center: CGPoint, side: CGFloat, hole: CGPoint, holeRadius: CGFloat, count: Int) -> [CGPoint] {
+        let edge = self.points(radii: radii, center: center, side: side)
+        func isOpen(_ point: CGPoint) -> Bool {
+            return hypot(point.x - hole.x, point.y - hole.y) > holeRadius
+        }
+        guard count > 1, let start = edge.indices.first(where: { isOpen(edge[$0]) && !isOpen(edge[($0 + edge.count - 1) % edge.count]) }) else {
+            return edge
+        }
+        var kept: [CGPoint] = []
+        for i in 0 ..< edge.count {
+            let point = edge[(start + i) % edge.count]
+            if !isOpen(point) {
+                break
+            }
+            kept.append(point)
+        }
+        if kept.count < 2 {
+            return edge
+        }
+        return (0 ..< count).map { i in
+            let position = CGFloat(i) / CGFloat(count - 1) * CGFloat(kept.count - 1)
+            let index = min(kept.count - 2, Int(position))
+            let t = position - CGFloat(index)
+            return CGPoint(x: kept[index].x + (kept[index + 1].x - kept[index].x) * t, y: kept[index].y + (kept[index + 1].y - kept[index].y) * t)
+        }
+    }
+
     /// The outline moved `inset` inwards on every side, so that a notch and a tip keep the same gap to it. Point `i` stays
     /// on ray `i`, so a playback progress keeps mapping to the ray's angle.
     public static func insetPoints(radii: [CGFloat], center: CGPoint, side: CGFloat, inset: CGFloat) -> [CGPoint] {

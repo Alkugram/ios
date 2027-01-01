@@ -24,6 +24,7 @@ swift_library(
         "//submodules/AlertUI:AlertUI",
         "//submodules/PresentationDataUtils:PresentationDataUtils",
         "//submodules/AvatarNode:AvatarNode",
+        "//submodules/TelegramUI/Components/Chat/ChatMessageItemCommon",
         "//submodules/CallListUI:CallListUI",
         "//submodules/ChatListSearchItemHeader:ChatListSearchItemHeader",
         "//submodules/ChatListUI:ChatListUI",

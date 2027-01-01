@@ -14,6 +14,11 @@ public final class RoundVideoStage {
         private let coveredMaskLayer = CAShapeLayer()
         let shadowLayer = CAGradientLayer()
         let rimLayer = CAShapeLayer()
+        /// A thin line of light along the whole outline, brightest at the top left. Only while recording.
+        let outlineLayer = CAGradientLayer()
+        private let outlineMaskLayer = CAShapeLayer()
+        var hasOutline = false
+        private var appliedOutline: (shape: RoundVideoShapeWeights, side: CGFloat)?
         private var appliedShape: RoundVideoShapeWeights?
         private var appliedSide: CGFloat = 0.0
         private var appliedCrop: CGRect?
@@ -41,6 +46,17 @@ public final class RoundVideoStage {
             }
             self.rimLayer.fillColor = nil
             self.rimLayer.strokeColor = CGColor(gray: 1.0, alpha: 1.0)
+
+            self.outlineLayer.startPoint = CGPoint(x: 0.25, y: 0.0)
+            self.outlineLayer.endPoint = CGPoint(x: 0.75, y: 1.0)
+            self.outlineLayer.locations = [0.0, 0.45, 1.0]
+            self.outlineLayer.colors = [0.9, 0.35, 0.5].map { CGColor(gray: 1.0, alpha: $0) }
+            self.outlineMaskLayer.fillColor = nil
+            self.outlineMaskLayer.strokeColor = black
+            self.outlineMaskLayer.lineWidth = 1.33
+            self.outlineMaskLayer.lineJoin = .round
+            self.outlineLayer.mask = self.outlineMaskLayer
+            self.outlineLayer.isHidden = true
         }
 
         func updateOrder(isOnTop: Bool) {
@@ -48,12 +64,32 @@ public final class RoundVideoStage {
             self.shadowLayer.zPosition = base
             self.layer.zPosition = base + 1.0
             self.rimLayer.zPosition = base + 2.0
+            self.outlineLayer.zPosition = base + 2.0
         }
 
         func hide() {
             self.layer.isHidden = true
             self.shadowLayer.isHidden = true
             self.rimLayer.isHidden = true
+            self.outlineLayer.isHidden = true
+        }
+
+        private func updateOutline(layer: RoundVideoState.Layer, side: CGFloat) {
+            if !self.hasOutline || layer.alpha <= 0.0 || layer.size <= 0.0 {
+                self.outlineLayer.isHidden = true
+                return
+            }
+            self.outlineLayer.isHidden = false
+            self.outlineLayer.opacity = Float(layer.alpha)
+            let ownSide = layer.size * side
+            let center = CGPoint(x: layer.center.x * side, y: layer.center.y * side)
+            self.outlineLayer.frame = CGRect(x: center.x - ownSide * 0.5, y: center.y - ownSide * 0.5, width: ownSide, height: ownSide)
+            if self.appliedOutline?.shape != layer.shape || self.appliedOutline?.side != ownSide {
+                self.appliedOutline = (layer.shape, ownSide)
+                self.outlineMaskLayer.frame = self.outlineLayer.bounds
+                let points = RoundVideoShapes.points(radii: RoundVideoShapes.radii(weights: layer.shape), center: CGPoint(x: ownSide * 0.5, y: ownSide * 0.5), side: ownSide - self.outlineMaskLayer.lineWidth)
+                self.outlineMaskLayer.path = RoundVideoShapes.path(points: points)
+            }
         }
 
         /// `cover`: a picture under this one that still shows through it, and how much.
@@ -91,9 +127,11 @@ public final class RoundVideoStage {
             }
             self.appliedSide = side
 
+            self.updateOutline(layer: layer, side: side)
+
             let windowness = layer.windowness * layer.alpha
             self.shadowLayer.isHidden = windowness <= 0.0
-            self.rimLayer.isHidden = windowness <= 0.0
+            self.rimLayer.isHidden = windowness <= 0.0 || self.hasOutline
             if windowness > 0.0 {
                 let radius = layer.size * side * 0.5
                 let center = CGPoint(x: layer.center.x * side, y: layer.center.y * side)
@@ -121,7 +159,15 @@ public final class RoundVideoStage {
 
     /// Go beside the two windows' layers, into the same superlayer.
     public var decorationLayers: [CALayer] {
-        return [self.primary.shadowLayer, self.primary.rimLayer, self.secondary.shadowLayer, self.secondary.rimLayer]
+        return [self.primary.shadowLayer, self.primary.rimLayer, self.primary.outlineLayer, self.secondary.shadowLayer, self.secondary.rimLayer, self.secondary.outlineLayer]
+    }
+
+    /// The outline of light around both pictures, which they have while they are being recorded. Shown from the next update.
+    public var hasOutline: Bool = false {
+        didSet {
+            self.primary.hasOutline = self.hasOutline
+            self.secondary.hasOutline = self.hasOutline
+        }
     }
 
     /// A content layer is its window's sublayer and has its anchor at the origin.

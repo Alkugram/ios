@@ -6,9 +6,9 @@ import CoreGraphics
 /// width how long they run. The column starts where a message's does (past the avatar, or at the margin) and keeps 16pt
 /// from the right safe inset.
 public func chatLoadingBubblelessSkeletonColumn(rect: CGRect, containerWidth: CGFloat, rightInset: CGFloat, showsAvatar: Bool) -> (avatar: CGRect?, column: CGRect) {
-    let columnX: CGFloat = showsAvatar ? 51.0 : 16.0
+    let columnX: CGFloat = showsAvatar ? chatMessageBubblelessAvatarInset + chatMessageBubblelessAvatarSize + chatMessageBubblelessAvatarGap : chatMessageBubblelessMargin
     let column = CGRect(x: rect.minX + columnX, y: rect.minY, width: max(1.0, containerWidth - rightInset - rect.minX - columnX - 16.0), height: rect.height)
-    let avatar: CGRect? = showsAvatar ? CGRect(x: rect.minX + 8.0, y: rect.minY + 1.0, width: 34.0, height: 34.0) : nil
+    let avatar: CGRect? = showsAvatar ? CGRect(x: rect.minX + chatMessageBubblelessAvatarInset, y: rect.minY + 1.0, width: chatMessageBubblelessAvatarSize, height: chatMessageBubblelessAvatarSize) : nil
     return (avatar, column)
 }
 

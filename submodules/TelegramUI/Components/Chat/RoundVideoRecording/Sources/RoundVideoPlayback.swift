@@ -57,7 +57,7 @@ public enum RoundVideoPlayback {
             let duration = CMTime(seconds: segment.duration, preferredTimescale: 600)
             let packedStart = segment.packed.map { CMTime(seconds: $0.start, preferredTimescale: 600) }
             let split = max(.zero, min(duration, packedStart ?? duration))
-            insert(squareTrack, path: segment.path, from: .zero, to: split, fileStart: .zero, transform: CGAffineTransform(translationX: 0.0, y: format.bigSlot.minY))
+            insert(squareTrack, path: segment.path, from: .zero, to: split, fileStart: .zero, transform: CGAffineTransform(translationX: format.bigSlot.minX, y: format.bigSlot.minY))
             if let packed = segment.packed, let packedStart {
                 insert(packedTrack, path: packed.path, from: split, to: duration, fileStart: packedStart, transform: .identity)
             }

@@ -65,8 +65,12 @@ public struct ChatMessageMergeFingerprint: Equatable {
     /// Bubble mode off only (nil with bubbles, so nothing is scanned there): what the message's media makes it, which
     /// the bubble-free run rule and the spacing next to it read.
     public let bubblelessMediaKind: ChatMessageMediaKind?
+    /// AlkuGram: bubble mode off, the message shows what it answers above its author (`chatMessageBubblelessHasReplyLine`),
+    /// so it never continues the run above it.
+    public let hasReplyLine: Bool
 
-    public init(message: EngineRawMessage, accountPeerId: EnginePeer.Id, bubbleless: Bool = false) {
+    public init(message: EngineRawMessage, accountPeerId: EnginePeer.Id, bubbleless: Bool = false, hasReplyLine: Bool = false) {
+        self.hasReplyLine = hasReplyLine
         self.peerId = message.id.peerId
         self.isEphemeral = Namespaces.Message.allEphemeral.contains(message.id.namespace) || Namespaces.Message.allWelcomeMessages.contains(message.id.namespace)
         self.isWelcomeMessage = Namespaces.Message.allWelcomeMessages.contains(message.id.namespace)
@@ -280,6 +284,9 @@ public let chatMessageBubblelessRunInterval: Int32 = 10 * 60
 /// header for the run, separate content.
 public func chatMessageBubblelessMerge(upper: ChatMessageMergeFingerprint,
                                        lower: ChatMessageMergeFingerprint) -> ChatMessageMerge {
+    if lower.hasReplyLine {
+        return .none
+    }
     let merge = chatMessageMerge(upper: upper, lower: lower)
     if merge != .none {
         return merge

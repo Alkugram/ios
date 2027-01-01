@@ -86,4 +86,62 @@ final class ChatMessageBubblelessMergeTests: XCTestCase {
         let outgoing = makeMessage(peer: self.group, author: self.userA, isOutgoing: true)
         XCTAssertTrue(self.fingerprint(outgoing).keepsBubbleWithoutBubbleMode)
     }
+
+    // AlkuGram: a message with its reply's line above it heads a run of its own; the next one may continue that run.
+    func testAReplyLineStartsARun() {
+        let first = makeMessage(stableId: 1, peer: self.group, author: self.userA, timestamp: 1000)
+        let reply = makeMessage(stableId: 2, peer: self.group, author: self.userA, timestamp: 1010)
+        let next = makeMessage(stableId: 3, peer: self.group, author: self.userA, timestamp: 1020)
+        let replyFingerprint = ChatMessageMergeFingerprint(message: reply, accountPeerId: accountPeerIdForTests, bubbleless: true, hasReplyLine: true)
+        XCTAssertEqual(chatMessageBubblelessMerge(upper: self.fingerprint(first), lower: replyFingerprint), .none)
+        XCTAssertNotEqual(chatMessageBubblelessMerge(upper: replyFingerprint, lower: self.fingerprint(next)), .none)
+        XCTAssertNotEqual(chatMessageBubblelessMerge(upper: self.fingerprint(first), lower: self.fingerprint(reply)), .none)
+    }
+}
+
+// AlkuGram: which messages show what they answer in a line above their author.
+final class ChatMessageBubblelessReplyLineTests: XCTestCase {
+    private let group = makeGroupChannel(id: 100)
+    private let userA = makeUser(id: 2)
+    private let userB = makeUser(id: 3)
+
+    private func reply(quote: EngineMessageReplyQuote? = nil, media: [Media] = [], isLoaded: Bool = true) -> Message {
+        let target = makeMessage(stableId: 1, peer: self.group, author: self.userB)
+        return makeMessage(stableId: 2, peer: self.group, author: self.userA, attributes: [ReplyMessageAttribute(messageId: target.id, threadMessageId: nil, quote: quote, isQuote: quote != nil, innerSubject: nil)], media: media, associatedMessages: isLoaded ? [target] : [])
+    }
+
+    private func hasLine(_ message: Message, style: ChatMessageBubbleStyle = .bubbleless, threadRootId: MessageId? = nil, isLargeEmoji: Bool = false) -> Bool {
+        return chatMessageBubblelessHasReplyLine(style: style, message: message, threadRootId: threadRootId, isLargeEmoji: isLargeEmoji)
+    }
+
+    func testAPlainReplyHasALineOnlyWithoutABubble() {
+        XCTAssertTrue(self.hasLine(self.reply()))
+        XCTAssertFalse(self.hasLine(self.reply(), style: .bubble))
+        XCTAssertFalse(self.hasLine(self.reply(), style: .bubblelessCard))
+        XCTAssertFalse(self.hasLine(makeMessage(peer: self.group, author: self.userA)))
+    }
+
+    func testOtherRepliesKeepTheirBlock() {
+        XCTAssertFalse(self.hasLine(self.reply(quote: EngineMessageReplyQuote(text: "a", offset: nil, entities: [], media: nil))))
+        XCTAssertFalse(self.hasLine(self.reply(media: [makeRoundVideoFile()])))
+        XCTAssertFalse(self.hasLine(self.reply(), isLargeEmoji: true))
+        XCTAssertFalse(self.hasLine(self.reply(isLoaded: false)))
+    }
+
+    func testAnAnswerToThePostOfAThreadHasNoLine() {
+        let message = self.reply()
+        XCTAssertFalse(self.hasLine(message, threadRootId: MessageId(peerId: message.id.peerId, namespace: message.id.namespace, id: 1)))
+        XCTAssertTrue(self.hasLine(message, threadRootId: MessageId(peerId: message.id.peerId, namespace: message.id.namespace, id: 7)))
+    }
+
+    // The connector stands over the middle of the avatar, turns with a round corner and ends before the line.
+    func testTheConnectorLeadsFromTheAvatarToTheLine() {
+        for lineHeight in [18.0, 37.0] as [CGFloat] {
+            let bounds = chatMessageBubblelessReplyConnectorPath(lineHeight: lineHeight, firstLineCenterY: 9.0).cgPath.boundingBoxOfPath
+            XCTAssertEqual(bounds.minX, -(chatMessageBubblelessAvatarGap + chatMessageBubblelessAvatarSize * 0.5), accuracy: 0.01)
+            XCTAssertEqual(bounds.minY, 9.0, accuracy: 0.01)
+            XCTAssertLessThan(bounds.maxX, 0.0)
+            XCTAssertLessThan(bounds.maxY, lineHeight + chatMessageBubblelessReplyLineAvatarSpacing)
+        }
+    }
 }

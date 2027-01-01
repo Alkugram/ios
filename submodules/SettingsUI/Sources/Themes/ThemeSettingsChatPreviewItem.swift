@@ -10,6 +10,8 @@ import ItemListUI
 import PresentationDataUtils
 import AccountContext
 import WallpaperBackgroundNode
+import AvatarNode
+import ChatMessageItemCommon
 
 struct ChatPreviewMessageItem: Equatable {
     static func == (lhs: ChatPreviewMessageItem, rhs: ChatPreviewMessageItem) -> Bool {
@@ -99,6 +101,10 @@ class ThemeSettingsChatPreviewItem: ListViewItem, ItemListItem {
 
 class ThemeSettingsChatPreviewItemNode: ListViewItemNode {
     private var backgroundNode: WallpaperBackgroundNode?
+    /// The wallpaper is taller than the block: it must not show in the space above it, as the first block on a page has.
+    private let backgroundClippingNode: ASDisplayNode
+    /// AlkuGram: without bubbles the other person's message has their avatar, which in a chat belongs to the list.
+    private var avatarNode: AvatarNode?
     private let topStripeNode: ASDisplayNode
     private let bottomStripeNode: ASDisplayNode
     private let maskNode: ASImageNode
@@ -112,6 +118,9 @@ class ThemeSettingsChatPreviewItemNode: ListViewItemNode {
     private let disposable = MetaDisposable()
     
     init() {
+        self.backgroundClippingNode = ASDisplayNode()
+        self.backgroundClippingNode.clipsToBounds = true
+        
         self.topStripeNode = ASDisplayNode()
         self.topStripeNode.isLayerBacked = true
         
@@ -155,6 +164,10 @@ class ThemeSettingsChatPreviewItemNode: ListViewItemNode {
             
             let peerId = EnginePeer.Id(namespace: Namespaces.Peer.CloudUser, id: EnginePeer.Id.Id._internalFromInt64Value(1))
             let otherPeerId = EnginePeer.Id(namespace: Namespaces.Peer.CloudUser, id: EnginePeer.Id.Id._internalFromInt64Value(2))
+            // AlkuGram: without bubbles a message is headed by its author, with what it answers in a line above, as in a
+            // group.
+            let groupAuthor: TelegramUser? = item.chatBubbleCorners.bubbleMode ? nil : TelegramUser(id: EnginePeer.Id(namespace: Namespaces.Peer.CloudUser, id: EnginePeer.Id.Id._internalFromInt64Value(3)), accessHash: nil, firstName: item.strings.Appearance_ThemePreview_ChatList_1_Name, lastName: nil, username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: nil, nameColor: .preset(.green), backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil)
+            let group = TelegramGroup(id: EnginePeer.Id(namespace: Namespaces.Peer.CloudGroup, id: EnginePeer.Id.Id._internalFromInt64Value(4)), title: "", photo: [], participantCount: 0, role: .member, membership: .Member, flags: [], defaultBannedRights: nil, migrationReference: nil, creationDate: 0, version: 0)
             var items: [ListViewItem] = []
             for messageItem in item.messageItems.reversed() {
                 var peers = EngineSimpleDictionary<EnginePeer.Id, EngineRawPeer>()
@@ -166,7 +179,16 @@ class ThemeSettingsChatPreviewItemNode: ListViewItemNode {
                     messages[replyMessageId] = EngineRawMessage(stableId: 3, stableVersion: 0, id: replyMessageId, globallyUniqueId: nil, groupingKey: nil, groupInfo: nil, threadId: nil, timestamp: 66000, flags: [.Incoming], tags: [], globalTags: [], localTags: [], customTags: [], forwardInfo: nil, author: peers[peerId], text: text, attributes: [], media: [], peers: peers, associatedMessages: EngineSimpleDictionary(), associatedMessageIds: [], associatedMedia: [:], associatedThreadInfo: nil, associatedStories: [:])
                 }
                 
-                let message = EngineRawMessage(stableId: 1, stableVersion: 0, id: EngineMessage.Id(peerId: messageItem.outgoing ? otherPeerId : peerId, namespace: 0, id: 1), globallyUniqueId: nil, groupingKey: nil, groupInfo: nil, threadId: nil, timestamp: 66000, flags: messageItem.outgoing ? [] : [.Incoming], tags: [], globalTags: [], localTags: [], customTags: [], forwardInfo: nil, author: messageItem.outgoing ? TelegramUser(id: otherPeerId, accessHash: nil, firstName: "", lastName: "", username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil) : nil, text: messageItem.text, attributes: messageItem.reply != nil ? [ReplyMessageAttribute(messageId: replyMessageId, threadMessageId: nil, quote: nil, isQuote: false, innerSubject: nil)] : [], media: [], peers: peers, associatedMessages: messages, associatedMessageIds: [], associatedMedia: [:], associatedThreadInfo: nil, associatedStories: [:])
+                var chatPeerId = messageItem.outgoing ? otherPeerId : peerId
+                var author: EngineRawPeer?
+                if let groupAuthor, !messageItem.outgoing {
+                    chatPeerId = group.id
+                    author = groupAuthor
+                    peers[group.id] = group
+                    peers[groupAuthor.id] = groupAuthor
+                }
+                
+                let message = EngineRawMessage(stableId: 1, stableVersion: 0, id: EngineMessage.Id(peerId: chatPeerId, namespace: 0, id: 1), globallyUniqueId: nil, groupingKey: nil, groupInfo: nil, threadId: nil, timestamp: 66000, flags: messageItem.outgoing ? [] : [.Incoming], tags: [], globalTags: [], localTags: [], customTags: [], forwardInfo: nil, author: messageItem.outgoing ? TelegramUser(id: otherPeerId, accessHash: nil, firstName: "", lastName: "", username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil) : author, text: messageItem.text, attributes: messageItem.reply != nil ? [ReplyMessageAttribute(messageId: replyMessageId, threadMessageId: nil, quote: nil, isQuote: false, innerSubject: nil)] : [], media: [], peers: peers, associatedMessages: messages, associatedMessageIds: [], associatedMedia: [:], associatedThreadInfo: nil, associatedStories: [:])
                 items.append(item.context.sharedContext.makeChatMessagePreviewItem(context: item.context, messages: [EngineMessage(message)], theme: item.componentTheme, strings: item.strings, wallpaper: item.wallpaper, fontSize: item.fontSize, chatBubbleCorners: item.chatBubbleCorners, dateTimeFormat: item.dateTimeFormat, nameOrder: item.nameDisplayOrder, forcedResourceStatus: nil, tapMessage: nil, clickThroughMessage: nil, backgroundNode: currentBackgroundNode, availableReactions: nil, accountPeer: nil, isCentered: false, isPreview: true, isStandalone: false, rank: nil, rankRole: nil, isGiftMessageComposerPreview: false, activateGiftMessageInput: nil))
             }
             
@@ -227,9 +249,32 @@ class ThemeSettingsChatPreviewItemNode: ListViewItemNode {
                         topOffset += node.frame.size.height
                     }
 
+                    if let groupAuthor, let index = Array(item.messageItems.reversed()).firstIndex(where: { !$0.outgoing }), index < nodes.count {
+                        let avatarNode: AvatarNode
+                        if let current = strongSelf.avatarNode {
+                            avatarNode = current
+                        } else {
+                            avatarNode = AvatarNode(font: avatarPlaceholderFont(size: 16.0))
+                            strongSelf.avatarNode = avatarNode
+                            strongSelf.insertSubnode(avatarNode, aboveSubnode: strongSelf.containerNode)
+                        }
+                        // The messages' container is upside down, as a chat is.
+                        let node = nodes[index]
+                        let side = chatMessageBubblelessAvatarSize
+                        avatarNode.frame = CGRect(x: params.leftInset + chatMessageBubblelessAvatarInset, y: contentSize.height - node.frame.maxY + node.stickyHeaderBandTrim, width: side, height: side)
+                        avatarNode.updateSize(size: avatarNode.frame.size)
+                        avatarNode.setPeer(context: item.context, theme: item.componentTheme, peer: EnginePeer(groupAuthor), synchronousLoad: true, displayDimensions: avatarNode.frame.size)
+                    } else if let avatarNode = strongSelf.avatarNode {
+                        strongSelf.avatarNode = nil
+                        avatarNode.removeFromSupernode()
+                    }
+                    
                     if let currentBackgroundNode = currentBackgroundNode, strongSelf.backgroundNode !== currentBackgroundNode {
                         strongSelf.backgroundNode = currentBackgroundNode
-                        strongSelf.insertSubnode(currentBackgroundNode, at: 0)
+                        if strongSelf.backgroundClippingNode.supernode == nil {
+                            strongSelf.insertSubnode(strongSelf.backgroundClippingNode, at: 0)
+                        }
+                        strongSelf.backgroundClippingNode.addSubnode(currentBackgroundNode)
                     }
                     
                     strongSelf.topStripeNode.backgroundColor = item.theme.list.itemBlocksSeparatorColor
@@ -289,7 +334,8 @@ class ThemeSettingsChatPreviewItemNode: ListViewItemNode {
                     }
                     
                     if let backgroundNode = strongSelf.backgroundNode {
-                        backgroundNode.frame = backgroundFrame.insetBy(dx: 0.0, dy: -100.0)
+                        strongSelf.backgroundClippingNode.frame = backgroundFrame
+                        backgroundNode.frame = CGRect(origin: CGPoint(), size: backgroundFrame.size).insetBy(dx: 0.0, dy: -100.0)
                         backgroundNode.updateLayout(size: backgroundNode.bounds.size, displayMode: displayMode, transition: .immediate)
                     }
                     strongSelf.maskNode.frame = backgroundFrame.inset(by: UIEdgeInsets(top: 0.0, left: params.leftInset, bottom: 0.0, right: params.rightInset))

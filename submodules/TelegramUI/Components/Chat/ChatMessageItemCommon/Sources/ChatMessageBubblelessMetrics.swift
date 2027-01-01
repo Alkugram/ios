@@ -8,8 +8,11 @@ import Display
 /// The run's avatar: its inset from the row's leading edge and its size (`ChatMessageAvatarHeader`).
 public let chatMessageAvatarHeaderInset: CGFloat = 7.0
 public let chatMessageAvatarHeaderSize: CGFloat = 34.0
+/// The same without bubbles. AlkuGram: a larger avatar than with them, as in Telegram for iOS 13.6.
+public let chatMessageBubblelessAvatarInset: CGFloat = 8.0
+public let chatMessageBubblelessAvatarSize: CGFloat = 40.0
 /// Between the avatar and the text column.
-public let chatMessageBubblelessAvatarGap: CGFloat = 10.0
+public let chatMessageBubblelessAvatarGap: CGFloat = 12.0
 /// The page margin: where the text column starts without an avatar column, and where it ends.
 public let chatMessageBubblelessMargin: CGFloat = 16.0
 /// What selection moves incoming content right by (the checkmark's room), so content running to the margin makes room
@@ -49,7 +52,7 @@ public let chatMessageBubblelessHeaderViewsIconSpacing: CGFloat = 2.0
 /// is never wider than a bubble may be (spec 5.12); in compact widths, where the reference shows the full column, it is
 /// not capped.
 public func chatMessageBubblelessColumn(baseWidth: CGFloat, leftInset: CGFloat, hasAvatarColumn: Bool, inSelection: Bool, deliveryFailedInset: CGFloat, hasSideButtons: Bool, widthFill: ChatMessageItemWidthFill) -> (originX: CGFloat, width: CGFloat) {
-    let columnInset = hasAvatarColumn ? (chatMessageAvatarHeaderInset + chatMessageAvatarHeaderSize + chatMessageBubblelessAvatarGap) : chatMessageBubblelessMargin
+    let columnInset = hasAvatarColumn ? (chatMessageBubblelessAvatarInset + chatMessageBubblelessAvatarSize + chatMessageBubblelessAvatarGap) : chatMessageBubblelessMargin
     var width = floor(baseWidth - columnInset - chatMessageBubblelessMargin - deliveryFailedInset)
     if hasSideButtons {
         width -= chatMessageBubblelessSideButtonsWidth
@@ -219,7 +222,7 @@ public func chatMessageBubblelessLargeEmojiInsets(emojiHeight: CGFloat, hasReact
 /// The avatar inset a sticker row lays out with so that the sticker's visible edge lands on the text column: the
 /// column's inset less the bubble's edge and content insets and the sticker's own transparent inset.
 public func chatMessageBubblelessStickerInset(hasAvatarColumn: Bool, edgeInset: CGFloat, contentInsetLeft: CGFloat, transparentInset: CGFloat) -> CGFloat {
-    let columnInset = hasAvatarColumn ? (chatMessageAvatarHeaderInset + chatMessageAvatarHeaderSize + chatMessageBubblelessAvatarGap) : chatMessageBubblelessMargin
+    let columnInset = hasAvatarColumn ? (chatMessageBubblelessAvatarInset + chatMessageBubblelessAvatarSize + chatMessageBubblelessAvatarGap) : chatMessageBubblelessMargin
     return columnInset - edgeInset - contentInsetLeft - transparentInset
 }
 

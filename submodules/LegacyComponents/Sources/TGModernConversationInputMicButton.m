@@ -98,6 +98,24 @@ static const CGFloat outerCircleMinScale = innerCircleRadius / outerCircleRadius
 
 @end
 
+// AlkuGram: the pause button may reach past the lock's bounds.
+@interface TGModernConversationInputMicButtonLockWrapperView : TGPhotoEditorSparseView
+
+@end
+
+@implementation TGModernConversationInputMicButtonLockWrapperView
+
+- (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)__unused event {
+    for (UIView *view in self.subviews) {
+        if (CGRectContainsPoint(CGRectInset(view.frame, -4.0f, -4.0f), point)) {
+            return true;
+        }
+    }
+    return CGRectContainsPoint(self.bounds, point);
+}
+
+@end
+
 @interface TGModernConversationInputMicButtonLockPanelViewNativeImpl : UIImageView<TGModernConversationInputMicButtonLockPanelView>
 
 @end
@@ -477,7 +495,7 @@ static const CGFloat outerCircleMinScale = innerCircleRadius / outerCircleRadius
             };
         }
                 
-        _lockPanelWrapperView = [[TGPhotoEditorSparseView alloc] initWithFrame:CGRectMake(0.0f, 0.0f, 40.0f, 72.0f)];
+        _lockPanelWrapperView = [[TGModernConversationInputMicButtonLockWrapperView alloc] initWithFrame:CGRectMake(0.0f, 0.0f, 40.0f, 72.0f)];
         [[_presentation view] addSubview:_lockPanelWrapperView];
         
         _lockPanelView = [self createLockPanelView];
@@ -768,16 +786,18 @@ static const CGFloat outerCircleMinScale = innerCircleRadius / outerCircleRadius
         [snapshotView removeFromSuperview];
     }];
     
-    [_lockPanelView updateSize:CGSizeMake(_lockPanelView.frame.size.width, 72.0f - 32.0f)];
+    CGFloat lockedPanelSide = _lockedPanelSide > 0.0f ? _lockedPanelSide : 72.0f - 32.0f;
+    CGFloat lockedPanelGrowth = lockedPanelSide - 40.0f;
+    [_lockPanelView updateSize:CGSizeMake(_lockPanelView.frame.size.width + lockedPanelGrowth, lockedPanelSide)];
     
     [UIView animateWithDuration:0.2 animations:^
     {
         snapshotView.alpha = 0.0f;
         _innerIconView.alpha = 1.0f;
         
-        _lockPanelView.frame = CGRectMake(_lockPanelView.frame.origin.x, 40.0f, _lockPanelView.frame.size.width, 72.0f - 32.0f);
+        _lockPanelView.frame = CGRectMake(_lockPanelView.frame.origin.x - lockedPanelGrowth, 40.0f - lockedPanelGrowth / 2.0f, _lockPanelView.frame.size.width + lockedPanelGrowth, lockedPanelSide);
         _lockView.transform = CGAffineTransformMakeTranslation(0.0f, -11.0f);
-        _lock.transform = CGAffineTransformMakeTranslation(0.0f, -16.0f);
+        _lock.transform = CGAffineTransformMakeTranslation(lockedPanelGrowth / 2.0f, -16.0f + lockedPanelGrowth / 2.0f);
         _lockArrowView.transform = CGAffineTransformMakeTranslation(0.0f, -39.0f);
         _lockArrowView.alpha = 0.0f;
         

@@ -51,7 +51,7 @@ final class ChatMessageBubblelessContentTests: XCTestCase {
     }
 
     func testStickerInsetLandsOnTheColumn() {
-        XCTAssertEqual(chatMessageBubblelessStickerInset(hasAvatarColumn: true, edgeInset: 3.0, contentInsetLeft: 6.0, transparentInset: 10.0), 32.0)
+        XCTAssertEqual(chatMessageBubblelessStickerInset(hasAvatarColumn: true, edgeInset: 3.0, contentInsetLeft: 6.0, transparentInset: 10.0), 41.0)
         XCTAssertEqual(chatMessageBubblelessStickerInset(hasAvatarColumn: false, edgeInset: 3.0, contentInsetLeft: 6.0, transparentInset: 10.0), -3.0)
     }
 

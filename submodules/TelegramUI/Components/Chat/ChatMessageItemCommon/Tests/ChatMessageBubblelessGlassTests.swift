@@ -68,12 +68,12 @@ final class ChatMessageBubblelessGlassTests: XCTestCase {
     func testTheSkeletonIsBarsOnTheColumn() {
         let rect = CGRect(x: 0.0, y: 100.0, width: 180.0, height: 93.0)
         let withAvatar = chatLoadingBubblelessSkeletonColumn(rect: rect, containerWidth: 393.0, rightInset: 0.0, showsAvatar: true)
-        XCTAssertEqual(withAvatar.avatar, CGRect(x: 8.0, y: 101.0, width: 34.0, height: 34.0))
-        XCTAssertEqual(withAvatar.column, CGRect(x: 51.0, y: 100.0, width: 326.0, height: 93.0))
+        XCTAssertEqual(withAvatar.avatar, CGRect(x: 8.0, y: 101.0, width: 40.0, height: 40.0))
+        XCTAssertEqual(withAvatar.column, CGRect(x: 60.0, y: 100.0, width: 317.0, height: 93.0))
         let withoutAvatar = chatLoadingBubblelessSkeletonColumn(rect: rect, containerWidth: 393.0, rightInset: 0.0, showsAvatar: false)
         XCTAssertNil(withoutAvatar.avatar)
         XCTAssertEqual(withoutAvatar.column.minX, 16.0)
-        XCTAssertEqual(chatLoadingBubblelessSkeletonColumn(rect: rect, containerWidth: 393.0, rightInset: 20.0, showsAvatar: true).column.width, 306.0)
+        XCTAssertEqual(chatLoadingBubblelessSkeletonColumn(rect: rect, containerWidth: 393.0, rightInset: 20.0, showsAvatar: true).column.width, 297.0)
 
         let bars = chatLoadingBubblelessSkeletonBars(columnSize: CGSize(width: 326.0, height: 93.0), bubbleWidth: 180.0)
         XCTAssertEqual(bars, [

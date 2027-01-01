@@ -10,15 +10,21 @@ final class RoundVideoRecordingTests: XCTestCase {
 
     // MARK: Frames
 
-    func testFrameSizesAreAndroids() {
-        XCTAssertEqual(RoundVideoFrameFormat(side: 480, hasBothCameras: true).height, 720)
-        for side in [400, 480, 512, 640] {
+    func testFramesAreLaidOutAsTelegramDoes() {
+        // A circle recorded by Telegram for iOS 13.6.
+        let telegrams = RoundVideoFrameFormat(side: 480, hasBothCameras: true)
+        XCTAssertEqual(telegrams.size, CGSize(width: 848.0, height: 848.0))
+        XCTAssertEqual(telegrams.track(telegrams.bigSlot), RoundVideoEvent.TrackRect(x: 480, y: 480, width: 4800, height: 4800))
+        XCTAssertEqual(telegrams.track(telegrams.smallSlot), RoundVideoEvent.TrackRect(x: 5987, y: 227, width: 2267, height: 2267))
+        for side in [384, 400, 480, 512, 640, 720] {
             let format = RoundVideoFrameFormat(side: side, hasBothCameras: true)
-            XCTAssertEqual(format.height % 16, 0)
-            XCTAssertEqual(format.height % 2, 0)
-            XCTAssertEqual(Int(format.bigSlot.minY) % 2, 0)
-            XCTAssertGreaterThanOrEqual(format.bigSlot.minY, format.smallSlot.maxY + 13.0)
-            XCTAssertEqual(format.bigSlot.maxY, CGFloat(format.height))
+            XCTAssertEqual(format.width, format.height)
+            XCTAssertEqual(format.width % 16, 0)
+            XCTAssertEqual(format.margin % 2, 0)
+            XCTAssertEqual(format.bigSlot.width, CGFloat(side))
+            XCTAssertEqual(format.smallSlot.width / CGFloat(side), 0.472, accuracy: 0.02)
+            XCTAssertEqual(format.bigRegion.maxX, format.smallRegion.minX)
+            XCTAssertEqual(format.smallRegion.maxX, CGFloat(format.width))
         }
         XCTAssertEqual(RoundVideoFrameFormat(side: 512, hasBothCameras: false).size, CGSize(width: 512.0, height: 512.0))
     }
@@ -58,12 +64,14 @@ final class RoundVideoRecordingTests: XCTestCase {
         let events = try XCTUnwrap(roundVideoDisplayEvents(changes: changes, format: format, frameRate: 30, timescale: 600))
         XCTAssertEqual(events.map { $0.change }, [
             .tracks(primary: RoundVideoEvent.TrackRect(x: 0, y: 0, width: 4800, height: 4800), secondary: nil),
+            .layout(swapped: false, pip: false),
             .shape(.heart),
+            .pipCorner(left: false, bottom: false),
             .shape(.hexagon)
         ])
-        XCTAssertEqual(events.map { $0.isInstant }, [true, true, false])
+        XCTAssertEqual(events.map { $0.isInstant }, [true, true, true, true, false])
         // Just before the frame at one second.
-        XCTAssertEqual(events[2].pts, 595)
+        XCTAssertEqual(events[4].pts, 595)
         let timeline = try XCTUnwrap(RoundVideoTimeline(events: events, frameSize: format.size, timescale: 600))
         XCTAssertEqual(timeline.state(at: 0.0).shape.singleShape, .heart)
         XCTAssertEqual(timeline.state(at: 2.0).shape.singleShape, .hexagon)
@@ -84,7 +92,17 @@ final class RoundVideoRecordingTests: XCTestCase {
         let format = RoundVideoFrameFormat(side: 480, hasBothCameras: true)
         let events = try XCTUnwrap(roundVideoDisplayEvents(changes: changes, format: format, frameRate: 30, timescale: 600))
         let timeline = try XCTUnwrap(RoundVideoTimeline(events: events, frameSize: format.size, timescale: 600))
-        let big = CGRect(x: 0.0, y: 240.0 / 720.0, width: 1.0, height: 480.0 / 720.0)
+        // Everything a receiver needs is there from the first moment, the other camera's slot too.
+        XCTAssertEqual(events.prefix(4).map { $0.change }, [
+            .tracks(primary: format.track(format.bigSlot), secondary: format.track(format.smallSlot)),
+            .layout(swapped: false, pip: false),
+            .shape(.circle),
+            .pipCorner(left: true, bottom: true)
+        ])
+        XCTAssertTrue(events.prefix(4).allSatisfy { $0.isInstant && $0.pts == 0 })
+        XCTAssertEqual(events[4].change, .layout(swapped: false, pip: true))
+        XCTAssertFalse(events[4].isInstant)
+        let big = CGRect(x: 48.0 / 848.0, y: 48.0 / 848.0, width: 480.0 / 848.0, height: 480.0 / 848.0)
         func assertClose(_ lhs: CGRect?, _ rhs: CGRect, line: UInt = #line) {
             guard let lhs else {
                 return XCTFail("no layer", line: line)
@@ -95,7 +113,7 @@ final class RoundVideoRecordingTests: XCTestCase {
         }
         // What the receiver takes as the big picture is always in the big slot, except while two cameras change places.
         assertClose(timeline.state(at: 0.5).primary.source, big)
-        XCTAssertNil(timeline.state(at: 0.5).secondary)
+        XCTAssertNil(self.window(timeline.state(at: 0.5)))
         let shown = timeline.state(at: 1.9)
         assertClose(shown.primary.source, big)
         XCTAssertEqual(shown.secondary?.size ?? 0.0, 0.36, accuracy: 0.001)
@@ -106,7 +124,7 @@ final class RoundVideoRecordingTests: XCTestCase {
         assertClose(swapped.secondary?.source, big)
         XCTAssertEqual(swapped.primary.size, 0.36, accuracy: 0.001)
         let after = timeline.state(at: 5.5)
-        XCTAssertNil(after.secondary)
+        XCTAssertNil(self.window(after))
         assertClose(after.primary.source, big)
         XCTAssertEqual(after.primary.size, 1.0)
     }
@@ -156,7 +174,12 @@ final class RoundVideoRecordingTests: XCTestCase {
         XCTAssertTrue(RoundVideoAssembly.hasBothCameras(segments: segments, start: 1.5, end: 2.5))
         XCTAssertFalse(RoundVideoAssembly.hasBothCameras(segments: segments, start: 4.0, end: 6.0))
         let tail = RoundVideoAssembly(segments: segments, start: 4.0, end: 6.0, format: RoundVideoFrameFormat(side: 480, hasBothCameras: false), videoBitrate: 1, frameRate: 30)
-        XCTAssertEqual(try XCTUnwrap(tail.displayEvents).map { $0.change }, [.tracks(primary: RoundVideoEvent.TrackRect(x: 0, y: 0, width: 4800, height: 4800), secondary: nil), .shape(.heart)])
+        XCTAssertEqual(try XCTUnwrap(tail.displayEvents).map { $0.change }, [
+            .tracks(primary: RoundVideoEvent.TrackRect(x: 0, y: 0, width: 4800, height: 4800), secondary: nil),
+            .layout(swapped: false, pip: false),
+            .shape(.heart),
+            .pipCorner(left: false, bottom: false)
+        ])
         let head = RoundVideoAssembly(segments: segments, start: 0.0, end: 0.9, format: RoundVideoFrameFormat(side: 480, hasBothCameras: false), videoBitrate: 1, frameRate: 30)
         XCTAssertNil(head.displayEvents)
     }
@@ -167,8 +190,13 @@ final class RoundVideoRecordingTests: XCTestCase {
         let segments = [self.segment(first, duration: 2.0, packed: false), self.segment(second, duration: 2.0, packed: false)]
         let assembly = RoundVideoAssembly(segments: segments, start: 0.0, end: 4.0, format: RoundVideoFrameFormat(side: 480, hasBothCameras: false), videoBitrate: 1, frameRate: 30)
         let events = try XCTUnwrap(assembly.displayEvents)
-        XCTAssertEqual(events.map { $0.change }.dropFirst(), [.shape(.heart), .shape(.squircle)])
-        XCTAssertEqual(events[2].pts, 1795)
+        XCTAssertEqual(events.compactMap { event -> RoundVideoShapes.Shape? in
+            if case let .shape(shape) = event.change {
+                return shape
+            }
+            return nil
+        }, [.heart, .squircle])
+        XCTAssertEqual(events.last?.pts, 1795)
         XCTAssertEqual(RoundVideoAssembly(encoded: try XCTUnwrap(assembly.encoded)), assembly)
         XCTAssertNil(RoundVideoAssembly(encoded: Data("{}".utf8)))
     }
@@ -384,17 +412,19 @@ final class RoundVideoRecordingTests: XCTestCase {
                     continue
                 }
                 func color(_ source: CGRect) -> (red: Int, green: Int, blue: Int) {
-                    return source.height > 0.5 ? colors[0] : colors[1]
+                    return source.minX < 0.5 ? colors[0] : colors[1]
                 }
-                let mainLayer = recordedTime >= 2.0 && state.secondary != nil ? state.secondary! : state.primary
+                // While the two change places the one on its way out is still the larger.
+                let isChanging = recordedTime >= 2.0 && recordedTime < 2.0 + RoundVideoTimeline.swapDuration
+                let isSwapped = isChanging || state.secondary.map { $0.size > state.primary.size } ?? false
+                let mainLayer = isSwapped ? state.secondary! : state.primary
                 XCTAssertTrue(recordedTime < 2.0 ? self.isBlue(color(mainLayer.source)) : self.isRed(color(mainLayer.source)), "main picture at \(recordedTime): \(colors)")
-                if let secondary = state.secondary {
+                if let windowLayer = isChanging ? state.primary : self.window(state) {
                     sawBoth += 1
-                    let windowLayer = recordedTime >= 2.0 ? state.primary : secondary
                     XCTAssertTrue(recordedTime < 2.0 ? self.isRed(color(windowLayer.source)) : self.isBlue(color(windowLayer.source)), "window at \(recordedTime): \(colors)")
                     XCTAssertEqual(colors[0].green, colors[1].green, accuracy: 24)
-                } else {
-                    XCTAssertLessThan(colors[1].red + colors[1].green + colors[1].blue, 90, "small slot at \(recordedTime)")
+                } else if recordedTime < 1.0 - 0.05 || recordedTime > 4.0 {
+                    XCTAssertGreaterThan(colors[1].red + colors[1].green + colors[1].blue, 700, "small slot at \(recordedTime)")
                 }
             }
             XCTAssertGreaterThan(sawBoth, 30)
@@ -409,8 +439,8 @@ final class RoundVideoRecordingTests: XCTestCase {
         let keptAsset = AVURLAsset(url: URL(fileURLWithPath: onlyShapes.path))
         let keptTimescale = try XCTUnwrap(keptAsset.tracks(withMediaType: .video).first).naturalTimeScale
         let keptEvents = try XCTUnwrap(kept.keptFileDisplayEvents)
-        XCTAssertEqual(keptEvents.count, 2)
-        XCTAssertEqual(Double(keptEvents[1].pts) / Double(keptTimescale), 3.5, accuracy: 0.05)
+        XCTAssertEqual(keptEvents.count, 5)
+        XCTAssertEqual(Double(keptEvents[4].pts) / Double(keptTimescale), 3.5, accuracy: 0.05)
 
         // The part after the second camera was off is an ordinary square file with a shape.
         let format = RoundVideoFrameFormat(side: self.side, hasBothCameras: false)
@@ -419,16 +449,25 @@ final class RoundVideoRecordingTests: XCTestCase {
         let frames = try self.colors(path: path, rects: [format.bigSlot])
         XCTAssertEqual(frames.count, 24)
         XCTAssertTrue(frames.allSatisfy { self.isRed($0.colors[0]) })
-        XCTAssertEqual(try XCTUnwrap(tail.displayEvents).count, 2)
+        XCTAssertEqual(try XCTUnwrap(tail.displayEvents).count, 4)
+    }
+
+    /// The small window, nil while only one picture is shown.
+    private func window(_ state: RoundVideoState) -> RoundVideoState.Layer? {
+        guard let secondary = state.secondary else {
+            return nil
+        }
+        let layer = secondary.size < state.primary.size ? secondary : state.primary
+        return layer.alpha > 0.0 ? layer : nil
     }
 
     /// One picture at `single`, in the big slot; the other camera's window at `both`.
     private func checkPictures(_ timeline: RoundVideoTimeline, format: RoundVideoFrameFormat, single: Double, both: Double, line: UInt = #line) {
         let one = timeline.state(at: single)
-        XCTAssertNil(one.secondary, line: line)
+        XCTAssertNil(self.window(one), line: line)
         XCTAssertEqual(one.primary.source.minY * format.size.height, format.bigSlot.minY, accuracy: 0.5, line: line)
         XCTAssertEqual(one.primary.source.height * format.size.height, format.bigSlot.height, accuracy: 0.5, line: line)
-        XCTAssertNotNil(timeline.state(at: both).secondary, line: line)
+        XCTAssertNotNil(self.window(timeline.state(at: both)), line: line)
     }
 
     func testTwoSegmentsAndTheirPreview() throws {

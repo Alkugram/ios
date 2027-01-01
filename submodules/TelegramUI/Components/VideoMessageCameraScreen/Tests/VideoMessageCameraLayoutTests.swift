@@ -258,4 +258,43 @@ final class VideoMessageCameraLayoutTests: XCTestCase {
         XCTAssertEqual(videoMessageCameraInterfaceOrientation(windowScene: .landscapeRight, layout: .landscapeLeft), .landscapeRight)
         XCTAssertEqual(videoMessageCameraInterfaceOrientation(windowScene: .portrait, layout: nil), .portrait)
     }
+
+    // AlkuGram: on a plain phone the buttons stand in one row with the pause button, as in Telegram for iOS 13.6 (a
+    // 402pt wide screen, the input panel's top at 806, centers at 52, 126, 201, 275 and 350).
+    func testControlRowIsSpreadAcrossAPhone() {
+        let circle = CGRect(x: 16.5, y: 165.0, width: 369.0, height: 369.0)
+        let size = CGSize(width: 402.0, height: 806.0)
+        let row = videoMessageCameraControlRow(size: size, sideInset: 26.0, previewFrame: circle, hasSecondCamera: true, shapeWidth: 52.0)
+        XCTAssertEqual(row.flash, CGPoint(x: 52.0, y: 727.0))
+        XCTAssertEqual(row.flip.x, 126.5)
+        XCTAssertEqual(row.dual.x, 201.0)
+        XCTAssertEqual(row.shape, CGRect(x: 249.5, y: 701.0, width: 52.0, height: 52.0))
+        XCTAssertEqual(row.viewOnceY, 655.0)
+        XCTAssertTrue(row.hasProgressLine)
+
+        // The capsule opens to the left and takes the others along.
+        let open = videoMessageCameraControlRow(size: size, sideInset: 26.0, previewFrame: circle, hasSecondCamera: true, shapeWidth: 183.0)
+        XCTAssertEqual(open.shape.maxX, row.shape.maxX)
+        XCTAssertEqual(row.dual.x - open.dual.x, 131.0)
+        XCTAssertEqual(open.shape.minX - (open.dual.x + 26.0), row.shape.minX - (row.dual.x + 26.0))
+
+        // Without a second camera the shape button takes its place.
+        XCTAssertEqual(videoMessageCameraControlRow(size: size, sideInset: 26.0, previewFrame: circle, hasSecondCamera: false, shapeWidth: 52.0).shape.midX, 201.0)
+    }
+
+    // Above a keyboard the circle reaches the pause button's row: the buttons go under it, and the progress stays a ring.
+    func testControlRowKeepsClearOfTheCircleAboveAKeyboard() {
+        let circle = CGRect(x: 16.5, y: 62.0, width: 369.0, height: 369.0)
+        let row = videoMessageCameraControlRow(size: CGSize(width: 402.0, height: 480.0), sideInset: 8.0, previewFrame: circle, hasSecondCamera: true, shapeWidth: 52.0)
+        XCTAssertFalse(row.hasProgressLine)
+        XCTAssertEqual(row.flip.y, 448.0)
+        XCTAssertLessThanOrEqual(row.shape.maxX, 402.0 - 8.0 - 52.0)
+    }
+
+    func testOnlyAPlainPhoneHasTheControlRow() {
+        XCTAssertTrue(videoMessageCameraHasControlRow(isRegularWidth: false, safeInsets: UIEdgeInsets(top: 62.0, left: 0.0, bottom: 34.0, right: 0.0), reservedCorners: .none))
+        XCTAssertFalse(videoMessageCameraHasControlRow(isRegularWidth: true, safeInsets: .zero, reservedCorners: .none))
+        XCTAssertFalse(videoMessageCameraHasControlRow(isRegularWidth: false, safeInsets: UIEdgeInsets(top: 0.0, left: 62.0, bottom: 21.0, right: 62.0), reservedCorners: .none))
+        XCTAssertFalse(videoMessageCameraHasControlRow(isRegularWidth: false, safeInsets: UIEdgeInsets(top: 0.0, left: 0.0, bottom: 0.0, right: 84.0), reservedCorners: ContainerViewLayoutCorners(topLeft: nil, topRight: CGSize(width: 84.0, height: 120.0), bottomLeft: nil, bottomRight: nil)))
+    }
 }

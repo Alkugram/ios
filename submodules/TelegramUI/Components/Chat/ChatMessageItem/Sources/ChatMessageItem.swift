@@ -170,6 +170,8 @@ public protocol ChatMessageItem: ListViewItem, ChatHistoryItemWithHeaders {
     /// How the message is drawn (a bubble, or the bubble-free mode's flat message, card or service message), decided
     /// once when the item is made (`chatMessageBubbleStyle`).
     var bubbleStyle: ChatMessageBubbleStyle { get }
+    /// AlkuGram: whether what the message answers stands in a line above its author (`chatMessageBubblelessHasReplyLine`).
+    var hasReplyLine: Bool { get }
     
     func merged(with neighbors: ChatHistoryItemNeighbors, isRotated: Bool) -> (top: ChatMessageMerge, bottom: ChatMessageMerge, dateAtBottom: ChatMessageHeaderSpec)
 }

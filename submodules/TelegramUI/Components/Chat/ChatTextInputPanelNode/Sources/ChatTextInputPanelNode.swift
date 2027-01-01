@@ -2061,6 +2061,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
             defaultGlassTintWithInnerColor = .init(kind: .panel, innerColor: interfaceState.theme.list.itemCheckColors.fillColor)
         }
         
+        let hasSideInsets = !leftInset.isZero || !rightInset.isZero
         var leftInset = leftInset
         var rightInset = rightInset
         
@@ -3011,6 +3012,12 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         }
         
         self.mediaActionButtons.micButton.updateMode(mode: interfaceState.interfaceState.mediaRecordingMode, animated: transition.isAnimated)
+        // AlkuGram: the pause button stands in one row with the video message's other buttons, which are larger on a plain phone.
+        var pauseSide: CGFloat = 40.0
+        if case .video = interfaceState.interfaceState.mediaRecordingMode, case .compact = metrics.widthClass, !hasSideInsets {
+            pauseSide = 52.0
+        }
+        self.mediaActionButtons.micButton.lockedPanelSide = pauseSide
         
         // The layout below reserves the send slot and scales the send button in on exactly this condition.
         let sendButtonIsLaidOut = inputHasText || hasMediaDraft || hasForward || isEditingMedia

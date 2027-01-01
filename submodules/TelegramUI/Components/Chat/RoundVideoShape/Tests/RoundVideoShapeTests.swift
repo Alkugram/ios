@@ -185,4 +185,37 @@ final class RoundVideoShapeTests: XCTestCase {
         XCTAssertNil(look.state(at: 1.1).shape.singleShape)
         XCTAssertEqual(look.state(at: 1.4).shape.singleShape, .circle)
     }
+
+    // MARK: - The line under the video
+
+    func testTheLineUnderTheOutlineKeepsItsGap() {
+        let center = CGPoint(x: 184.5, y: 184.5)
+        let half = 17.25 * CGFloat.pi / 180.0
+        for shape in RoundVideoShapes.Shape.allCases {
+            let radii = RoundVideoShapes.profile(shape)
+            let points = RoundVideoShapes.lowerLinePoints(radii: radii, center: center, side: 369.0, gap: 20.0, halfAngle: half)
+            let edge = RoundVideoShapes.points(radii: radii, center: center, side: 369.0)
+            XCTAssertGreaterThan(points.count, 10, "\(shape)")
+            // From left to right, the same on both sides, ending on the two rays.
+            for (previous, next) in zip(points, points.dropFirst()) {
+                XCTAssertGreaterThanOrEqual(next.x, previous.x - 0.01, "\(shape)")
+            }
+            XCTAssertEqual(center.x - points.first!.x, points.last!.x - center.x, accuracy: 0.5, "\(shape)")
+            XCTAssertEqual(atan2(points.last!.x - center.x, points.last!.y - center.y), half, accuracy: 0.001, "\(shape)")
+            for point in points {
+                let distance = edge.map { hypot($0.x - point.x, $0.y - point.y) }.min()!
+                XCTAssertEqual(distance, 20.0, accuracy: 1.0, "\(shape)")
+            }
+        }
+    }
+
+    func testTheSecondCamerasIconLeavesAGapForTheSmallCircle() {
+        let hole = CGPoint(x: 26.5, y: 13.5)
+        for shape in RoundVideoShapes.Shape.allCases {
+            let points = RoundVideoShapes.openOutlinePoints(radii: RoundVideoShapes.profile(shape), center: CGPoint(x: 18.8, y: 21.2), side: 18.0, hole: hole, holeRadius: 6.8, count: 64)
+            XCTAssertEqual(points.count, 64, "\(shape)")
+            XCTAssertTrue(points.allSatisfy { hypot($0.x - hole.x, $0.y - hole.y) > 6.7 }, "\(shape)")
+            XCTAssertGreaterThan(hypot(points.first!.x - points.last!.x, points.first!.y - points.last!.y), 5.0, "\(shape)")
+        }
+    }
 }

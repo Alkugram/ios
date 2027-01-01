@@ -41,29 +41,52 @@ func roundVideoEffectControlsWidth(_ effects: RoundVideoEffectsState) -> CGFloat
     return (roundVideoEffectButtonSpacing + 40.0) * (effects.hasSecondCamera ? 2.0 : 1.0)
 }
 
+/// By the outline's extent the shapes look of different sizes.
+private func roundVideoShapeGlyphSide(_ shape: RoundVideoShapes.Shape) -> CGFloat {
+    switch shape {
+    case .circle:
+        return 19.0
+    case .heart:
+        return 20.0
+    case .hexagon:
+        return 19.5
+    case .squircle:
+        return 18.0
+    }
+}
+
 /// A glass button with the chosen shape that opens into a capsule with all of them.
 final class RoundVideoShapePickerComponent: Component {
-    static let itemSide: CGFloat = 40.0
+    private static func itemWidth(side: CGFloat) -> CGFloat {
+        return side > 40.0 ? 42.66 : 40.0
+    }
     
-    static func size(isOpen: Bool) -> CGSize {
-        return CGSize(width: isOpen ? self.itemSide * CGFloat(RoundVideoShapes.Shape.allCases.count) + 8.0 : self.itemSide, height: self.itemSide)
+    /// `side` is the closed button's.
+    static func size(isOpen: Bool, side: CGFloat) -> CGSize {
+        if !isOpen {
+            return CGSize(width: side, height: side)
+        }
+        let padding: CGFloat = side > 40.0 ? 6.0 : 4.0
+        return CGSize(width: ceil(self.itemWidth(side: side) * CGFloat(RoundVideoShapes.Shape.allCases.count) + padding * 2.0), height: side)
     }
     
     let theme: PresentationTheme
+    let side: CGFloat
     let shape: RoundVideoShapes.Shape
     let isOpen: Bool
     /// nil opens the capsule.
     let action: (RoundVideoShapes.Shape?) -> Void
     
-    init(theme: PresentationTheme, shape: RoundVideoShapes.Shape, isOpen: Bool, action: @escaping (RoundVideoShapes.Shape?) -> Void) {
+    init(theme: PresentationTheme, side: CGFloat, shape: RoundVideoShapes.Shape, isOpen: Bool, action: @escaping (RoundVideoShapes.Shape?) -> Void) {
         self.theme = theme
+        self.side = side
         self.shape = shape
         self.isOpen = isOpen
         self.action = action
     }
     
     static func ==(lhs: RoundVideoShapePickerComponent, rhs: RoundVideoShapePickerComponent) -> Bool {
-        return lhs.theme === rhs.theme && lhs.shape == rhs.shape && lhs.isOpen == rhs.isOpen
+        return lhs.theme === rhs.theme && lhs.side == rhs.side && lhs.shape == rhs.shape && lhs.isOpen == rhs.isOpen
     }
     
     private final class ItemView: UIButton {
@@ -75,21 +98,9 @@ final class RoundVideoShapePickerComponent: Component {
             
             super.init(frame: .zero)
             
-            let itemSide = RoundVideoShapePickerComponent.itemSide
-            // By the outline's extent they look of different sizes.
-            let glyphSide: CGFloat
-            switch shape {
-            case .circle:
-                glyphSide = 19.0
-            case .heart:
-                glyphSide = 20.0
-            case .hexagon:
-                glyphSide = 19.5
-            case .squircle:
-                glyphSide = 18.0
-            }
-            self.glyphLayer.frame = CGRect(origin: CGPoint(), size: CGSize(width: itemSide, height: itemSide))
-            self.glyphLayer.path = RoundVideoShapes.path(radii: RoundVideoShapes.profile(shape), center: CGPoint(x: itemSide * 0.5, y: itemSide * 0.5 + (shape == .heart ? 0.5 : 0.0)), side: glyphSide)
+            let glyphSize = CGSize(width: 40.0, height: 40.0)
+            self.glyphLayer.bounds = CGRect(origin: CGPoint(), size: glyphSize)
+            self.glyphLayer.path = RoundVideoShapes.path(radii: RoundVideoShapes.profile(shape), center: CGPoint(x: glyphSize.width * 0.5, y: glyphSize.height * 0.5 + (shape == .heart ? 0.5 : 0.0)), side: roundVideoShapeGlyphSide(shape))
             self.glyphLayer.lineWidth = 1.66
             self.glyphLayer.lineJoin = .round
             self.layer.addSublayer(self.glyphLayer)
@@ -152,7 +163,9 @@ final class RoundVideoShapePickerComponent: Component {
         func update(component: RoundVideoShapePickerComponent, transition: ComponentTransition) -> CGSize {
             self.component = component
             
-            let size = RoundVideoShapePickerComponent.size(isOpen: component.isOpen)
+            let size = RoundVideoShapePickerComponent.size(isOpen: component.isOpen, side: component.side)
+            let itemSize = CGSize(width: RoundVideoShapePickerComponent.itemWidth(side: component.side), height: component.side)
+            let padding = (size.width - itemSize.width * CGFloat(self.itemViews.count)) * 0.5
             transition.setFrame(view: self.backgroundView, frame: CGRect(origin: CGPoint(), size: size))
             self.backgroundView.update(size: size, cornerRadius: size.height * 0.5, isDark: component.theme.overallDarkAppearance, tintColor: .init(kind: .panel), isInteractive: true, transition: transition)
             
@@ -160,8 +173,8 @@ final class RoundVideoShapePickerComponent: Component {
             let accentColor = component.theme.chat.inputPanel.panelControlAccentColor
             for (index, itemView) in self.itemViews.enumerated() {
                 let isChosen = itemView.shape == component.shape
-                let itemSide = RoundVideoShapePickerComponent.itemSide
-                transition.setFrame(view: itemView, frame: CGRect(origin: CGPoint(x: component.isOpen ? 4.0 + CGFloat(index) * itemSide : 0.0, y: 0.0), size: CGSize(width: itemSide, height: itemSide)))
+                transition.setFrame(view: itemView, frame: CGRect(origin: CGPoint(x: component.isOpen ? padding + CGFloat(index) * itemSize.width : (size.width - itemSize.width) * 0.5, y: 0.0), size: itemSize))
+                transition.setPosition(layer: itemView.glyphLayer, position: CGPoint(x: itemSize.width * 0.5, y: itemSize.height * 0.5))
                 transition.setAlpha(view: itemView, alpha: component.isOpen || isChosen ? 1.0 : 0.0)
                 itemView.isUserInteractionEnabled = component.isOpen || isChosen
                 
@@ -187,45 +200,35 @@ final class RoundVideoShapePickerComponent: Component {
     }
 }
 
-/// A circle with a smaller one at its corner; the smaller one is filled while the second camera is on.
+/// The chosen shape with a small circle at its corner, for the second camera.
 final class RoundVideoDualIconComponent: Component {
     let color: UIColor
-    let accentColor: UIColor
-    let isOn: Bool
+    let shape: RoundVideoShapes.Shape
+    let side: CGFloat
     
-    init(color: UIColor, accentColor: UIColor, isOn: Bool) {
+    init(color: UIColor, shape: RoundVideoShapes.Shape, side: CGFloat) {
         self.color = color
-        self.accentColor = accentColor
-        self.isOn = isOn
+        self.shape = shape
+        self.side = side
     }
     
     static func ==(lhs: RoundVideoDualIconComponent, rhs: RoundVideoDualIconComponent) -> Bool {
-        return lhs.color == rhs.color && lhs.accentColor == rhs.accentColor && lhs.isOn == rhs.isOn
+        return lhs.color == rhs.color && lhs.shape == rhs.shape && lhs.side == rhs.side
     }
     
     final class View: UIView {
         private let bigLayer = SimpleShapeLayer()
         private let smallLayer = SimpleShapeLayer()
+        private var component: RoundVideoDualIconComponent?
         
         override init(frame: CGRect) {
             super.init(frame: frame)
             
-            let lineWidth: CGFloat = 1.66
-            let bigCenter = CGPoint(x: 18.5, y: 21.5)
-            let bigRadius: CGFloat = 8.5
-            let smallCenter = CGPoint(x: 26.5, y: 13.5)
-            let smallRadius: CGFloat = 4.4
-            // The big circle leaves a gap around the small one.
-            let gapRadius = smallRadius + lineWidth * 0.5 + 1.8
-            let distance = hypot(smallCenter.x - bigCenter.x, smallCenter.y - bigCenter.y)
-            let direction = atan2(smallCenter.y - bigCenter.y, smallCenter.x - bigCenter.x)
-            let half = acos((bigRadius * bigRadius + distance * distance - gapRadius * gapRadius) / (2.0 * bigRadius * distance))
-            self.bigLayer.path = UIBezierPath(arcCenter: bigCenter, radius: bigRadius, startAngle: direction + half, endAngle: direction - half + 2.0 * CGFloat.pi, clockwise: true).cgPath
-            self.smallLayer.path = UIBezierPath(arcCenter: smallCenter, radius: smallRadius, startAngle: 0.0, endAngle: 2.0 * CGFloat.pi, clockwise: true).cgPath
             for layer in [self.bigLayer, self.smallLayer] {
                 layer.fillColor = nil
-                layer.lineWidth = lineWidth
+                layer.lineWidth = 1.66
                 layer.lineCap = .round
+                layer.lineJoin = .round
                 self.layer.addSublayer(layer)
             }
         }
@@ -235,11 +238,23 @@ final class RoundVideoDualIconComponent: Component {
         }
         
         func update(component: RoundVideoDualIconComponent, transition: ComponentTransition) -> CGSize {
-            let color = component.isOn ? component.accentColor : component.color
-            transition.setShapeLayerStrokeColor(layer: self.bigLayer, color: color)
-            transition.setShapeLayerStrokeColor(layer: self.smallLayer, color: color)
-            transition.setShapeLayerFillColor(layer: self.smallLayer, color: color.withAlphaComponent(component.isOn ? 1.0 : 0.0))
-            return CGSize(width: 40.0, height: 40.0)
+            let previous = self.component
+            self.component = component
+            
+            if previous?.shape != component.shape || previous?.side != component.side {
+                let origin = (component.side - 40.0) * 0.5
+                let bigCenter = CGPoint(x: origin + 18.8, y: origin + 21.2)
+                let smallCenter = CGPoint(x: origin + 26.5, y: origin + 13.5)
+                let smallRadius: CGFloat = 4.2
+                // The outline leaves a gap around the small circle.
+                let points = RoundVideoShapes.openOutlinePoints(radii: RoundVideoShapes.profile(component.shape), center: bigCenter, side: roundVideoShapeGlyphSide(component.shape) - 1.0, hole: smallCenter, holeRadius: smallRadius + 1.66 * 0.5 + 1.8, count: 64)
+                // The same number of points for every shape: one turns into the other.
+                transition.setShapeLayerPath(layer: self.bigLayer, path: RoundVideoShapes.openPath(points: points))
+                self.smallLayer.path = UIBezierPath(arcCenter: smallCenter, radius: smallRadius, startAngle: 0.0, endAngle: 2.0 * CGFloat.pi, clockwise: true).cgPath
+            }
+            transition.setShapeLayerStrokeColor(layer: self.bigLayer, color: component.color)
+            transition.setShapeLayerStrokeColor(layer: self.smallLayer, color: component.color)
+            return CGSize(width: component.side, height: component.side)
         }
     }
     

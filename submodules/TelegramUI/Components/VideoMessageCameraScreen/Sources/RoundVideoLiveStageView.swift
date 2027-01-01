@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import Display
+import ComponentFlow
 import RoundVideoShape
 
 /// AlkuGram: the round video while it is being recorded, as its receivers will see it: the cameras' pictures cut to the
@@ -39,6 +40,7 @@ final class RoundVideoLiveStageView: UIView {
         
         super.init(frame: .zero)
         
+        self.stage.hasOutline = true
         self.addSubview(self.mainWindowView)
         self.addSubview(self.additionalWindowView)
         for layer in self.stage.decorationLayers {
@@ -88,6 +90,19 @@ final class RoundVideoLiveStageView: UIView {
         self.apply()
     }
     
+    /// Without a recording the line under the video has nothing to show; in flight to the chat it would trail along.
+    func updateProgress(style: RecordingProgressView.Style, isOverLight: Bool, isRecording: Bool) {
+        self.progressView.isOverLight = isOverLight
+        if self.progressView.style != style {
+            self.progressView.style = style
+            self.apply()
+        }
+        let alpha: CGFloat = isRecording ? 1.0 : 0.0
+        if case .line = style, self.progressView.alpha != alpha {
+            ComponentTransition.easeInOut(duration: 0.2).setAlpha(view: self.progressView, alpha: alpha)
+        }
+    }
+    
     private func updateLook(_ f: (inout RoundVideoLiveLook, Double) -> Void) {
         f(&self.look, CACurrentMediaTime())
         self.lookUpdated?(self.look)
@@ -109,7 +124,9 @@ final class RoundVideoLiveStageView: UIView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         self.progressView.layer.zPosition = RoundVideoStage.windowZPosition + (hasWindow ? -0.5 : RoundVideoStage.windowZPosition)
-        self.progressView.layer.opacity = Float(max(0.0, min(1.0, (mainSize - 0.92) / 0.08)))
+        if case .ring = self.progressView.style {
+            self.progressView.layer.opacity = Float(max(0.0, min(1.0, (mainSize - 0.92) / 0.08)))
+        }
         CATransaction.commit()
         if self.shownShape != state.shape {
             self.shownShape = state.shape

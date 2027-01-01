@@ -1194,6 +1194,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             if !item.presentationData.chatBubbleCorners.bubbleMode || self.bubblelessContextLiftView != nil {
                 self.updateBubblelessContextLift(isExtracted: isExtractedToContextPreview, item: item, transition: transition)
             }
+            self.replyInfoNode?.updateLineConnector(isHidden: isExtractedToContextPreview, transition: transition)
         }
         self.mainContextSourceNode.isExtractedToContextPreviewUpdated = { [weak self] isExtractedToContextPreview in
             guard let self else {
@@ -1581,7 +1582,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                         return .fail
                     }
                 }
-                if let replyInfoNode = strongSelf.replyInfoNode, replyInfoNode.frame.contains(point) {
+                if let replyInfoNode = strongSelf.replyInfoNode, replyInfoNode.tapFrame.contains(point) {
                     return .waitForSingleTap
                 }
                 if let unlockButtonNode = strongSelf.unlockButtonNode, unlockButtonNode.frame.contains(point) {
@@ -3141,6 +3142,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         
         var replyInfoOriginY: CGFloat = 0.0
         var replyInfoSizeApply: (CGSize, (CGSize, Bool, ListViewItemUpdateAnimation) -> ChatMessageReplyInfoNode?) = (CGSize(), { _, _, _ in nil })
+        var bubblelessReplyLineSizeApply: (CGSize, (CGSize, Bool, ListViewItemUpdateAnimation) -> ChatMessageReplyInfoNode)?
         
         var forwardInfoOriginY: CGFloat = 0.0
         var forwardInfoSizeApply: (CGSize, (CGFloat) -> ChatMessageForwardInfoNode?) = (CGSize(), { _ in nil })
@@ -3478,6 +3480,31 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                 hasReply = true
             }
                         
+            // AlkuGram: what the message answers stands in a line above its author.
+            if item.hasReplyLine, !isInstantVideo, !isSidePanelOpen, authorNameString != nil, !alkuGramTimeLineOnly, let replyMessage, let bubblelessColumn {
+                hasReply = false
+                bubblelessReplyLineSizeApply = replyInfoLayout(ChatMessageReplyInfoNode.Arguments(
+                    presentationData: item.presentationData,
+                    strings: item.presentationData.strings,
+                    context: item.context,
+                    type: .bubble(incoming: incoming),
+                    message: replyMessage,
+                    replyForward: nil,
+                    quote: nil,
+                    innerSubject: nil,
+                    story: nil,
+                    isSummarized: false,
+                    isLoading: false,
+                    parentMessage: item.message,
+                    constrainedSize: CGSize(width: max(1.0, bubblelessColumn.width), height: CGFloat.greatestFiniteMagnitude),
+                    animationCache: item.controllerInteraction.presentationContext.animationCache,
+                    animationRenderer: item.controllerInteraction.presentationContext.animationRenderer,
+                    associatedData: item.associatedData,
+                    bubbleStyle: bubbleStyle,
+                    isLine: true
+                ))
+            }
+            
             if !isInstantVideo && !bubblelessAuthorOnlyHeader, hasReply, (replyMessage != nil || replyForward != nil || replyStory != nil || isSummarized || replyIsLoading) {
                 if headerSize.height.isZero {
                     headerSize.height += 11.0
@@ -3524,6 +3551,15 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         var bubblelessLeadCenterY: CGFloat?
         if bubbleStyle.isBubbleless && !isSidePanelOpen && displayHeader && authorNameString != nil && !alkuGramTimeLineOnly {
             bubblelessLeadCenterY = chatMessageBubblelessLeadCenterY(nameFont: nameFont, firstLineFont: item.presentationData.bubblelessIncomingBodyFont, nameHeight: nameNodeSizeApply.0.height)
+        }
+        
+        // AlkuGram: the reply's line takes the place of the message's head, which moves down with everything under it.
+        var bubblelessReplyLineHeight: CGFloat = 0.0
+        if let (lineSize, lineApply) = bubblelessReplyLineSizeApply, let bubblelessLeadCenterY {
+            let avatarTop = nameNodeOriginY + bubblelessLeadCenterY - chatMessageBubblelessAvatarSize * 0.5
+            replyInfoOriginY = avatarTop - chatMessageBubblelessReplyLineAvatarSpacing - lineSize.height
+            replyInfoSizeApply = (lineSize, { size, synchronousLoads, animation in lineApply(size, synchronousLoads, animation) })
+            bubblelessReplyLineHeight = lineSize.height + chatMessageBubblelessReplyLineAvatarSpacing + chatMessageBubblelessReplyLineTopOffset
         }
         
         // Without bubbles a card starts below its author header, which stays outside of it, where media under the
@@ -4251,6 +4287,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         if let suggestedPostInfoNodeLayout {
             additionalTopHeight += 4.0 + suggestedPostInfoNodeLayout.0.height + 8.0
         }
+        additionalTopHeight += bubblelessReplyLineHeight
                 
         let minimalContentSize: CGSize
         if hideBackground {
@@ -4960,7 +4997,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             }
             if hasAvatar, let bubblelessLeadCenterY {
                 // The run's avatar header starts where the avatar, centered on the lead, has its top.
-                bubblelessAvatarBandTrim = nameNodeFrame.minY + bubblelessLeadCenterY - chatMessageAvatarHeaderSize * 0.5
+                bubblelessAvatarBandTrim = nameNodeFrame.minY + bubblelessLeadCenterY - chatMessageBubblelessAvatarSize * 0.5
                 headsBubblelessAvatarRun = true
             }
             
@@ -5628,10 +5665,19 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             // Without a bubble to fill, a reply is as wide as what it quotes.
             replyInfoFrame.size.width = min(replyInfoFrame.width, replyInfoSizeApply.0.width)
         }
+        if item.hasReplyLine, replyInfoSizeApply.0.height > 0.0, replyInfoFrame.maxY <= layoutConstants.bubble.contentInsets.top + nameNodeOriginY + 1.0 {
+            // AlkuGram: a line above the author runs as wide as its text, whatever is under it, and its message's row
+            // starts at it.
+            replyInfoFrame.size.width = replyInfoSizeApply.0.width
+            bubblelessRowBandNameTop = replyInfoFrame.minY
+        }
         if item.bubbleStyle.isBubbleless, replyInfoSizeApply.0.height > 0.0 {
             bubblelessLiftParts.append(.block(replyInfoFrame))
         }
         if let replyInfoNode = replyInfoSizeApply.1(replyInfoFrame.size, synchronousLoads, animation) {
+            if let previousReplyInfoNode = strongSelf.replyInfoNode, previousReplyInfoNode !== replyInfoNode {
+                previousReplyInfoNode.removeFromSupernode()
+            }
             strongSelf.replyInfoNode = replyInfoNode
             var animateFrame = true
             if replyInfoNode.supernode == nil {
@@ -6148,7 +6194,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         // the run's avatar centres on the banner in the middle of the strip, clear of the torn edges.
         let bubblelessStripZones = chatMessageBubblelessTornStripZones(style: item.bubbleStyle, isUnsupportedMessage: isUnsupportedMessage, zones: unsupportedZones)
         if headsBubblelessAvatarRun, let stripFrame = bubblelessStripZones.first {
-            bubblelessAvatarBandTrim = stripFrame.midY - chatMessageAvatarHeaderSize * 0.5
+            bubblelessAvatarBandTrim = stripFrame.midY - chatMessageBubblelessAvatarSize * 0.5
         }
         if let stripFrame = bubblelessStripZones.first {
             bubblelessCheckAnchor = .strip(stripFrame)
@@ -7018,7 +7064,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                             }
                         }
                     }
-                } else if let replyInfoNode = self.replyInfoNode, self.item?.controllerInteraction.tapMessage == nil, replyInfoNode.frame.contains(location) {
+                } else if let replyInfoNode = self.replyInfoNode, self.item?.controllerInteraction.tapMessage == nil, replyInfoNode.tapFrame.contains(location) {
                     if let item = self.item {
                         if item.controllerInteraction.summarizedMessageIds.contains(item.message.id) {
                             return .action(InternalBubbleTapAction.Action({ [weak self] in
@@ -7373,7 +7419,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                     if let threadInfoNode = self.threadInfoNode, self.item?.controllerInteraction.tapMessage == nil, threadInfoNode.frame.contains(location) {
                         return .action(InternalBubbleTapAction.Action {})
                     }
-                    if let replyInfoNode = self.replyInfoNode, self.item?.controllerInteraction.tapMessage == nil, replyInfoNode.frame.contains(location) {
+                    if let replyInfoNode = self.replyInfoNode, self.item?.controllerInteraction.tapMessage == nil, replyInfoNode.tapFrame.contains(location) {
                         if self.selectionNode != nil, let attribute = item.message.attributes.first(where: { $0 is ReplyMessageAttribute }) as? ReplyMessageAttribute {
                             return .action(InternalBubbleTapAction.Action({ [weak self] in
                                 guard let self else {

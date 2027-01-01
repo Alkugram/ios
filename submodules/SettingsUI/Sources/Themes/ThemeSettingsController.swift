@@ -97,6 +97,8 @@ private final class ThemeSettingsControllerArguments {
 
 private enum ThemeSettingsControllerSection: Int32 {
     case chatPreview
+    case messageStyle
+    case theme
     case nightMode
     case message
     case icon
@@ -134,7 +136,9 @@ private enum ThemeSettingsControllerEntry: ItemListNodeEntry {
     case chatTheme(PresentationTheme, String)
     case wallpaper(PresentationTheme, String)
     case nameColor(PresentationTheme, String, String, PeerNameColors.Colors?, PeerNameColors.Colors?)
-    case bubbleMode(PresentationTheme, String, Bool)
+    case messageStyleHeader(PresentationTheme, String)
+    case messageStyle(PresentationTheme, String, String, Bool)
+    case messageStyleInfo(PresentationTheme, String)
     case autoNight(PresentationTheme, String, Bool, Bool)
     case autoNightTheme(PresentationTheme, String, String)
     case textSize(PresentationTheme, String, String)
@@ -151,9 +155,13 @@ private enum ThemeSettingsControllerEntry: ItemListNodeEntry {
     
     var section: ItemListSectionId {
         switch self {
-        case .themeListHeader, .chatPreview, .themes, .chatTheme, .wallpaper, .nameColor:
+        case .chatPreview:
                 return ThemeSettingsControllerSection.chatPreview.rawValue
-            case .bubbleMode, .autoNight, .autoNightTheme:
+            case .messageStyleHeader, .messageStyle, .messageStyleInfo:
+                return ThemeSettingsControllerSection.messageStyle.rawValue
+            case .themeListHeader, .themes, .chatTheme, .wallpaper, .nameColor:
+                return ThemeSettingsControllerSection.theme.rawValue
+            case .autoNight, .autoNightTheme:
                 return ThemeSettingsControllerSection.nightMode.rawValue
             case .textSize, .bubbleSettings, .alkuGramIsland:
                 return ThemeSettingsControllerSection.message.rawValue
@@ -168,47 +176,51 @@ private enum ThemeSettingsControllerEntry: ItemListNodeEntry {
     
     var stableId: Int32 {
         switch self {
-        case .themeListHeader:
-            return 0
         case .chatPreview:
+            return 0
+        case .messageStyleHeader:
             return 1
-        case .themes:
+        case .messageStyle:
             return 2
-        case .chatTheme:
+        case .messageStyleInfo:
             return 3
-        case .wallpaper:
+        case .themeListHeader:
             return 4
-        case .nameColor:
+        case .themes:
             return 5
-        case .bubbleMode:
+        case .chatTheme:
             return 6
-        case .autoNight:
+        case .wallpaper:
             return 7
-        case .autoNightTheme:
+        case .nameColor:
             return 8
-        case .textSize:
+        case .autoNight:
             return 9
-        case .bubbleSettings:
+        case .autoNightTheme:
             return 10
+        case .textSize:
+            return 11
+        case .bubbleSettings:
+            return 12
         case .alkuGramIsland:
             // After "Message Corners", as listed; ItemListControllerNode asserts ascending ids in debug builds.
-            return 11
-        case .powerSaving:
-            return 12
-        case .stickersAndEmoji:
             return 13
-        case .iconHeader:
+        case .powerSaving:
             return 14
-        case .iconItem:
+        case .stickersAndEmoji:
             return 15
-        case .otherHeader:
+        case .iconHeader:
             return 16
-        case .sendWithCmdEnter:
+        case .iconItem:
             return 17
-        case .showNextMediaOnTap:
+        case .otherHeader:
             return 18
-        case .showNextMediaOnTapInfo:
+        case .sendWithCmdEnter:
             return 19
+        case .showNextMediaOnTap:
+            return 20
+        case .showNextMediaOnTapInfo:
+            return 21
         }
     }
     
@@ -244,8 +256,20 @@ private enum ThemeSettingsControllerEntry: ItemListNodeEntry {
                 } else {
                     return false
                 }
-            case let .bubbleMode(lhsTheme, lhsText, lhsValue):
-                if case let .bubbleMode(rhsTheme, rhsText, rhsValue) = rhs, lhsTheme === rhsTheme, lhsText == rhsText, lhsValue == rhsValue {
+            case let .messageStyleHeader(lhsTheme, lhsText):
+                if case let .messageStyleHeader(rhsTheme, rhsText) = rhs, lhsTheme === rhsTheme, lhsText == rhsText {
+                    return true
+                } else {
+                    return false
+                }
+            case let .messageStyle(lhsTheme, lhsPlain, lhsBubbles, lhsValue):
+                if case let .messageStyle(rhsTheme, rhsPlain, rhsBubbles, rhsValue) = rhs, lhsTheme === rhsTheme, lhsPlain == rhsPlain, lhsBubbles == rhsBubbles, lhsValue == rhsValue {
+                    return true
+                } else {
+                    return false
+                }
+            case let .messageStyleInfo(lhsTheme, lhsText):
+                if case let .messageStyleInfo(rhsTheme, rhsText) = rhs, lhsTheme === rhsTheme, lhsText == rhsText {
                     return true
                 } else {
                     return false
@@ -376,10 +400,14 @@ private enum ThemeSettingsControllerEntry: ItemListNodeEntry {
                 return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: text, label: "", labelStyle: .image(image: colorImage, size: colorImage.size), sectionId: self.section, style: .blocks, action: {
                     arguments.openNameColorSettings()
                 })
-            case let .bubbleMode(_, title, value):
-                return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: title, value: value, sectionId: self.section, style: .blocks, updated: { value in
+            case let .messageStyleHeader(_, text):
+                return ItemListSectionHeaderItem(presentationData: presentationData, text: text, sectionId: self.section)
+            case let .messageStyle(theme, plainTitle, bubblesTitle, hasBubbles):
+                return ThemeSettingsMessageStyleItem(theme: theme, plainTitle: plainTitle, bubblesTitle: bubblesTitle, hasBubbles: hasBubbles, sectionId: self.section, updated: { value in
                     arguments.toggleBubbleMode(value)
                 })
+            case let .messageStyleInfo(_, text):
+                return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
             case let .autoNight(_, title, value, enabled):
                 return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: title, value: value, enabled: enabled, sectionId: self.section, style: .blocks, updated: { value in
                     arguments.toggleNightTheme(value)
@@ -452,7 +480,6 @@ private func themeSettingsControllerEntries(
     
     let strings = presentationData.strings
     let title = presentationData.autoNightModeTriggered ? strings.Appearance_ColorThemeNight.uppercased() : strings.Appearance_ColorTheme.uppercased()
-    entries.append(.themeListHeader(presentationData.theme, title))
     
     let nameColor: PeerColor
     let profileColor: PeerNameColor?
@@ -471,6 +498,12 @@ private func themeSettingsControllerEntries(
     entries.append(.chatPreview(presentationData.theme, presentationData.chatWallpaper, presentationData.chatFontSize, presentationData.chatBubbleCorners, presentationData.strings, presentationData.dateTimeFormat, presentationData.nameDisplayOrder, [ChatPreviewMessageItem(outgoing: false, reply: (authorName, presentationData.strings.Appearance_PreviewReplyText), text: presentationData.strings.Appearance_PreviewIncomingText, nameColor: nameColor, backgroundEmojiId: accountPeer?.backgroundEmojiId), ChatPreviewMessageItem(outgoing: true, reply: nil, text: presentationData.strings.Appearance_PreviewOutgoingText, nameColor: .preset(.blue), backgroundEmojiId: nil)]))
     
     let bubbleMode = presentationThemeSettings.chatBubbleSettings.bubbleMode
+    if showsBubbleModeSwitch {
+        entries.append(.messageStyleHeader(presentationData.theme, alkuL("Стиль сообщений", "Message style", "消息样式", "نمط الرسائل").uppercased()))
+        entries.append(.messageStyle(presentationData.theme, alkuL("Простой", "Simple", "简洁", "بسيط"), alkuL("Пузыри", "Bubbles", "气泡", "فقاعات"), bubbleMode))
+        entries.append(.messageStyleInfo(presentationData.theme, bubbleMode ? alkuL("Во всех чатах сообщения показываются в пузырях.", "All chats show messages in bubbles.", "所有聊天都以气泡显示消息。", "تعرض كل الدردشات الرسائل داخل فقاعات.") : alkuL("Во всех чатах сообщения показываются без пузырей.", "All chats show messages without bubbles.", "所有聊天都不以气泡显示消息。", "تعرض كل الدردشات الرسائل بدون فقاعات.")))
+    }
+    entries.append(.themeListHeader(presentationData.theme, title))
     entries.append(.themes(presentationData.theme, presentationData.strings, chatThemes, themeReference, presentationThemeSettings.automaticThemeSwitchSetting.force || presentationData.autoNightModeTriggered, bubbleMode, animatedEmojiStickers, presentationThemeSettings.themeSpecificAccentColors, presentationThemeSettings.themeSpecificChatWallpapers))
     // Without bubbles chats have no wallpaper, so the chat theme and background pickers have nothing to set.
     if bubbleMode {
@@ -488,9 +521,6 @@ private func themeSettingsControllerEntries(
     let profileColors = profileColor.flatMap { nameColors.getProfile($0, dark: presentationData.theme.overallDarkAppearance, subject: .palette) }
     entries.append(.nameColor(presentationData.theme, presentationData.strings.Settings_YourColor, accountPeer?.compactDisplayTitle ?? "", colors, profileColors))
     
-    if showsBubbleModeSwitch {
-        entries.append(.bubbleMode(presentationData.theme, strings.Appearance_BubbleMode, bubbleMode))
-    }
     entries.append(.autoNight(presentationData.theme, strings.Appearance_NightTheme, presentationThemeSettings.automaticThemeSwitchSetting.force, !presentationData.autoNightModeTriggered || presentationThemeSettings.automaticThemeSwitchSetting.force))
     let autoNightMode: String
     switch presentationThemeSettings.automaticThemeSwitchSetting.trigger {

@@ -484,7 +484,9 @@ public final class ChatMessageCommentFooterContentNode: ChatMessageBubbleContent
             self.glassView = glassView
             self.view.insertSubview(glassView, at: 0)
             
-            glassControl = UIControl()
+            // AlkuGram: a button, not a bare control: the chat's tap gesture, which hides the keyboard, leaves only buttons
+            // alone, and would take every tap on the row.
+            glassControl = UIButton(type: .custom)
             glassControl.addTarget(self, action: #selector(self.glassControlPressed), for: .touchUpInside)
             glassControl.addTarget(self, action: #selector(self.glassControlHighlighted), for: [.touchDown, .touchDragEnter])
             glassControl.addTarget(self, action: #selector(self.glassControlUnhighlighted), for: [.touchUpInside, .touchUpOutside, .touchDragExit, .touchCancel])

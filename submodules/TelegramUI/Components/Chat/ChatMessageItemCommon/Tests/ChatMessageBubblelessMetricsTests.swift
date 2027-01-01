@@ -14,13 +14,13 @@ final class ChatMessageBubblelessMetricsTests: XCTestCase {
     }
 
     func testColumnStartsPastTheAvatar() {
-        XCTAssertEqual(self.column(baseWidth: 402.0, hasAvatarColumn: true).originX, 51.0)
+        XCTAssertEqual(self.column(baseWidth: 402.0, hasAvatarColumn: true).originX, 60.0)
         XCTAssertEqual(self.column(baseWidth: 402.0, hasAvatarColumn: false).originX, 16.0)
-        XCTAssertEqual(chatMessageBubblelessColumn(baseWidth: 402.0, leftInset: 20.0, hasAvatarColumn: true, inSelection: false, deliveryFailedInset: 0.0, hasSideButtons: false, widthFill: self.compactFill).originX, 71.0)
+        XCTAssertEqual(chatMessageBubblelessColumn(baseWidth: 402.0, leftInset: 20.0, hasAvatarColumn: true, inSelection: false, deliveryFailedInset: 0.0, hasSideButtons: false, widthFill: self.compactFill).originX, 80.0)
     }
 
     func testColumnIsUncappedOnPhones() {
-        XCTAssertEqual(self.column(baseWidth: 402.0, hasAvatarColumn: true).width, 335.0)
+        XCTAssertEqual(self.column(baseWidth: 402.0, hasAvatarColumn: true).width, 326.0)
         XCTAssertEqual(self.column(baseWidth: 402.0, hasAvatarColumn: false).width, 370.0)
     }
 

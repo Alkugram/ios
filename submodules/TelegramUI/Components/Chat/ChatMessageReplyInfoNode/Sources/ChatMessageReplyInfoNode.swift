@@ -19,6 +19,7 @@ import MessageInlineBlockBackgroundView
 import CheckNode
 import EmojiTextAttachmentView
 import ShimmerEffect
+import AvatarNode
 
 public enum ChatMessageReplyInfoType {
     case bubble(incoming: Bool)
@@ -95,6 +96,8 @@ public class ChatMessageReplyInfoNode: ASDisplayNode {
         public let associatedData: ChatMessageItemAssociatedData
         /// The replying message's style: without a bubble its reply block sits on the page.
         public let bubbleStyle: ChatMessageBubbleStyle
+        /// AlkuGram: the reply stands in a line above the message's author (`chatMessageBubblelessHasReplyLine`).
+        public let isLine: Bool
         
         public init(
             presentationData: ChatPresentationData,
@@ -113,7 +116,8 @@ public class ChatMessageReplyInfoNode: ASDisplayNode {
             animationCache: AnimationCache?,
             animationRenderer: MultiAnimationRenderer?,
             associatedData: ChatMessageItemAssociatedData,
-            bubbleStyle: ChatMessageBubbleStyle = .bubble
+            bubbleStyle: ChatMessageBubbleStyle = .bubble,
+            isLine: Bool = false
         ) {
             self.presentationData = presentationData
             self.strings = strings
@@ -132,6 +136,7 @@ public class ChatMessageReplyInfoNode: ASDisplayNode {
             self.animationRenderer = animationRenderer
             self.associatedData = associatedData
             self.bubbleStyle = bubbleStyle
+            self.isLine = isLine
         }
     }
     
@@ -161,6 +166,23 @@ public class ChatMessageReplyInfoNode: ASDisplayNode {
     private var currentProgressDisposable: Disposable?
     
     public var isQuoteExpanded: Bool = false
+    
+    // AlkuGram: a node draws either a block or a line, never one after the other.
+    private var isLine: Bool = false
+    private var lineAvatarNode: AvatarNode?
+    private var lineConnectorLayer: SimpleShapeLayer?
+    
+    /// Where a tap opens the message: a line is thin, so a little around it counts too.
+    public var tapFrame: CGRect {
+        return self.isLine ? self.frame.inset(by: UIEdgeInsets(top: -7.0, left: -6.0, bottom: -3.0, right: -6.0)) : self.frame
+    }
+    
+    /// The connector leads to the avatar beside the message, which does not come along when the message is lifted.
+    public func updateLineConnector(isHidden: Bool, transition: ContainedViewLayoutTransition) {
+        if let lineConnectorLayer = self.lineConnectorLayer {
+            transition.updateAlpha(layer: lineConnectorLayer, alpha: isHidden ? 0.0 : 1.0)
+        }
+    }
     
     override public init() {
         self.backgroundView = MessageInlineBlockBackgroundView(frame: CGRect())
@@ -201,8 +223,21 @@ public class ChatMessageReplyInfoNode: ASDisplayNode {
         let previousMediaReference = maybeNode?.previousMediaReference
         
         let isQuoteExpanded = maybeNode?.isQuoteExpanded ?? false
+        let existingIsLine = maybeNode?.isLine ?? false
+        let existingNode = maybeNode
+        let existingTitleNodeLayout = titleNodeLayout
+        let existingTextNodeLayout = textNodeLayout
+        let existingImageNodeLayout = imageNodeLayout
+        let existingMediaReference = previousMediaReference
         
         return { arguments in
+            let keepsNode = existingIsLine == arguments.isLine
+            let maybeNode = keepsNode ? existingNode : nil
+            let titleNodeLayout = keepsNode ? existingTitleNodeLayout : TextNode.asyncLayout(nil)
+            let textNodeLayout = keepsNode ? existingTextNodeLayout : TextNodeWithEntities.asyncLayout(nil)
+            let imageNodeLayout = keepsNode ? existingImageNodeLayout : TransformImageNode.asyncLayout(nil)
+            let previousMediaReference = keepsNode ? existingMediaReference : nil
+            
             let fontSize = floor(arguments.presentationData.fontSize.baseDisplaySize * 14.0 / 17.0)
             let titleFont = Font.semibold(fontSize)
             let textFont = Font.regular(fontSize)
@@ -561,6 +596,10 @@ public class ChatMessageReplyInfoNode: ASDisplayNode {
                 if let _ = arguments.message?.media.first(where: { $0 is TelegramMediaPoll }) as? TelegramMediaPoll {
                     isPoll = true
                 }
+            }
+            
+            if arguments.isLine {
+                return lineLayout(arguments: arguments, maybeNode: maybeNode, textNodeLayout: textNodeLayout, author: author, title: titleString, text: messageText, fontSize: fontSize, placeholderColor: placeholderColor)
             }
             
             var leftInset: CGFloat = 11.0
@@ -1126,6 +1165,121 @@ public class ChatMessageReplyInfoNode: ASDisplayNode {
                 return node
             })
         }
+    }
+    
+    /// AlkuGram: the avatar of the answered message's author, the name and the text, in up to two lines that start at the
+    /// avatar and go on under it, with the connector to the avatar of the message itself.
+    private static func lineLayout(
+        arguments: Arguments,
+        maybeNode: ChatMessageReplyInfoNode?,
+        textNodeLayout: (TextNodeLayoutArguments) -> (TextNodeLayout, (TextNodeWithEntities.Arguments?) -> TextNodeWithEntities),
+        author: EngineRawPeer?,
+        title: NSAttributedString,
+        text: NSAttributedString,
+        fontSize: CGFloat,
+        placeholderColor: UIColor
+    ) -> (CGSize, (CGSize, Bool, ListViewItemUpdateAnimation) -> ChatMessageReplyInfoNode) {
+        let theme = arguments.presentationData.theme.theme
+        let titleColor = theme.chat.message.incoming.primaryTextColor
+        let textColor = theme.chat.message.incoming.secondaryTextColor
+        
+        let string = NSMutableAttributedString(attributedString: title)
+        string.append(NSAttributedString(string: " ", font: Font.regular(fontSize), textColor: titleColor))
+        string.addAttribute(.kern, value: 2.0, range: NSRange(location: string.length - 1, length: 1))
+        string.addAttribute(.foregroundColor, value: titleColor, range: NSRange(location: 0, length: string.length))
+        let textString = NSMutableAttributedString(attributedString: text)
+        textString.addAttribute(.foregroundColor, value: textColor, range: NSRange(location: 0, length: textString.length))
+        string.append(textString)
+        
+        let avatarSide = floor(fontSize * 18.0 / 14.0)
+        let avatarSpacing: CGFloat = 4.0
+        let insets = UIEdgeInsets(top: 3.0, left: 0.0, bottom: 3.0, right: 0.0)
+        let (textLayout, textApply) = textNodeLayout(TextNodeLayoutArguments(attributedString: string, backgroundColor: nil, maximumNumberOfLines: 2, truncationType: .end, constrainedSize: arguments.constrainedSize, alignment: .natural, lineSpacing: 0.2, cutout: TextNodeCutout(topLeft: CGSize(width: avatarSide + avatarSpacing, height: 0.0)), insets: insets))
+        
+        let lines = textLayout.linesRects()
+        let lineHeight = lines.first?.height ?? avatarSide
+        let lineAdvance = lines.count > 1 ? lines[1].minY - lines[0].minY : 0.0
+        let size = CGSize(width: max(avatarSide, textLayout.size.width), height: avatarSide + lineAdvance)
+        let textFrame = CGRect(origin: CGPoint(x: 0.0, y: floorToScreenPixels((avatarSide - lineHeight) * 0.5) - insets.top), size: textLayout.size)
+        
+        return (size, { _, attemptSynchronous, _ in
+            let node: ChatMessageReplyInfoNode
+            if let maybeNode {
+                node = maybeNode
+            } else {
+                node = ChatMessageReplyInfoNode()
+                node.isLine = true
+            }
+            node.contentNode.frame = CGRect(origin: CGPoint(), size: size)
+            
+            var textArguments: TextNodeWithEntities.Arguments?
+            if let cache = arguments.animationCache, let renderer = arguments.animationRenderer {
+                textArguments = TextNodeWithEntities.Arguments(context: arguments.context, cache: cache, renderer: renderer, placeholderColor: placeholderColor, attemptSynchronous: attemptSynchronous)
+            }
+            let textNode = textApply(textArguments)
+            textNode.textNode.displaysAsynchronously = !arguments.presentationData.isPreview
+            textNode.visibilityRect = node.visibility ? CGRect.infinite : nil
+            if node.textNode == nil {
+                textNode.textNode.isUserInteractionEnabled = false
+                textNode.textNode.contentMode = .topLeft
+                textNode.textNode.contentsScale = UIScreenScale
+                node.textNode = textNode
+                node.contentNode.addSubnode(textNode.textNode)
+            }
+            textNode.textNode.frame = textFrame
+            
+            let avatarNode: AvatarNode
+            if let current = node.lineAvatarNode {
+                avatarNode = current
+            } else {
+                avatarNode = AvatarNode(font: avatarPlaceholderFont(size: floor(avatarSide * 0.5)))
+                avatarNode.isUserInteractionEnabled = false
+                node.lineAvatarNode = avatarNode
+                node.contentNode.addSubnode(avatarNode)
+            }
+            let avatarFrame = CGRect(origin: CGPoint(), size: CGSize(width: avatarSide, height: avatarSide))
+            avatarNode.frame = avatarFrame
+            avatarNode.updateSize(size: avatarFrame.size)
+            if let author {
+                let peer = EnginePeer(author)
+                avatarNode.setPeer(context: arguments.context, theme: theme, peer: peer, authorOfMessage: arguments.message.flatMap { MessageReference($0) }, overrideImage: peer.isDeleted ? .deletedIcon : nil, synchronousLoad: attemptSynchronous, displayDimensions: avatarFrame.size)
+            } else {
+                avatarNode.setPeer(context: arguments.context, theme: theme, peer: nil, overrideImage: .deletedIcon, displayDimensions: avatarFrame.size)
+            }
+            
+            if !textLayout.spoilers.isEmpty {
+                let dustNode: InvisibleInkDustNode
+                if let current = node.dustNode {
+                    dustNode = current
+                } else {
+                    dustNode = InvisibleInkDustNode(textNode: nil, enableAnimations: arguments.context.sharedContext.energyUsageSettings.fullTranslucency && !arguments.presentationData.isPreview)
+                    dustNode.isUserInteractionEnabled = false
+                    node.dustNode = dustNode
+                    node.contentNode.insertSubnode(dustNode, aboveSubnode: textNode.textNode)
+                }
+                dustNode.frame = textFrame.insetBy(dx: -3.0, dy: -3.0).offsetBy(dx: 0.0, dy: 3.0)
+                dustNode.update(size: dustNode.frame.size, color: textColor, textColor: textColor, rects: textLayout.spoilers.map { $0.1.offsetBy(dx: 3.0, dy: 3.0).insetBy(dx: 1.0, dy: 1.0) }, wordRects: textLayout.spoilerWords.map { $0.1.offsetBy(dx: 3.0, dy: 3.0).insetBy(dx: 1.0, dy: 1.0) })
+            } else if let dustNode = node.dustNode {
+                node.dustNode = nil
+                dustNode.removeFromSupernode()
+            }
+            
+            let connectorLayer: SimpleShapeLayer
+            if let current = node.lineConnectorLayer {
+                connectorLayer = current
+            } else {
+                connectorLayer = SimpleShapeLayer()
+                connectorLayer.fillColor = nil
+                connectorLayer.lineWidth = 2.0
+                connectorLayer.lineCap = .round
+                node.lineConnectorLayer = connectorLayer
+                node.layer.addSublayer(connectorLayer)
+            }
+            connectorLayer.strokeColor = titleColor.withMultipliedAlpha(0.13).cgColor
+            connectorLayer.path = chatMessageBubblelessReplyConnectorPath(lineHeight: size.height, firstLineCenterY: avatarSide * 0.5).cgPath
+            
+            return node
+        })
     }
     
     public func updateTouchesAtPoint(_ point: CGPoint?) {

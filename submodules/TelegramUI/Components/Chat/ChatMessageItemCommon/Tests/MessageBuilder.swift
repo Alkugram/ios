@@ -142,7 +142,9 @@ func makeMessage(
     attributes: [MessageAttribute] = [],
     media: [Media] = [],
     forwardInfo: MessageForwardInfo? = nil,
-    extraPeers: [Peer] = []
+    extraPeers: [Peer] = [],
+    associatedMessages: [Message] = [],
+    threadId: Int64? = nil
 ) -> Message {
     var flags = extraFlags
     if !isOutgoing {
@@ -165,7 +167,7 @@ func makeMessage(
         globallyUniqueId: nil,
         groupingKey: nil,
         groupInfo: nil,
-        threadId: nil,
+        threadId: threadId,
         timestamp: timestamp,
         flags: flags,
         tags: MessageTags(),
@@ -178,8 +180,8 @@ func makeMessage(
         attributes: attributes,
         media: media,
         peers: peers,
-        associatedMessages: SimpleDictionary<MessageId, Message>(),
-        associatedMessageIds: [],
+        associatedMessages: associatedMessages.reduce(into: SimpleDictionary<MessageId, Message>()) { $0[$1.id] = $1 },
+        associatedMessageIds: associatedMessages.map(\.id),
         associatedMedia: [:],
         associatedThreadInfo: nil,
         associatedStories: [:]

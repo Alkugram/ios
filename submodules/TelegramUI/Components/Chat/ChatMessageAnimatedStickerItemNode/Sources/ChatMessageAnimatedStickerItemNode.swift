@@ -1696,7 +1696,7 @@ public class ChatMessageAnimatedStickerItemNode: ChatMessageItemView {
                     // The run's avatar header starts where the avatar, centred on the lead, has its top.
                     var bubblelessAvatarBandTrim: CGFloat = 0.0
                     if let bubblelessHeader, hasAvatar, !alkuGramTimeLineOnly {
-                        bubblelessAvatarBandTrim = bubblelessHeaderOriginY + chatMessageBubblelessLeadCenterY(nameFont: ChatMessageBubblelessHeaderNode.nameFont(presentationData: item.presentationData), firstLineFont: item.presentationData.bubblelessIncomingBodyFont, nameHeight: bubblelessHeader.nameHeight) - chatMessageAvatarHeaderSize * 0.5
+                        bubblelessAvatarBandTrim = bubblelessHeaderOriginY + chatMessageBubblelessLeadCenterY(nameFont: ChatMessageBubblelessHeaderNode.nameFont(presentationData: item.presentationData), firstLineFont: item.presentationData.bubblelessIncomingBodyFont, nameHeight: bubblelessHeader.nameHeight) - chatMessageBubblelessAvatarSize * 0.5
                     }
                     if strongSelf.stickyHeaderBandTrim != bubblelessAvatarBandTrim {
                         strongSelf.stickyHeaderBandTrim = bubblelessAvatarBandTrim

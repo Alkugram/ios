@@ -52,6 +52,11 @@ final class LockView: UIButton, TGModernConversationInputMicButtonLock {
         fatalError("init(coder:) has not been implemented")
     }
     
+    // AlkuGram: a pause button wider than the lock takes touches in all of its circle.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        return self.bounds.insetBy(dx: -5.0, dy: 0.0).contains(point)
+    }
+    
     func updateLockness(_ lockness: CGFloat) {
         idleView.isHidden = lockness > 0
         if lockness > 0 && idleView.isAnimationPlaying {

@@ -196,29 +196,70 @@ public struct RoundVideoAssembly: Codable, Equatable {
 
 /// `changes` in the units of a file: an event lands just before the frame that first shows it, so a player applies it from
 /// that frame on. `frameRate` is nil for a file kept as it was recorded, whose frames stay where they were.
+/// The whole look is there from the first moment, the second camera's slot included: Telegram for iOS 13.6 shows a plain
+/// circle when the slot, or anything else, only comes later.
 /// nil when they would show nothing but a circle with one picture.
 public func roundVideoDisplayEvents(changes: [RoundVideoDisplayChange], format: RoundVideoFrameFormat, frameRate: Int32?, timescale: Int32) -> [RoundVideoEvent]? {
     let lead = 0.008
-    var targets: [Int: RoundVideoDisplayChange] = [
-        1: RoundVideoDisplayChange(time: 0.0, isInstant: true, value: .layout(isSwapped: false, isPip: false)),
-        2: RoundVideoDisplayChange(time: 0.0, isInstant: true, value: .shape(RoundVideoShapes.Shape.circle.rawValue)),
-        3: RoundVideoDisplayChange(time: 0.0, isInstant: true, value: .corner(RoundVideoCorner(isLeft: false, isBottom: false)))
-    ]
+    var targets: [Int: RoundVideoDisplayChange] = [:]
     var isPlain = true
     var isPrimaryBig = true
-    var hasSecondary = false
     var isSwapped = false
+    // Cut where the second camera is the big picture: the receiver is told about the two the other way round, so that the
+    // first one it learns of is the big one.
+    var isRenamed = false
     var result: [RoundVideoEvent] = []
 
-    if !format.hasBothCameras {
-        result.append(RoundVideoEvent(isInstant: true, pts: 0, change: .tracks(primary: format.track(CGRect(origin: CGPoint(), size: format.size)), secondary: nil)))
+    var initial: [Int: RoundVideoDisplayChange] = [:]
+    for value in [
+        RoundVideoDisplayChange.Value.slots(isPrimaryBig: true, hasSecondary: false),
+        .layout(isSwapped: false, isPip: false),
+        .shape(RoundVideoShapes.Shape.circle.rawValue),
+        .corner(RoundVideoCorner(isLeft: false, isBottom: false))
+    ] {
+        initial[value.kind] = RoundVideoDisplayChange(time: 0.0, isInstant: true, value: value)
+    }
+    for change in changes where change.time <= 0.0 {
+        initial[change.value.kind] = change
+    }
+    if case .slots(false, true) = initial[0]?.value {
+        isRenamed = true
     }
 
-    for change in changes {
-        if !format.hasBothCameras {
-            guard case .shape = change.value else {
-                continue
+    for var change in initial.keys.sorted().compactMap({ initial[$0] }) + changes.filter({ $0.time > 0.0 }) {
+        switch change.value {
+        case let .slots(isPrimaryBigValue, hasSecondary):
+            if !format.hasBothCameras {
+                if change.time > 0.0 {
+                    continue
+                }
+                change.value = .slots(isPrimaryBig: true, hasSecondary: false)
+            } else if hasSecondary {
+                isPlain = false
+                change.value = .slots(isPrimaryBig: isPrimaryBigValue != isRenamed, hasSecondary: true)
+            } else {
+                // The small slot stays where it is, empty.
+                isRenamed = false
+                change.value = .slots(isPrimaryBig: true, hasSecondary: true)
             }
+        case let .layout(isSwappedValue, isPip):
+            if !format.hasBothCameras {
+                if change.time > 0.0 {
+                    continue
+                }
+                change.value = .layout(isSwapped: false, isPip: false)
+            } else if isRenamed {
+                change.value = .layout(isSwapped: !isSwappedValue, isPip: isPip)
+            }
+        case .move, .corner:
+            if !format.hasBothCameras {
+                if change.time > 0.0 {
+                    continue
+                }
+                change.value = .corner(RoundVideoCorner(isLeft: false, isBottom: false))
+            }
+        case .shape:
+            break
         }
         let kind = change.value.kind
         // An instant change to where an animated one is heading still cuts that animation short.
@@ -229,11 +270,9 @@ public func roundVideoDisplayEvents(changes: [RoundVideoDisplayChange], format: 
 
         let eventChange: RoundVideoEvent.Change
         switch change.value {
-        case let .slots(isPrimaryBigValue, hasSecondaryValue):
+        case let .slots(isPrimaryBigValue, hasSecondary):
             isPrimaryBig = isPrimaryBigValue
-            hasSecondary = hasSecondaryValue
             if hasSecondary {
-                isPlain = false
                 eventChange = .tracks(primary: format.track(isPrimaryBig ? format.bigSlot : format.smallSlot), secondary: format.track(isPrimaryBig ? format.smallSlot : format.bigSlot))
             } else {
                 eventChange = .tracks(primary: format.track(format.bigSlot), secondary: nil)
@@ -249,8 +288,8 @@ public func roundVideoDisplayEvents(changes: [RoundVideoDisplayChange], format: 
             eventChange = .shape(shape)
         case let .move(x, y):
             // In pixels of the slot the main picture is in.
-            let isMainBig = !hasSecondary || isPrimaryBig != isSwapped
-            let side = Double(isMainBig ? format.side : format.smallSide)
+            let isMainBig = isPrimaryBig != isSwapped
+            let side = Double(isMainBig ? format.bigSlot.width : format.smallSlot.width)
             eventChange = .pipMove(x: Int32((x * side * 10.0).rounded()), y: Int32((y * side * 10.0).rounded()))
         case let .corner(corner):
             eventChange = .pipCorner(left: corner.isLeft, bottom: corner.isBottom)

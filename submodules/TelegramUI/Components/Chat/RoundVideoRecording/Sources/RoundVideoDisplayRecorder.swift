@@ -116,13 +116,11 @@ public final class RoundVideoDisplayRecorder {
             return
         }
         let bounds = CGRect(origin: CGPoint(), size: self.format.size)
-        // Core Image counts from the bottom.
-        var image = self.picture(big, side: CGFloat(self.format.side), origin: CGPoint())
+        var image = self.picture(big, slot: self.format.bigSlot, region: self.format.bigRegion)
         if let small {
-            let side = CGFloat(self.format.smallSide)
-            image = image.composited(over: self.picture(small, side: side, origin: CGPoint(x: 0.0, y: bounds.height - side)))
+            image = image.composited(over: self.picture(small, slot: self.format.smallSlot, region: self.format.smallRegion))
         }
-        image = image.composited(over: CIImage(color: .black).cropped(to: bounds))
+        image = image.composited(over: CIImage(color: .white).cropped(to: bounds))
         CVBufferPropagateAttachments(big.pixelBuffer, output)
         self.ciContext.render(image, to: output, bounds: bounds, colorSpace: self.colors.output)
         if !writer.append(output, time: time) {
@@ -130,13 +128,19 @@ public final class RoundVideoDisplayRecorder {
         }
     }
 
-    /// The square in the middle of a camera's picture.
-    private func picture(_ frame: Frame, side: CGFloat, origin: CGPoint) -> CIImage {
+    /// A camera's picture, the square in its middle in `slot` and what is around it in the rest of `region`.
+    private func picture(_ frame: Frame, slot: CGRect, region: CGRect) -> CIImage {
+        // Core Image counts from the bottom.
+        func flipped(_ rect: CGRect) -> CGRect {
+            return CGRect(x: rect.minX, y: self.format.size.height - rect.maxY, width: rect.width, height: rect.height)
+        }
+        let target = flipped(slot)
+        let side = slot.width
         var image = CIImage(cvImageBuffer: frame.pixelBuffer, options: [.colorSpace: self.colors.input]).oriented(frame.orientation)
         let scale = side / max(1.0, min(image.extent.width, image.extent.height))
         image = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale), highQualityDownsample: true)
-        image = image.transformed(by: CGAffineTransform(translationX: origin.x - image.extent.midX + side * 0.5, y: origin.y - image.extent.midY + side * 0.5))
-        return image.cropped(to: CGRect(x: origin.x, y: origin.y, width: side, height: side))
+        image = image.transformed(by: CGAffineTransform(translationX: target.midX - image.extent.midX, y: target.midY - image.extent.midY))
+        return image.clampedToExtent().cropped(to: flipped(region))
     }
 
     /// The recording failed.
